@@ -231,3 +231,13 @@ body { font: 15px/1.45 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sa
 .track-tile { background: var(--card); border: 0; } .track-tile.on { box-shadow: inset 0 0 0 2px var(--text); background: var(--card); }
 .eco-grid, .glass { background: var(--card); border: 0; }
 .nick .n { border-bottom: 0; } .nick.me .n { color: var(--accent); }
+
+/* элементы внутри карточек и шторок — на ступень светлее фона, чтобы не сливались */
+.card .chip, .sheet .chip { background: var(--card-2); }
+.card .chip.on, .sheet .chip.on { background: var(--text); }
+.card .seg, .sheet .seg { background: var(--card-2); }
+.sheet .card { background: var(--card-2); }
+.sheet .card .inp, .sheet .card .chip { background: var(--card-3); }
+/* выключенная главная кнопка — нейтральная, без грязного оранжевого */
+.btn.go:disabled, .btn.primary:disabled { background: var(--card-2); color: var(--faint); opacity: 1; }
+.trk b { font-size: 13px; white-space: nowrap; }

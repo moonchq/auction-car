@@ -75,7 +75,7 @@ function Stats() {
           .map(([l, v]) => <div key={String(l)} className="glass tile"><div className="hint small">{l}</div><b>{v}</b></div>)}
       </div>
       <div><h3>Журнал действий</h3>
-        <div className="glass list">{s.log.map((l: any) => <div key={l.id} className="top-row small"><span className="grow">{l.action} <span className="hint">{l.details}</span></span><span className="hint">{who({ username: l.username })} · {ago(l.created_at)}</span></div>)}</div>
+        <div className="glass list">{s.log.map((l: any) => <div key={l.id} className="top-row small"><span className="grow" style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{l.action} <span className="hint">{l.details}</span></span><span className="hint" style={{ flex: 'none', whiteSpace: 'nowrap' }}>{who({ username: l.username })} · {ago(l.created_at)}</span></div>)}</div>
       </div>
     </>
   );
