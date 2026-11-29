@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Gift, Flag, Store, Trophy, CarFront, Clock, Sparkles } from 'lucide-react';
+import { Gift, Store, Trophy, Clock, Sparkles, ShoppingBag, ChevronRight } from 'lucide-react';
+import { Avatar } from '../components';
+import * as D from '../drive.js';
+import { WICON } from '../Drive';
 import { call, clientId, errorText, haptic, toast } from '../tg';
 import { money, left } from '../format';
 import { t } from '../i18n';
@@ -7,7 +10,7 @@ import { ContainerArt } from '../components';
 import { AppBar, Sect, Nick, Ic } from '../ui';
 import { useApp } from '../App';
 
-// Главная — коротко: бонус, аукцион, четыре раздела, тройка лидеров.
+// Главная: кто я (уровень, баланс, гараж), бонус, живой аукцион, события сейчас, быстрые действия, лидеры.
 export function Home() {
   const { me, reload, setTab, push } = useApp();
   const [room, setRoom] = useState<any>(undefined);
@@ -38,6 +41,22 @@ export function Home() {
     <>
       <AppBar title="Car Auction" />
       <div className="page">
+        <button className="card me-card press" onClick={() => push({ name: 'progress' })}>
+          <div className="row g10">
+            <Avatar u={me.user} size={46} />
+            <div className="grow col g4" style={{ minWidth: 0, textAlign: 'left' }}>
+              <div className="row between"><b className="ell">{me.user.first_name || me.user.username || t('игрок')}</b><span className="lvl-badge">{t('Ур. {n}', { n: me.level?.level ?? 1 })}</span></div>
+              <div className="xp-bar"><i style={{ width: `${Math.min(100, ((me.level?.into ?? 0) / Math.max(1, me.level?.need ?? 1)) * 100)}%` }} /></div>
+              <span className="xs muted">{t('{a} / {b} опыта до уровня {n}', { a: me.level?.into ?? 0, b: me.level?.need ?? 120, n: (me.level?.level ?? 1) + 1 })}</span>
+            </div>
+            <ChevronRight size={18} className="muted" />
+          </div>
+          <div className="me-stats">
+            <div><span className="xs muted">{t('Баланс')}</span><b>{money(me.balance)}</b></div>
+            <div><span className="xs muted">{t('Машин')}</span><b>{me.garage.owned} / {me.garage.capacity}</b></div>
+            <div><span className="xs muted">{t('Гараж стоит')}</span><b>{money(me.garage.value)}</b></div>
+          </div>
+        </button>
         <button className={`card press${b.available ? ' accent' : ''}`} onClick={bonus} disabled={busy || !b.available} style={{ padding: 12 }}>
           <div className="row">
             <Ic icon={b.available ? Gift : Clock} tone={b.available ? '' : 'gray'} />
@@ -63,19 +82,20 @@ export function Home() {
           </div>
         </button>
 
-        <div className="grid2">
-          <button className="tile race press" onClick={() => setTab('race')}><span className="checker" /><Ic icon={Flag} tone="blue" size={34} /><div className="t">{t('Гонки')}</div></button>
-          <button className="tile market press" onClick={() => setTab('market')}><Ic icon={Store} tone="green" size={34} /><div className="t">{t('Рынок')}</div></button>
-          <button className="tile bp press" onClick={() => push({ name: 'bp' })}>
-            <Ic icon={Trophy} tone="gold" size={34} /><div className="t">Battle Pass</div>
-            <div className="s">{bp?.season ? t('Уровень {a} из {b}', { a: bp.level, b: bp.levels.length }) : t('Сезон не идёт')}</div>
-          </button>
-          <button className="tile garage press" onClick={() => push({ name: 'garage' })}><Ic icon={CarFront} tone="gold" size={34} /><div className="t">{t('Гараж')}</div><div className="s">{me.garage.owned} / {me.garage.capacity}</div></button>
+        <Sect>{t('Сейчас в игре')}</Sect>
+        <div className="card list">
+          {(() => { const slot = Math.floor(Date.now() / 1000 / D.SLOT_S), f = D.forecast('circuit', slot), lay = D.LAYOUTS.circuit.find((l: any) => l.id === f.layout);
+            return <div className="li press" onClick={() => setTab('race')}><span className="ev-ic">{WICON[f.weather]}</span><span className="grow"><b className="sm">{t('Гонки: {l}', { l: t(lay?.name ?? '') })} · {t(D.WEATHER[f.weather].name)}</b><br /><span className="xs muted">{t('Условия сменятся через {n} мин', { n: Math.max(1, Math.ceil((f.until - Date.now() / 1000) / 60)) })}</span></span><ChevronRight size={16} className="muted" /></div>; })()}
+          {bp?.season && <div className="li press" onClick={() => push({ name: 'bp' })}><span className="ev-ic">🏆</span><span className="grow"><b className="sm">Battle Pass · {t('уровень {a} из {b}', { a: bp.level, b: bp.levels.length })}</b><br /><span className="xs muted">{t('Сезон идёт — забирай награды')}</span></span><ChevronRight size={16} className="muted" /></div>}
+          {!b.available && !b.rich && <div className="li"><span className="ev-ic">🎁</span><span className="grow"><b className="sm">{t('Следующий бонус')}</b><br /><span className="xs muted">{t('Через {t}', { t: left(wait) })}</span></span></div>}
         </div>
-        <button className="tile upgrader wide press" onClick={() => push({ name: 'upgrader' })}>
-          <Ic icon={Sparkles} tone="gold" size={34} />
-          <div className="grow"><div className="t">{t('Апгрейдер')}</div><div className="s">{t('Поставь машины — забери машину дороже')}</div></div>
-        </button>
+
+        <div className="quick4">
+          <button className="press" onClick={() => push({ name: 'market' })}><Ic icon={Store} tone="green" size={40} /><span>{t('Рынок')}</span></button>
+          <button className="press" onClick={() => push({ name: 'upgrader' })}><Ic icon={Sparkles} tone="gold" size={40} /><span>{t('Апгрейдер')}</span></button>
+          <button className="press" onClick={() => push({ name: 'bp' })}><Ic icon={Trophy} tone="gold" size={40} /><span>Battle Pass</span></button>
+          <button className="press" onClick={() => push({ name: 'shop' })}><Ic icon={ShoppingBag} tone="blue" size={40} /><span>{t('Магазин')}</span></button>
+        </div>
 
         <Sect action={t('Все')} onAction={() => push({ name: 'leaders' })}>{t('Лидеры')}</Sect>
         <div className="card list">

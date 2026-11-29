@@ -4,6 +4,7 @@ import { claimBonus, buyVip, transfer, redeemPromo, referralRewards, myRoom, Gam
 import { profileView } from '../lib/views.js';
 import { BOT_USERNAME } from '../lib/config.js';
 import { userSettings } from '../lib/engine3.js';
+import { progressView } from '../lib/progress.js';
 
 export default endpoint(async (db, uid, input) => {
   const a = input.action ?? 'get';
@@ -20,7 +21,9 @@ export default endpoint(async (db, uid, input) => {
       `SELECT u.id, u.username, u.first_name, u.photo_url, r.created_at FROM referrals r JOIN users u ON u.id = r.invited_id
        WHERE r.inviter_id = :u ORDER BY r.created_at DESC LIMIT 100`, { ':u': uid });
     return { list, link: `https://t.me/${BOT_USERNAME}?start=ref_${uid}`, app_link: `https://t.me/${BOT_USERNAME}?startapp=ref_${uid}` };
+  } else if (a === 'progress') {
+    return progressView(db, uid);
   } else if (a !== 'get') throw new GameError('BAD_INPUT');
   const room = await myRoom(db, uid);
-  return { ...(await profileView(db, uid)), room_id: room?.id ?? null, settings: await userSettings(db, uid), result };
+  return { ...(await profileView(db, uid)), room_id: room?.id ?? null, settings: await userSettings(db, uid), level: await progressView(db, uid, { full: false }), result };
 });

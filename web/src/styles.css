@@ -842,3 +842,17 @@ body { background-image: none; }
 .eco-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 12px; }
 .eco-kv { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .eco-kv b { font-size: 17px; }
+
+/* ---------- главная 2.0 ---------- */
+.me-card { display: flex; flex-direction: column; gap: 12px; padding: 14px; text-align: left; }
+.lvl-badge { font-size: 12px; font-weight: 900; padding: 2px 8px; border-radius: 999px; background: linear-gradient(90deg, #ff8a2a, #ffb24a); color: #1a0c00; flex: none; }
+.xp-bar { height: 6px; border-radius: 4px; background: var(--line); overflow: hidden; } .xp-bar i { display: block; height: 100%; background: linear-gradient(90deg, #ff8a2a, #ffd24a); border-radius: 4px; }
+.me-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .me-stats > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; } .me-stats b { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.quick4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; } .quick4 button { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 4px; border-radius: var(--r); background: var(--card); border: 1px solid var(--line); font-size: 12px; font-weight: 700; }
+.ev-ic { width: 34px; height: 34px; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,.06); font-size: 18px; flex: none; }
+
+.ach-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ach { display: flex; flex-direction: column; gap: 4px; padding: 12px; border-radius: var(--r); background: var(--card); border: 1px solid var(--line); opacity: .7; }
+.ach.t1, .ach.t2, .ach.t3 { opacity: 1; } .ach.t1 { border-color: #b0793f; } .ach.t2 { border-color: #c9d1db; } .ach.t3 { border-color: #f2c230; box-shadow: 0 0 0 1px rgba(242,194,48,.25) inset; }
+.ach-ic { font-size: 24px; } .xp-bar.thin { height: 4px; margin-top: 4px; }
+.bid-btn { display: flex; flex-direction: column; align-items: center; gap: 1px; } .bid-btn .xs { opacity: .75; font-weight: 700; }

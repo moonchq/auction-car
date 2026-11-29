@@ -74,7 +74,7 @@ export function Auction() {
             <div className="hero-img"><ContainerArt c={catalog?.containers?.[0] ?? { id: 1, country: t('Япония') }} size={150} studio /></div>
             <div className="col g12" style={{ padding: 14 }}>
               <div className="h2">{t('Торгуйся за контейнеры')}</div>
-              <Li icon={Gavel} title={t('Ставь выше других')} sub={t('После каждой ставки 30 секунд таймера начинаются заново')} />
+              <Li icon={Gavel} title={t('Ставь выше других')} sub={t('Ставка в последние секунды продлевает торги — без «выхвата» в последний миг')} />
               <Li icon={Package} tone="gold" title={t('Последняя ставка — твой контейнер')} sub={t('Внутри случайная машина одной из четырёх редкостей')} />
               <Li icon={RotateCcw} tone="blue" title={t('Перебили — деньги вернутся')} sub={t('Ставка списывается сразу и возвращается, если тебя обошли')} />
               <button className="btn go xl w" disabled={busy} onClick={() => act({ action: 'join' }, t('Ты в комнате'))}>{t('Войти в комнату')}</button>
@@ -102,7 +102,8 @@ export function Auction() {
   const pct = a?.status === 'active' ? Math.min(1, left / room.timer) : 0;
   const iLead = a?.leader?.id === uid;
   const nextIn = Math.max(0, Math.ceil(room.next_at - now));
-  const steps = [room.step, 1000, 5000].filter((x, i, arr) => arr.indexOf(x) === i);
+  // шаги повышения — от шага ставки сервера (меньше шага сервер не примет)
+  const steps = [room.step, room.step * 2, room.step * 4];
   const car = a?.car ?? null;
   const rar = car?.rarity ?? 'common';
   // фаза сцены: торги → дрожь → двери открываются → итог (кто зашёл позже — сразу итог)
@@ -157,7 +158,11 @@ export function Auction() {
                 </div>
                 {room.in_room ? (
                   <>
-                    <div className="grid3">{steps.map((x: number) => <button key={x} className="bid-btn" disabled={busy || iLead} onClick={() => act({ action: 'bid', raise: x })}>+{money(x)}</button>)}</div>
+                    <div className="grid3">{steps.map((x: number) => {
+                      // сколько будет ставка и сколько спишется с баланса (прошлую ставку лидера возвращают при перебитии)
+                      const total = Math.max(a.min_bid, a.current + x);
+                      return <button key={x} className="bid-btn" disabled={busy || iLead || total > me.balance} onClick={() => act({ action: 'bid', raise: x })}><b>{money(total)}</b><span className="xs">+{money(x)}</span></button>;
+                    })}</div>
                     <button className="btn w" disabled={iLead} onClick={() => { setAmount(String(a.min_bid)); setCustom(true); }}><Pencil size={16} /> {t('Своя сумма')}</button>
                     <div className={`misses${lastChance ? ' warn' : ''}`}>
                       <span className="dots">{Array.from({ length: room.kick_after }, (_, i) => <i key={i} className={i < room.my_missed ? 'on' : ''} />)}</span>
@@ -165,7 +170,8 @@ export function Auction() {
                         : lastChance ? t('Последний шанс: без ставки в этом контейнере тебя выкинет из комнаты')
                         : t('Пропуски: {a} из {b}. {b} контейнера подряд без ставки — выход из комнаты', { a: room.my_missed, b: room.kick_after })}</span>
                     </div>
-                    <div className="xs muted center">{t('Баланс {a} · минимум {b}', { a: money(me.balance), b: money(a.min_bid) })}</div>
+                    <div className="xs muted center">{t('Баланс {a} · следующая ставка от {b} · спишется вся сумма ставки, вернётся, если тебя перебьют', { a: money(me.balance), b: money(a.min_bid) })}</div>
+                    {a.extend ? <div className="xs faint center">{t('Ставка в последние {n} с продлевает торги до {n} с', { n: a.extend })}</div> : null}
                   </>
                 ) : <button className="btn go xl w" onClick={() => act({ action: 'join' })}>{t('Войти и торговаться')}</button>}
               </div>

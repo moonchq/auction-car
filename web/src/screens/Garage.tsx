@@ -15,7 +15,7 @@ async function act(name: string, input: any, ok?: (r: any) => string) {
   catch (e) { haptic('error'); toast(errorText(e)); return null; }
 }
 
-export function Garage() {
+export function Garage({ root = false }: { root?: boolean }) {
   const { reload, setTab, push, pop } = useApp();
   const [g, setG] = useState<any>(null);
   const [f, setF] = useState<CarF>(F0);
@@ -27,18 +27,21 @@ export function Garage() {
     if (busy) return null;
     setBusy(true); const r = await act(name, input, ok); setBusy(false); load(); reload(); return r;
   };
-  if (!g) return <><AppBar title={t('Гараж')} back={pop} /><div className="page" /></>;
+  if (!g) return <><AppBar title={t('Гараж')} back={root ? undefined : pop} /><div className="page" /></>;
   const shown = applyCarFilter(g.cars, f);
   const fill = g.owned / g.capacity;
   return (
     <>
-      <AppBar title={t('Гараж')} back={pop} />
+      <AppBar title={t('Гараж')} back={root ? undefined : pop} />
       <div className="page">
+        <div className="row g8">
+          <button className="btn grow" onClick={() => push({ name: 'market' })}><Store size={16} /> {t('Рынок')}</button>
+          <button className="btn grow" disabled={!g.cars.length} onClick={() => push({ name: 'upgrader' })}><Sparkles size={16} /> {t('Апгрейдер')}</button>
+        </div>
         <div className="card">
           <div className="row"><Ic icon={ParkingSquare} tone={fill >= 0.8 ? 'red' : 'gold'} /><div className="grow"><div className="h3">{t('{a} из {b} мест', { a: g.owned, b: g.capacity })}</div><div className="sm muted">{t('Машин на {m}', { m: money(g.value) })}</div></div></div>
           <div className={`bar${fill >= 0.8 ? ' warn' : ''}`}><i style={{ width: `${Math.min(100, fill * 100)}%` }} /></div>
           {fill >= 0.8 && <div className="xs c-gold">{t('Когда гараж заполнится, новые машины будут сразу продаваться')}</div>}
-          {g.cars.length > 0 && <button className="btn w" onClick={() => push({ name: 'upgrader' })}><Sparkles size={16} /> {t('Апгрейдер')}</button>}
           {g.next_tier && <button className="btn w" disabled={busy} onClick={() => run('app_garage', { action: 'upgrade' }, () => t('Гараж расширен'))}>{t('Расширить до {n} мест · {m}', { n: g.next_tier.total, m: money(g.next_tier.price) })}</button>}
         </div>
 

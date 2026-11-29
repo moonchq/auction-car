@@ -57,7 +57,7 @@ export default async function (input, ctx) {
     }
     case 'setup_bot':
       await api.setMyCommands({ commands: [
-        { command: 'play', description: 'Играть — войти в комнату аукциона' },
+        { command: 'play', description: 'Аукцион — войти в комнату' },
         { command: 'bet', description: 'Ставка: /bet 7500' },
         { command: 'garage', description: 'Мой гараж' },
         { command: 'profile', description: 'Профиль и статистика' },
@@ -66,7 +66,7 @@ export default async function (input, ctx) {
         { command: 'help', description: 'Как играть' },
       ] });
       await api.setChatMenuButton({ menu_button: { type: 'web_app', text: 'Играть', web_app: { url: MINI_APP_URL } } });
-      await api.setMyDescription({ description: `${APP_NAME} — аукцион контейнеров с машинами. Делай ставки, собирай гараж, продавай машины. Играй в боте или в приложении — это одна игра.` });
+      await api.setMyDescription({ description: `${APP_NAME} — аукцион контейнеров с машинами. Торгуйся за контейнеры с машинами, собирай и тюнингуй гараж, гоняй в любую погоду. Бот и приложение — одна игра.` });
       await api.setMyShortDescription({ short_description: 'Аукцион контейнеров с машинами: ставки, гараж, VIP' });
       return { ok: true };
     // Переезд с Bina Play на этом же боте: резервная копия и удаление старых таблиц.

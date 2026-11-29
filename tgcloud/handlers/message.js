@@ -4,7 +4,7 @@ import { ensureUser, joinRoom, leaveRoom, myRoom, bid, claimBonus, transfer, red
 import { sync, postRoom } from '../lib/live.js';
 import { money, esc } from '../lib/views.js';
 import { errText } from '../lib/texts.js';
-import { MENU, menuKeyboard, welcomeText, helpText, profileScreen, garageScreen, shopScreen, topScreen, friendsScreen } from '../lib/botui.js';
+import { MENU, MENU_OLD, menuKeyboard, welcomeText, helpText, profileScreen, garageScreen, shopScreen, topScreen, friendsScreen } from '../lib/botui.js';
 import { ADMIN_IDS, BOT_USERNAME, MINI_APP_URL } from '../lib/config.js';
 import { deliver, deliveredText, sendFeedback } from '../lib/stars.js';
 
@@ -28,7 +28,7 @@ async function isChatAdmin(chatId, userId) {
 
 const COMMANDS = {
   [MENU.play]: 'play', [MENU.garage]: 'garage', [MENU.profile]: 'profile', [MENU.bonus]: 'bonus',
-  [MENU.shop]: 'shop', [MENU.top]: 'top', [MENU.friends]: 'friends', [MENU.help]: 'help',
+  [MENU.shop]: 'shop', [MENU.top]: 'top', [MENU.friends]: 'friends', [MENU.help]: 'help', ...MENU_OLD,
 };
 
 export default async function (m) {

@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { Home as HomeIcon, Flag, Gavel, Store, UserRound, Loader2 } from 'lucide-react';
+import { Home as HomeIcon, Flag, Gavel, CarFront, UserRound, Loader2 } from 'lucide-react';
 import { call, tg } from './tg';
 import { Toasts } from './components';
 import { Home } from './screens/Home';
@@ -7,6 +7,7 @@ import { Auction } from './screens/Auction';
 import { Race } from './screens/Race';
 import { Market } from './screens/Market';
 import { Garage, CarPage } from './screens/Garage';
+import { ProgressPage } from './screens/Progress';
 import { Upgrader } from './screens/Upgrader';
 import { ShopPage, CatalogPage } from './screens/Shop';
 import { StylePage } from './screens/Style';
@@ -17,10 +18,10 @@ import { SettingsPage } from './screens/Settings';
 import { t, setLang, getLang } from './i18n';
 import { setFx, select } from './sound';
 
-export type Tab = 'home' | 'race' | 'auction' | 'market' | 'profile';
+export type Tab = 'home' | 'garage' | 'auction' | 'race' | 'profile';
 export type Route =
   | { name: 'player'; id: number } | { name: 'car'; id: number } | { name: 'catalog'; id: number } | { name: 'transfer'; to?: string }
-  | { name: 'garage' | 'upgrader' | 'skill' | 'bp' | 'shop' | 'friends' | 'promo' | 'leaders' | 'history' | 'admin' | 'settings' | 'feedback' | 'style' };
+  | { name: 'garage' | 'market' | 'progress' | 'upgrader' | 'skill' | 'bp' | 'shop' | 'friends' | 'promo' | 'leaders' | 'history' | 'admin' | 'settings' | 'feedback' | 'style' };
 
 type Ctx = {
   me: any; reload: () => Promise<void>; tab: Tab; setTab: (t: Tab) => void;
@@ -29,7 +30,8 @@ type Ctx = {
 const AppCtx = createContext<Ctx>(null as any);
 export const useApp = () => useContext(AppCtx);
 
-const TABS: [Tab, any, string][] = [['home', HomeIcon, 'Главная'], ['race', Flag, 'Гонки'], ['auction', Gavel, 'Аукцион'], ['market', Store, 'Рынок'], ['profile', UserRound, 'Профиль']];
+// нижнее меню: пять разделов, аукцион — в центре (главное действие, под большой палец)
+const TABS: [Tab, any, string][] = [['home', HomeIcon, 'Главная'], ['garage', CarFront, 'Гараж'], ['auction', Gavel, 'Аукцион'], ['race', Flag, 'Гонки'], ['profile', UserRound, 'Профиль']];
 void select;
 
 function start() {
@@ -37,8 +39,8 @@ function start() {
   const hash = location.hash.replace(/^#/, '');
   const car = /^car-(\d+)$/.exec(hash);
   const tab: Tab = /^g\d+$/.test(sp) || sp === 'play' ? 'auction'
-    : (['race', 'market', 'profile', 'auction'] as string[]).includes(hash) ? hash as Tab : hash === 'top' || hash === 'garage' || hash === 'admin' || hash === 'feedback' || car ? 'profile' : 'home';
-  const routes: Route[] = car ? [{ name: 'garage' }, { name: 'car', id: Number(car[1]) }] : hash === 'garage' ? [{ name: 'garage' }] : hash === 'top' ? [{ name: 'leaders' }] : hash === 'shop' ? [{ name: 'shop' }] : hash === 'admin' ? [{ name: 'admin' }] : hash === 'feedback' ? [{ name: 'feedback' }] : [];
+    : (['race', 'garage', 'profile', 'auction'] as string[]).includes(hash) ? hash as Tab : car ? 'garage' : hash === 'top' || hash === 'admin' || hash === 'feedback' ? 'profile' : 'home';
+  const routes: Route[] = car ? [{ name: 'car', id: Number(car[1]) }] : hash === 'market' ? [{ name: 'market' }] : hash === 'top' ? [{ name: 'leaders' }] : hash === 'shop' ? [{ name: 'shop' }] : hash === 'admin' ? [{ name: 'admin' }] : hash === 'feedback' ? [{ name: 'feedback' }] : [];
   return { scope: /^g\d+$/.test(sp) ? sp : null, tab, routes };
 }
 
@@ -80,7 +82,7 @@ export function App() {
             {tab === 'home' && <Home />}
             {tab === 'race' && <Race />}
             {tab === 'auction' && <Auction />}
-            {tab === 'market' && <Market />}
+            {tab === 'garage' && <Garage root />}
             {tab === 'profile' && <Player id={me.user.id} root />}
           </>
         )}
@@ -98,6 +100,8 @@ function Page({ r }: { r: Route }) {
     case 'catalog': return <CatalogPage id={r.id} />;
     case 'transfer': return <TransferPage to={r.to} />;
     case 'garage': return <Garage />;
+    case 'market': return <Market back />;
+    case 'progress': return <ProgressPage />;
     case 'upgrader': return <Upgrader />;
     case 'skill': return <SkillPage />;
     case 'bp': return <BattlePass />;

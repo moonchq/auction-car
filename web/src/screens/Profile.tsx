@@ -11,7 +11,7 @@ const num = (s: number) => s.toFixed(2).replace('.', ',');
 
 // Профиль игрока: свой (с меню) или чужой (статистика, гараж, друзья, перевод).
 export function Player({ id, root = false }: { id: number; root?: boolean }) {
-  const { me, pop, push, reload } = useApp();
+  const { me, pop, push, reload, setTab } = useApp();
   const [p, setP] = useState<any>(null);
   const [car, setCar] = useState<any>(null);
   const [stats, setStats] = useState(false);
@@ -59,7 +59,8 @@ export function Player({ id, root = false }: { id: number; root?: boolean }) {
         {mine ? (
           <>
             <div className="card list">
-              <Li icon={CarFront} tone="gold" title={t('Гараж')} sub={t('{a} из {b} мест', { a: p.garage.owned, b: p.garage.capacity })} onClick={() => push({ name: 'garage' })} />
+              <Li icon={Trophy} tone="gold" title={t('Уровень {n} · достижения', { n: me.level?.level ?? 1 })} sub={t('Опыт, коллекция, история')} onClick={() => push({ name: 'progress' })} />
+              <Li icon={CarFront} tone="gold" title={t('Гараж')} sub={t('{a} из {b} мест', { a: p.garage.owned, b: p.garage.capacity })} onClick={() => setTab('garage')} />
               <Li icon={Gauge} tone="blue" title={t('Навык гонщика')} sub={t('Уровень {a} из 100 · показатель {v}', { a: p.skill.level, v: num(p.skill.reaction) })} onClick={() => push({ name: 'skill' })} />
               <Li icon={Trophy} tone="gold" title="Battle Pass" sub={p.bp.max ? t('Уровень {a} из {b}', { a: p.bp.level, b: p.bp.max }) : t('Сезон не идёт')} onClick={() => push({ name: 'bp' })} />
               <Li icon={Users} tone="green" title={t('Друзья')} onClick={() => push({ name: 'friends' })} />

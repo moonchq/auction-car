@@ -8,8 +8,8 @@ import { useApp } from '../App';
 import { CarFilterBar, applyCarFilter, F0, type CarF } from '../carfilter';
 import { t } from '../i18n';
 
-export function Market() {
-  const { me, reload } = useApp();
+export function Market({ back = false }: { back?: boolean }) {
+  const { me, reload, pop } = useApp();
   const [d, setD] = useState<any>(null);
   const [f, setF] = useState<CarF>({ ...F0, sort: 'new' });
   const sort = f.sort === 'deal' ? 'deal' : 'new'; // «Новые» и «Выгодные» сортирует сервер, остальное — здесь
@@ -32,7 +32,7 @@ export function Market() {
   const shown = applyCarFilter(d?.list ?? [], f, 'ask');
   return (
     <>
-      <AppBar title={t('Рынок')} />
+      <AppBar title={t('Рынок')} back={back ? pop : undefined} />
       <div className="page">
         <button className="btn go xl w" onClick={() => { setCar(null); setPrice(''); setSell(true); }}><Tag size={18} /> {t('Продать свою машину')}</button>
         <CarFilterBar compact list={d?.list ?? []} f={f} onChange={setF} rarities={['epic', 'mythic', 'mystic']} extraSorts={[['new', 'Новые'], ['deal', 'Выгодные']]}

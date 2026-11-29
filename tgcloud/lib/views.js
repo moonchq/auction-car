@@ -164,7 +164,7 @@ export function roomText(v, { group = false } = {}) {
     t += a.leader ? `💵 Ставка: <b>${money(a.current)}</b> — ${esc(who(a.leader))}\n` : `💵 Стартовая цена: <b>${money(a.current)}</b>, ставок нет\n`;
     t += `⏳ Осталось: <b>${a.left} с</b> · следующая ставка от ${money(a.min_bid)}\n`;
     if (a.bids.length > 1) t += '\n' + a.bids.slice(0, 4).map((b) => `• ${esc(who(b))} — ${money(b.amount)}`).join('\n') + '\n';
-    t += `\n<i>Каждая ставка запускает таймер заново. ${group ? 'Нажми кнопку, чтобы войти и поставить.' : `Без ставок ${v.kick_after} раза подряд — выход из комнаты.`}</i>`;
+    t += `\n<i>Ставка в последние секунды продлевает торги. ${group ? 'Нажми кнопку, чтобы войти и поставить.' : `Без ставок ${v.kick_after} раза подряд — выход из комнаты.`}</i>`;
     return t;
   }
   let t = head + `\n📦 ${esc(c.emoji ?? '')} ${esc(c.name)} — `;
