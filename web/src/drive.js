@@ -136,7 +136,7 @@ export function buildTrack(track, seed) {
 }
 
 // События заезда 2.0 (из seed, свой ГСЧ — основа трассы от них не меняется):
-//  crash — авария: разбитые машины перекрывают полосу; cones — ремонт: конусы на полосе;
+//  crash — авария: разбитые машины перекрывают полосу (и конусы перед ними);
 //  change — смена погоды с середины; tech — поломка (у ненадёжной машины вероятнее);
 //  boost — бонусный участок (нитро); patch — масло, лужа или грязь (сцепление ниже);
 //  tailwind — попутный ветер на драге; slip — ошибка пилота (только у бота).
@@ -163,11 +163,8 @@ function addEvents(tr, track, seed) {
       for (let i = 0; i < 4; i++) tr.obs.push({ kind: 'cone', s0: s0 - 30 + i * 6, x: x * (1 - i * 0.12), v: 0, c: 102 + i });
       ev.push({ kind: 'crash', s0 });
     }
-    if (r() < 0.3) {
-      const s0 = Math.floor(L * (0.15 + r() * 0.6)), x = r() < 0.5 ? -LANE : LANE;
-      for (let i = 0; i < 7; i++) tr.obs.push({ kind: 'cone', s0: s0 + i * 6, x, v: 0, c: 110 + i });
-      ev.push({ kind: 'cones', s0, s1: s0 + 40 });
-    }
+    // «ремонт» (конусы на полосе) убран; числа ГСЧ тратятся как раньше, чтобы у сыгранных заездов не сдвинулись другие события
+    if (r() < 0.3) { r(); r(); }
     if (r() < 0.4) { const s0 = Math.floor(L * (0.2 + r() * 0.6)); ev.push({ kind: 'boost', s0, s1: s0 + 30 }); }
     if (r() < 0.35) {
       const s0 = Math.floor(L * (0.1 + r() * 0.8)), sub = track === 'rally' ? 'mud' : r() < 0.5 ? 'oil' : 'wet';
@@ -355,7 +352,7 @@ export function step(tr, cp, st, mask) {
     while (st.bump < tr.bumps.length && tr.bumps[st.bump] <= st.s) { if (tr.bumps[st.bump] > s0) { st.v *= 0.95 + 0.04 * cp.rel; st.ev = 'bump'; } st.bump++; }
     for (const e of tr.events) {
       if (st.evDone[e.kind] || st.s < e.s0 || s0 >= e.s0) continue;
-      if (e.kind === 'change' || e.kind === 'patch' || e.kind === 'crash' || e.kind === 'cones') { st.evDone[e.kind] = 1; st.ev = st.ev ?? e.kind; }
+      if (e.kind === 'change' || e.kind === 'patch' || e.kind === 'crash') { st.evDone[e.kind] = 1; st.ev = st.ev ?? e.kind; }
     }
   }
   if (st.s >= tr.L) {

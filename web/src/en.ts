@@ -358,7 +358,7 @@ export const EN: Record<string, string> = {
   'БОНУС: +нитро': 'BONUS: +nitro',
   'Погода меняется!': 'Weather is changing!',
   'Авария впереди!': 'Crash ahead!',
-  'Ремонт: полоса закрыта': 'Roadworks: lane closed',
+
   'Масло на трассе': 'Oil on track',
   'Лужа — скользко': 'Puddle — slippery',
   'Грязь — скользко': 'Mud — slippery',

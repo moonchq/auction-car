@@ -34,7 +34,7 @@ const MSG: Record<string, [string, string]> = {
   lperfect: ['ИДЕАЛЬНЫЙ СТАРТ!', '#3ccf7a'], lspin: ['Пробуксовка!', '#ff6b6b'], lbog: ['Мало оборотов', '#ffb03c'], lgood: ['Старт!', '#ffffff'],
   hit: ['УДАР!', '#ff6b6b'], near: ['ОБГОН! +нитро', '#5fd0ff'], off: ['Вылет с трассы', '#ffb03c'], finish: ['ФИНИШ!', '#ffffff'],
   tech: ['ПОЛОМКА! Мощность упала', '#ff6b6b'], boost: ['БОНУС: +нитро', '#5fd0ff'], change: ['Погода меняется!', '#ffffff'],
-  crash: ['Авария впереди!', '#ff6b6b'], cones: ['Ремонт: полоса закрыта', '#ffb03c'], oil: ['Масло на трассе', '#ffb03c'],
+  crash: ['Авария впереди!', '#ff6b6b'], oil: ['Масло на трассе', '#ffb03c'],
   wet: ['Лужа — скользко', '#9fd8ff'], mud: ['Грязь — скользко', '#d9a46a'], tailwind: ['Попутный ветер', '#9fe6b0'],
 };
 export const WICON: Record<string, string> = { sun: '☀️', rain: '🌧️', storm: '⛈️', fog: '🌫️', snow: '🌨️', ice: '🧊', wind: '💨' };
