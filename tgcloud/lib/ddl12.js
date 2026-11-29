@@ -80,3 +80,51 @@ export const MIGRATION_43 = [
      UPDATE rooms SET rev = rev + 1 WHERE id = (SELECT room_id FROM auctions WHERE id = NEW.auction_id);
    END`,
 ];
+
+// 44: тюнинг. Уровень узла покупается одной командой INSERT INTO tuning_buys: проверка (машина своя,
+// уровень следующий, цена по формуле) — в BEFORE, списание денег и запись уровня — в AFTER.
+// Цена: процент стоимости машины по уровню (lib/tune.js: LEVEL_PCT), не меньше $300.
+// Заезд запоминает уровни при старте (drives.tune) — повтор и пересчёт сервера идут с ними.
+import { PART_IDS, LEVEL_PCT, MIN_STEP, MAX_LEVEL } from './tune.js';
+const PCT_SQL = (lvl) => `(CASE ${lvl} ${LEVEL_PCT.map((p, i) => `WHEN ${i + 1} THEN ${p}`).join(' ')} END)`;
+export const TUNE_PRICE_SQL = (carPrice, lvl) => `MAX(${MIN_STEP}, ROUND(${carPrice} * ${PCT_SQL(lvl)} / 100.0 / 100) * 100)`;
+const CUR_LVL = 'COALESCE((SELECT level FROM car_tuning WHERE user_car_id = NEW.user_car_id AND part = NEW.part), 0)';
+export const MIGRATION_44 = [
+  `CREATE TABLE IF NOT EXISTS car_tuning (
+     user_car_id INTEGER NOT NULL, part TEXT NOT NULL, level INTEGER NOT NULL CHECK (level BETWEEN 0 AND ${MAX_LEVEL}),
+     updated_at INTEGER NOT NULL, PRIMARY KEY (user_car_id, part)
+   )`,
+  `CREATE TABLE IF NOT EXISTS tuning_buys (
+     id INTEGER PRIMARY KEY AUTOINCREMENT, op_id TEXT NOT NULL UNIQUE, user_id INTEGER NOT NULL, user_car_id INTEGER NOT NULL,
+     part TEXT NOT NULL CHECK (part IN (${PART_IDS.map((p) => `'${p}'`).join(', ')})), level INTEGER NOT NULL,
+     price INTEGER NOT NULL CHECK (price > 0), created_at INTEGER NOT NULL
+   )`,
+  'CREATE INDEX IF NOT EXISTS idx_tuning_buys_user ON tuning_buys (user_id, id)',
+  `CREATE TRIGGER IF NOT EXISTS tuning_buys_no_update BEFORE UPDATE ON tuning_buys BEGIN SELECT RAISE(ABORT, 'IMMUTABLE'); END`,
+  `CREATE TRIGGER IF NOT EXISTS tuning_buys_no_delete BEFORE DELETE ON tuning_buys BEGIN SELECT RAISE(ABORT, 'IMMUTABLE'); END`,
+  `CREATE TRIGGER IF NOT EXISTS tuning_buys_bi BEFORE INSERT ON tuning_buys BEGIN
+     SELECT RAISE(ABORT, 'USER_BANNED') WHERE (SELECT is_banned FROM users WHERE id = NEW.user_id) = 1;
+     SELECT RAISE(ABORT, 'CAR_NOT_FOUND') WHERE NOT EXISTS (SELECT 1 FROM user_cars WHERE id = NEW.user_car_id AND user_id = NEW.user_id AND status = 'owned');
+     SELECT RAISE(ABORT, 'TUNE_MAX') WHERE ${CUR_LVL} >= ${MAX_LEVEL};
+     SELECT RAISE(ABORT, 'BAD_TUNE') WHERE NEW.level <> ${CUR_LVL} + 1 OR NEW.created_at <> ${NOW}
+       OR NEW.price <> ${TUNE_PRICE_SQL('(SELECT c.price FROM user_cars u JOIN cars c ON c.id = u.car_id WHERE u.id = NEW.user_car_id)', 'NEW.level')};
+   END`,
+  `CREATE TRIGGER IF NOT EXISTS tuning_buys_ai AFTER INSERT ON tuning_buys BEGIN
+     ${post("'tune:' || NEW.id", 'NEW.user_id', 'tuning', '-NEW.price', 'NEW.id')}
+     INSERT INTO car_tuning (user_car_id, part, level, updated_at) VALUES (NEW.user_car_id, NEW.part, NEW.level, ${NOW})
+       ON CONFLICT (user_car_id, part) DO UPDATE SET level = excluded.level, updated_at = excluded.updated_at;
+   END`,
+  'ALTER TABLE drives ADD COLUMN tune TEXT',
+  'DROP TRIGGER IF EXISTS drives_bu',
+  `CREATE TRIGGER drives_bu BEFORE UPDATE ON drives BEGIN
+     SELECT RAISE(ABORT, 'IMMUTABLE') WHERE NEW.user_id <> OLD.user_id OR NEW.user_car <> OLD.user_car OR NEW.car_id <> OLD.car_id
+       OR NEW.mode <> OLD.mode OR NEW.race_id IS NOT OLD.race_id OR NEW.track <> OLD.track OR NEW.stake <> OLD.stake OR NEW.seed <> OLD.seed
+       OR NEW.reaction_x1000 <> OLD.reaction_x1000 OR NEW.bot_car IS NOT OLD.bot_car OR NEW.bot_ms IS NOT OLD.bot_ms OR NEW.created_at <> OLD.created_at
+       OR NEW.tune IS NOT OLD.tune;
+     SELECT RAISE(ABORT, 'DRIVE_CLOSED') WHERE OLD.status <> 'driving';
+     SELECT RAISE(ABORT, 'BAD_RACE') WHERE NEW.finished_at IS NOT ${NOW}
+       OR (NEW.status = 'done' AND (NEW.ms IS NULL OR NEW.inputs IS NULL))
+       OR (NEW.status = 'refunded' AND (NEW.mode <> 'guest' OR EXISTS (SELECT 1 FROM races WHERE id = OLD.race_id AND status = 'open')))
+       OR NEW.status = 'driving';
+   END`,
+];

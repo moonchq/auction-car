@@ -11,7 +11,7 @@ import { MIGRATION_20, MIGRATION_21 } from './ddl9.js';
 import { MIGRATION_25 } from './ddl10.js';
 import { migration28, migration31, migration32, migration34, migration36, migration38 } from './ddl11.js';
 import { MIGRATION_12, MIGRATION_13, MIGRATION_14, MIGRATION_15, MIGRATION_16, MIGRATION_17, MIGRATION_18, MIGRATION_19, MIGRATION_22, MIGRATION_23, MIGRATION_24, MIGRATION_26, MIGRATION_27, MIGRATION_29, MIGRATION_30, MIGRATION_33, MIGRATION_35, MIGRATION_37, MIGRATION_39, MIGRATION_40, MIGRATION_41 } from './ddl8.js';
-import { MIGRATION_42, MIGRATION_43 } from './ddl12.js';
+import { MIGRATION_42, MIGRATION_43, MIGRATION_44 } from './ddl12.js';
 
 export const SETTINGS = {
   start_balance: 15_000,
@@ -660,4 +660,6 @@ export const MIGRATIONS = [
   { id: 42, statements: MIGRATION_42 },
   // 43: минимальная ставка $1 000 в базе, продление торгов при поздней ставке (bid_extend_s)
   { id: 43, statements: MIGRATION_43 },
+  // 44: тюнинг — 8 узлов по 5 уровней, цена от стоимости машины, уровни фиксируются в заезде
+  { id: 44, statements: MIGRATION_44 },
 ];

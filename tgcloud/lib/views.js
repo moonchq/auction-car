@@ -1,4 +1,6 @@
 // lib/views.js — общие представления данных для бота и Mini App. И бот, и Mini App
+import { applyTune, tuneTotal } from './tune.js';
+import { tuneOf } from './tuning.js';
 // читают одно и то же отсюда, поэтому всё, что меняется в одном, сразу видно в другом.
 import { settings, getUser, chances, nextTier, bonusState, sellRate, now } from './engine.js';
 
@@ -60,7 +62,9 @@ export async function garageView(db, uid, { page = 1, size = 30, rarity = null }
   const p = { ':u': uid, ...(rarity ? { ':r': rarity } : {}) };
   const total = (await db.get(`SELECT count(*) AS n FROM user_cars uc JOIN cars c ON c.id = uc.car_id WHERE ${where}`, p)).n;
   const rows = await db.all(
-    `SELECT uc.id AS user_car_id, uc.obtained_at, uc.source, uc.paid, c.* FROM user_cars uc JOIN cars c ON c.id = uc.car_id
+    `SELECT uc.id AS user_car_id, uc.obtained_at, uc.source, uc.paid, c.*,
+       (SELECT COALESCE(sum(level), 0) FROM car_tuning t WHERE t.user_car_id = uc.id) AS tune_level
+     FROM user_cars uc JOIN cars c ON c.id = uc.car_id
      WHERE ${where} ORDER BY CASE c.rarity WHEN 'mystic' THEN -1 WHEN 'mythic' THEN 0 WHEN 'epic' THEN 1 WHEN 'rare' THEN 2 ELSE 3 END, c.price DESC, uc.id DESC
      LIMIT :n OFFSET :o`, { ...p, ':n': size, ':o': (Math.max(1, page) - 1) * size });
   const value = (await db.get(`SELECT COALESCE(sum(c.price), 0) AS v FROM user_cars uc JOIN cars c ON c.id = uc.car_id WHERE uc.user_id = :u AND uc.status = 'owned'`, { ':u': uid })).v;
@@ -81,7 +85,9 @@ export async function carView(db, uid, userCarId) {
      WHERE uc.id = :i`, { ':i': userCarId });
   if (!r || r.user_id !== uid) return null;
   const sale = r.status === 'owned' ? await sellRate(db, uid, userCarId) : null;
-  return { ...r, sale };
+  // характеристики с тюнингом; заводские — в base
+  const tuned = applyTune(r, await tuneOf(db, r.user_car_id));
+  return { ...tuned, base: { power: r.power, max_speed: r.max_speed, accel_x100: r.accel_x100, handling: r.handling, reliability: r.reliability }, tune_level: tuneTotal(tuned.tune), sale };
 }
 
 export async function profileView(db, uid) {

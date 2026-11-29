@@ -826,3 +826,16 @@ body { background-image: none; }
 
 .drive-cond { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 170px); padding: 4px 10px; border-radius: 999px; background: rgba(10,12,18,.55); color: #fff; font-size: 12px; font-weight: 700; pointer-events: none; white-space: nowrap; }
 .cond-card { display: flex; flex-direction: column; gap: 6px; border-color: rgba(95,208,255,.25); }
+
+/* ---------- тюнинг ---------- */
+.tune-gain { display: flex; flex-direction: column; align-items: flex-end; font-weight: 900; font-size: 22px; color: var(--muted); }
+.tune-gain.on { color: #2fd17a; } .tune-gain span { font-size: 11px; font-weight: 600; color: var(--muted); }
+.tune-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tune-part { display: flex; align-items: center; gap: 8px; padding: 10px; border-radius: 14px; background: rgba(255,255,255,.04); border: 1px solid var(--line); min-width: 0; }
+.tune-ic { font-size: 20px; }
+.tune-dots { display: inline-flex; gap: 3px; align-items: center; } .tune-dots i { width: 12px; height: 5px; border-radius: 3px; background: var(--line); }
+.tune-dots i.on { background: #ff8a2a; } .tune-dots.big i { width: 22px; height: 8px; }
+.tune-cmp { display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 14px; background: rgba(255,255,255,.04); }
+.tune-badge { position: absolute; top: 30px; left: 8px; font-size: 11px; font-weight: 800; padding: 1px 6px; border-radius: 8px; background: rgba(255,138,42,.9); color: #1a0c00; z-index: 2; }
+.tune-part { flex-direction: column; align-items: stretch; gap: 6px; }
+.tune-dots i { width: 9px; }

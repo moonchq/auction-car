@@ -23,6 +23,8 @@ const MESSAGES: Record<string, string> = {
   USER_BANNED: 'Аккаунт заблокирован',
   CAR_NOT_FOUND: 'Машина не найдена или уже продана',
   CAR_SOLD: 'Машина уже продана',
+  TUNE_MAX: 'Этот узел уже на максимуме',
+  BAD_TUNE: 'Не получилось улучшить, попробуй ещё раз',
   BAD_ITEMS: 'Выберите от 1 до {upgrade_max_items} своих машин',
   BAD_TARGET: 'Эту машину нельзя выбрать',
   TARGET_TOO_CHEAP: 'Цель должна быть дороже ставки',

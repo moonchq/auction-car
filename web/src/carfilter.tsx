@@ -32,6 +32,8 @@ export function applyCarFilter<T extends Record<string, any>>(list: T[], f: CarF
     expensive: (a, b) => b[price] - a[price],
     rarity: (a, b) => (RARITY_RANK[b.rarity] ?? 0) - (RARITY_RANK[a.rarity] ?? 0) || b[price] - a[price],
     power: (a, b) => (b.power ?? 0) - (a.power ?? 0),
+    new: (a, b) => (b.obtained_at ?? 0) - (a.obtained_at ?? 0),
+    tune: (a, b) => (b.tune_level ?? 0) - (a.tune_level ?? 0) || b[price] - a[price],
   };
   return by[f.sort] ? [...out].sort(by[f.sort]) : out;
 }

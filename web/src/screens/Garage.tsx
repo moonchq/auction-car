@@ -8,6 +8,7 @@ import { AppBar, Sect, Li, Empty, Ic, FriendPicker, Kv } from '../ui';
 import { useApp } from '../App';
 import { CarFilterBar, applyCarFilter, F0, type CarF } from '../carfilter';
 import { t } from '../i18n';
+import { Tuning } from './Tuning';
 
 async function act(name: string, input: any, ok?: (r: any) => string) {
   try { const r = await call(name, { clientId: clientId(), ...input }); haptic('success'); if (ok) toast(ok(r)); return r; }
@@ -71,7 +72,7 @@ export function Garage() {
           </>
         )}
 
-        {g.cars.length > 0 && <CarFilterBar list={g.cars} f={f} onChange={setF} />}
+        {g.cars.length > 0 && <CarFilterBar list={g.cars} f={f} onChange={setF} extraSorts={[['new', 'Новые'], ['tune', 'Тюнинг']]} />}
         {shown.length ? <div className="grid2">{shown.map((c: any) => <CarCard key={c.user_car_id} car={c} onClick={() => push({ name: 'car', id: c.user_car_id })} />)}</div>
           : g.cars.length ? <Empty icon={CarFront} title={t('Таких машин нет')} />
           : <Empty icon={CarFront} title={t('Гараж пуст')} text={t('Выиграй контейнер на аукционе — внутри будет машина.')} action={t('К аукциону')} onAction={() => setTab('auction')} />}
@@ -121,7 +122,9 @@ export function CarPage({ id }: { id: number }) {
           <Stat label={t('Управляемость')} value={car.handling} />
           <Stat label={t('Надёжность')} value={car.reliability} />
           <Kv k={t('Разгон 0–100 км/ч')} v={t('{n} с', { n: (car.accel_x100 / 100).toFixed(1).replace('.', ',') })} />
+          {car.tune_level > 0 && <div className="xs c-gold">{t('С тюнингом · заводские: {p} л.с., {s} км/ч, {a} с', { p: car.base.power, s: car.base.max_speed, a: (car.base.accel_x100 / 100).toFixed(1).replace('.', ',') })}</div>}
         </div>
+        {car.sale && <Tuning userCarId={car.user_car_id} onChange={() => call('app_garage', { action: 'car', id }).then(setCar, () => {})} />}
         {car.sale && (
           <>
             <Sect>{t('Продать')}</Sect>

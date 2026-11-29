@@ -3,6 +3,7 @@ import { endpoint } from '../lib/endpoint.js';
 import { sellCar, offerCar, answerOffer, openContainer, upgradeGarage, GameError, idOf } from '../lib/engine.js';
 import { garageView, carView } from '../lib/views.js';
 import { upgradeTargets, upgradeSpin, upgradeHistory } from '../lib/upgrade.js';
+import { tuneView, tuneBuy } from '../lib/tuning.js';
 
 export default endpoint(async (db, uid, input) => {
   const a = input.action ?? 'list';
@@ -27,5 +28,8 @@ export default endpoint(async (db, uid, input) => {
   if (a === 'up_targets') return upgradeTargets(db, uid, input.items);
   if (a === 'up_spin') return upgradeSpin(db, uid, input.items, input.target, input.clientId);
   if (a === 'up_history') return { history: await upgradeHistory(db, uid) };
+  // тюнинг
+  if (a === 'tune') return tuneView(db, uid, idOf(input.id));
+  if (a === 'tune_buy') return tuneBuy(db, uid, input.id, String(input.part ?? ''), input.clientId);
   throw new GameError('BAD_INPUT');
 });

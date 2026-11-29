@@ -9,6 +9,8 @@ import { reaction } from './ddl3.js';
 import { DNF } from './ddl9.js';
 import { raceView, skillOf } from './engine3.js';
 import * as D from './drive.js';
+import { applyTune } from './tune.js';
+import { tuneOf, carStrength } from './tuning.js';
 
 const NOW = '(SELECT now FROM v_now)';
 const CAR_COLS = 'id, name, rarity, color, body, max_speed, accel_x100, power, handling, reliability, price, country, code';
@@ -34,7 +36,7 @@ async function closeStale(db, uid, all) {
 }
 
 async function driveView(db, d) {
-  const car = await db.get(`SELECT ${CAR_COLS} FROM cars WHERE id = :c`, { ':c': d.car_id });
+  const car = applyTune(await db.get(`SELECT ${CAR_COLS} FROM cars WHERE id = :c`, { ':c': d.car_id }), JSON.parse(d.tune || '{}'));
   const out = { id: d.id, mode: d.mode, track: d.track, seed: d.seed, stake: d.stake, reaction: d.reaction_x1000 / 1000, status: d.status, car, ms: d.ms, race_id: d.race_id };
   if (d.mode === 'bot') out.rival = { kind: 'bot', car: await db.get(`SELECT ${CAR_COLS} FROM cars WHERE id = :c`, { ':c': d.bot_car }), a: d.bot_a / 1000, reaction: 0.5 };
   if (d.mode === 'guest') out.rival = await ghostOf(db, d.race_id, 'host');
@@ -52,7 +54,7 @@ async function ghostOf(db, raceId, side) {
   const d = await db.get('SELECT * FROM drives WHERE id = :d', { ':d': side === 'host' ? r.host_drive : r.guest_drive });
   if (!d) return null;
   const u = await db.get('SELECT id, username, first_name FROM users WHERE id = :u', { ':u': d.user_id });
-  return { kind: 'player', user: u, car: await db.get(`SELECT ${CAR_COLS} FROM cars WHERE id = :c`, { ':c': d.car_id }), reaction: d.reaction_x1000 / 1000, inputs: JSON.parse(d.inputs || '[]'), ms: d.ms };
+  return { kind: 'player', user: u, car: applyTune(await db.get(`SELECT ${CAR_COLS} FROM cars WHERE id = :c`, { ':c': d.car_id }), JSON.parse(d.tune || '{}')), reaction: d.reaction_x1000 / 1000, inputs: JSON.parse(d.inputs || '[]'), ms: d.ms };
 }
 
 export async function driveStart(db, uid, { mode, carId, track, stake, raceId, opId }) {
@@ -80,18 +82,23 @@ export async function driveStart(db, uid, { mode, carId, track, stake, raceId, o
   }
   await closeStale(db, uid, true);
   const react = Math.round(reaction(await skillOf(db, uid)) * 1000);
+  const tune = await tuneOf(db, car.user_car_id);
+  const tuned = applyTune(car, tune);
   let bot = { car: null, a: null, ms: null };
   if (mode === 'bot') {
     const cars = await db.all('SELECT * FROM cars WHERE is_active = 1');
-    const b = pickBot(cars, car).car;
+    // соперник — по силе машины с тюнингом (±6 %), иначе тюнинг делал бы гонки с ботом беспроигрышными
+    const my = carStrength(tuned);
+    const near = cars.filter((c) => c.id !== car.id && Math.abs(carStrength(c) - my) <= my * 0.06);
+    const b = near.length >= 3 ? near[Math.floor(Math.random() * near.length)] : pickBot(cars, car).car;
     const a = Math.round((0.55 + Math.random() * 0.35) * 1000);
     bot = { car: b.id, a, ms: botRun(b, tr, seed, a / 1000) };
   }
   const r = await exec(db,
-    `INSERT INTO drives (op_id, user_id, user_car, car_id, mode, race_id, track, stake, seed, reaction_x1000, bot_car, bot_a, bot_ms, status, created_at)
-     VALUES (:op, :u, :uc, :c, :m, :r, :t, :s, :seed, :re, :bc, :ba, :bm, 'driving', ${NOW})`,
+    `INSERT INTO drives (op_id, user_id, user_car, car_id, mode, race_id, track, stake, seed, reaction_x1000, bot_car, bot_a, bot_ms, tune, status, created_at)
+     VALUES (:op, :u, :uc, :c, :m, :r, :t, :s, :seed, :re, :bc, :ba, :bm, :tn, 'driving', ${NOW})`,
     { ':op': op, ':u': uid, ':uc': car.user_car_id, ':c': car.id, ':m': mode, ':r': race?.id ?? null, ':t': tr, ':s': s, ':seed': seed, ':re': react,
-      ':bc': bot.car, ':ba': bot.a, ':bm': bot.ms });
+      ':bc': bot.car, ':ba': bot.a, ':bm': bot.ms, ':tn': JSON.stringify(tune) });
   return driveView(db, await db.get('SELECT * FROM drives WHERE id = :i', { ':i': r.lastInsertRowid }));
 }
 
@@ -101,7 +108,7 @@ export async function driveFinish(db, uid, { driveId, inputs }) {
   if (d.status !== 'driving') return finishedView(db, d);
   const tr = D.buildTrack(d.track, d.seed);
   if (!D.validInputs(inputs, tr.maxTicks)) throw new GameError('BAD_INPUT');
-  const car = await db.get('SELECT * FROM cars WHERE id = :c', { ':c': d.car_id });
+  const car = applyTune(await db.get('SELECT * FROM cars WHERE id = :c', { ':c': d.car_id }), JSON.parse(d.tune || '{}'));
   const st = D.simulate(tr, D.carParams(car, d.track, d.reaction_x1000 / 1000), inputs);
   const ms = st.finished ? st.ms : DNF;
   // нажатия нельзя прислать быстрее, чем шёл заезд

@@ -82,8 +82,8 @@ export function conditions(track, seed) {
 // масса и аэродинамика по кузову (до тюнинга; тюнинг — этап 3)
 const MASS = { super: 1450, coupe: 1550, roadster: 1300, hatch: 1250, sedan: 1600, wagon: 1650, suv: 2150, van: 2000 };
 const AERO = { super: 0.85, coupe: 0.65, roadster: 0.55, sedan: 0.5, wagon: 0.45, hatch: 0.4, suv: 0.25, van: 0.15 };
-export const carMass = (car) => Math.round((MASS[car?.body] ?? 1550) + Math.min(400, (car?.power ?? 150) * 0.25));
-export const carAero = (car) => AERO[car?.body] ?? 0.45;
+export const carMass = (car) => Math.round(((MASS[car?.body] ?? 1550) + Math.min(400, (car?.power0 ?? car?.power ?? 150) * 0.25)) * (car?.massK ?? 1));
+export const carAero = (car) => Math.min(1, (AERO[car?.body] ?? 0.45) + (car?.aeroAdd ?? 0));
 
 export const MAX_INPUTS = 6000;
 
@@ -198,7 +198,9 @@ export function muAt(tr, s, v = 0) {
 // предельное боковое ускорение в повороте: шины (управляемость) × дорога + прижим (аэро на скорости)
 export function gripAt(tr, cp, s, v) {
   if (!tr.v2) return cp.grip;
-  return cp.grip * muAt(tr, s, v) + cp.aero * v * v * 0.0008;
+  // хорошие шины важнее на мокром и в снегу: прибавка растёт, когда сцепление дороги ниже
+  const mu = muAt(tr, s, v), tk = 1 + (cp.tireK - 1) * (2 - mu);
+  return cp.grip * mu * tk + cp.aero * v * v * 0.0008;
 }
 export const windAt = (tr, s) => (tr.wind ? tr.wind[s < 0 ? 0 : Math.min(tr.wind.length - 1, Math.floor(s / 20))] : 0);
 export const eventAt = (tr, kind, s) => tr.events?.find((e) => e.kind === kind && s >= e.s0 && s < (e.s1 ?? e.s0 + 1));
@@ -219,7 +221,8 @@ export function carParams(car, track, reactionS) {
     vmax, A: (vmax / (2 * t0)) * ln, grip: 9.81 * (0.85 + 0.55 * h) * DTRACKS[track].grip,
     steer: 4 + 3 * h, brake: 8 + 4 * h, nitroA: 3 + 5 * pw, rel, clutch: Math.round(reactionS * 0.4 * TICK),
     // для заездов 2.0: масса (тормоза), прижим и ветер (аэро), тяга шин (управляемость)
-    mass, aero: carAero(car), trac: 0.75 + 0.45 * h, brakeM: mk < 0.8 ? 0.8 : mk > 1.15 ? 1.15 : mk,
+    mass, aero: carAero(car), trac: (0.75 + 0.45 * h) * (car.tireK ?? 1), brakeM: (mk < 0.8 ? 0.8 : mk > 1.15 ? 1.15 : mk) * (car.brakeK ?? 1),
+    tireK: car.tireK ?? 1,
   };
 }
 
