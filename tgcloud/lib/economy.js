@@ -10,6 +10,7 @@ export const GROUPS = {
   'Аукционы (нетто)': ['bid', 'bid_refund'],
   'Гонки (нетто)': ['race_hold', 'race', 'race_win', 'race_refund'],
   'Тюнинг': ['tuning'],
+  'Апгрейдер (доплата)': ['upgrade_cash'],
   'Гараж, навык, оформление, VIP, BP': ['garage_upgrade', 'skill', 'cosmetic', 'vip', 'bp', 'buy_car'],
   'Между игроками (комиссии)': ['transfer_in', 'transfer_out', 'sell_player', 'market_buy', 'market_sell'],
 };

@@ -129,7 +129,7 @@ export function SkillPage() {
   };
   return (
     <>
-      <AppBar title={t('Навык гонщика')} back={pop} />
+      <AppBar title={t('Навык гонщика')} back={pop} help={<p>{t('Показатель улучшается с 0,98 до 0,20 и прибавляется ко времени заезда: чем меньше, тем быстрее.')}</p>} />
       <div className="page">
         {s && (
           <>
@@ -139,7 +139,6 @@ export function SkillPage() {
               <Kv k={t('Показатель навыка')} v={num(s.reaction)} c="var(--blue)" />
               <Kv k={t('Улучшений')} v={`${s.purchases} / ${s.max}`} />
               <Kv k={t('Вся прокачка')} v={money(s.total_cost)} />
-              <div className="xs faint">{t('Показатель улучшается с 0,98 до 0,20 и прибавляется ко времени заезда: чем меньше, тем быстрее.')}</div>
             </div>
             {s.price1 != null ? (
               <div className="card">

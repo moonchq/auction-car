@@ -68,23 +68,23 @@ export function Auction() {
   if (!room || (!room.in_room && room.status === 'closed')) {
     return (
       <>
-        <AppBar title={t('Аукцион')} />
+        <AppBar title={t('Аукцион')} help={<>
+          <p><b>{t('Ставь выше других.')}</b> {t('Ставка в последние секунды продлевает торги — без «выхвата» в последний миг.')}</p>
+          <p><b>{t('Последняя ставка побеждает.')}</b> {t('Контейнер открывается сразу, машина едет в гараж.')}</p>
+          <p><b>{t('Перебили — деньги вернутся.')}</b> {t('Ставка списывается сразу и возвращается, если тебя обошли.')}</p>
+          <p>{t('Два контейнера подряд без ставки — и тебя выкинет из комнаты, чтобы место досталось активным игрокам.')}</p>
+        </>} />
         <div className="page">
           <div className="card pad0">
             <div className="hero-img"><ContainerArt c={catalog?.containers?.[0] ?? { id: 1, country: t('Япония') }} size={150} studio /></div>
             <div className="col g12" style={{ padding: 16 }}>
               <div>
                 <div className="h2">{t('Аукцион контейнеров')}</div>
-                <div className="sm muted">{t('Последняя ставка забирает контейнер. Внутри — случайная машина.')}</div>
+                <div className="sm muted">{t('Последняя ставка забирает контейнер с машиной')}</div>
               </div>
               <button className="btn go xl w" disabled={busy} onClick={() => act({ action: 'join' }, t('Ты в комнате'))}>{t('Войти в комнату')}</button>
               {scope && <div className="xs muted center">{t('Комната этой группы')}</div>}
             </div>
-          </div>
-          <div className="card rules">
-            <div><span className="n">1</span><span className="grow"><span className="sb">{t('Ставь выше других')}</span><br /><span className="sm muted">{t('Ставка в последние секунды продлевает торги')}</span></span></div>
-            <div><span className="n">2</span><span className="grow"><span className="sb">{t('Последняя ставка побеждает')}</span><br /><span className="sm muted">{t('Контейнер открывается сразу, машина едет в гараж')}</span></span></div>
-            <div><span className="n">3</span><span className="grow"><span className="sb">{t('Перебили — деньги вернутся')}</span><br /><span className="sm muted">{t('Ставка списывается сразу и возвращается, если тебя обошли')}</span></span></div>
           </div>
           {catalog && (
             <>
@@ -124,8 +124,13 @@ export function Auction() {
 
   return (
     <>
-      <AppBar title={t('Комната №{n}', { n: room.number })} />
-      <div className="page">
+      <AppBar title={t('Комната №{n}', { n: room.number })} help={<>
+        <p>{t('Ставка списывается сразу. Перебьют — она вернётся на баланс.')}</p>
+        {a?.extend ? <p>{t('Ставка в последние {n} с продлевает торги до {n} с.', { n: a.extend })}</p> : null}
+        <p>{t('Два контейнера подряд без ставки — и тебя выкинет из комнаты. Точки внизу показывают пропуски.')}</p>
+        <p>{t('Та же комната есть в чате с ботом — играть можно и там.')}</p>
+      </>} />
+      <div className="page room-page">
         {room.kicked && !room.in_room && (
           <div className="card kick-card">
             <div className="h3">{t('Тебя выкинуло из комнаты')}</div>
@@ -135,7 +140,7 @@ export function Auction() {
         )}
 
         {a ? (
-          <div className={`card pad0${phase === 'live' && left < 6 ? ' hot' : ''}`}>
+          <div className={`room${phase === 'live' && left < 6 ? ' hot' : ''}`}>
             <div className={`unbox inline r-${phase === 'live' ? 'common' : rar} ph-${uph}${phase === 'live' ? ' idle' : ''}${phase === 'live' && left < 6 ? ' hot' : ''}`}
               style={{ ['--turn' as any]: `${tm[1]}ms`, ['--open' as any]: `${tm[2]}ms`, ['--shake' as any]: `${tm[0]}ms` }}>
               <ContainerScene container={a.container} car={phase === 'live' ? null : car} r={phase === 'live' ? 'common' : rar} />
@@ -148,7 +153,7 @@ export function Auction() {
             </div>
 
             {phase === 'live' ? (
-              <div className="col g12" style={{ padding: 14 }}>
+              <div className="col g12 room-body">
                 <div className="row between g8"><div className="h3">{t(a.container.name)}</div><span className="sm muted">{t('ставок: {n}', { n: a.bids_count ?? a.bids.length })}</span></div>
                 <div className="col" style={{ gap: 2 }}>
                   <span className="sm muted">{a.leader ? t('Текущая ставка') : t('Стартовая цена')}</span>
@@ -166,16 +171,15 @@ export function Auction() {
                     <button className="btn w" disabled={iLead} onClick={() => { setAmount(String(a.min_bid)); setCustom(true); }}><Pencil size={16} /> {t('Своя сумма')}</button>
                     <div className={`misses${lastChance ? ' warn' : ''}`}>
                       <span className="dots">{Array.from({ length: room.kick_after }, (_, i) => <i key={i} className={i < room.my_missed ? 'on' : ''} />)}</span>
-                      <span>{iBid ? t('Ставка в этом контейнере сделана — пропуск не засчитан')
+                      <span>{iBid ? t('Ставка сделана — пропуск не засчитан')
                         : lastChance ? t('Последний шанс: без ставки в этом контейнере тебя выкинет из комнаты')
-                        : t('Пропущено {a} из {b} — после {b} подряд без ставки выйдешь из комнаты', { a: room.my_missed, b: room.kick_after })}</span>
+                        : t('Пропуски: {a} из {b}', { a: room.my_missed, b: room.kick_after })}</span>
                     </div>
-                    <div className="xs faint center">{t('Перебьют — ставка вернётся')}{a.extend ? ' · ' + t('поздняя ставка продлевает торги до {n} с', { n: a.extend }) : ''}</div>
                   </>
                 ) : <button className="btn go xl w" onClick={() => act({ action: 'join' })}>{t('Войти и торговаться')}</button>}
               </div>
             ) : (
-              <div className="col g12" style={{ padding: 14 }}>
+              <div className="col g12 room-body">
                 {phase !== 'done' ? <div className="center sm muted">{t('Открываем {c}…', { c: t(a.container.name) })}</div> : car ? (
                   <div className={`result r-${rar}`}>
                     <div className="sm muted">
@@ -210,7 +214,7 @@ export function Auction() {
         )}
 
         <div className="card list">
-          <Li icon={Users} title={t('Игроки: {a} из {b}', { a: room.count, b: room.max })} sub={t('Та же комната есть в чате с ботом')} onClick={() => setPlayers(true)} />
+          <Li icon={Users} title={t('Игроки: {a} из {b}', { a: room.count, b: room.max })} onClick={() => setPlayers(true)} />
           {room.in_room && <Li icon={LogOut} tone="gray" title={t('Выйти из комнаты')} onClick={() => act({ action: 'leave' }, t('Ты вышел из комнаты'))} />}
         </div>
       </div>

@@ -1,17 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Gift, Store, Trophy, Sparkles, ShoppingBag, ChevronRight, Crown } from 'lucide-react';
-import { Avatar, ContainerArt } from '../components';
-import * as D from '../drive.js';
-import { WICON } from '../Drive';
+import { ContainerArt } from '../components';
 import { call, clientId, errorText, haptic, toast } from '../tg';
-import { money, left, short } from '../format';
+import { money, left } from '../format';
 import { t } from '../i18n';
 import { AppBar, Sect, Ic } from '../ui';
 import { useApp } from '../App';
 
-// Главная — четыре блока, сверху вниз по важности:
-// 1) кто я (уровень и опыт), 2) бонус — только когда его можно забрать,
-// 3) аукцион — главное действие игры, 4) что сейчас в гонках и Battle Pass, 5) остальные разделы.
+// Главная, сверху вниз по важности: бонус (только когда его можно забрать), аукцион — главное
+// действие игры, «Сейчас» (Battle Pass, время до бонуса) и остальные разделы плитками.
 export function Home() {
   const { me, reload, setTab, push } = useApp();
   const [room, setRoom] = useState<any>(undefined);
@@ -35,24 +32,11 @@ export function Home() {
   const b = me.bonus;
   const wait = Math.max(0, b.next_at - (b.now + (Date.now() / 1000 - (me._loaded ?? Date.now() / 1000))));
   const a = room?.auction, live = a?.status === 'active';
-  const lv = me.level ?? { level: 1, into: 0, need: 120 };
-  const slot = Math.floor(Date.now() / 1000 / D.SLOT_S), f = D.forecast('circuit', slot);
-  const lay = (D.LAYOUTS as any).circuit.find((l: any) => l.id === f.layout);
 
   return (
     <>
       <AppBar title="Car Auction" />
       <div className="page">
-        <button className="hello press" onClick={() => push({ name: 'progress' })}>
-          <Avatar u={me.user} size={44} />
-          <div className="grow" style={{ minWidth: 0 }}>
-            <div className="row between g8"><b className="ell">{me.user.first_name || me.user.username || t('игрок')}</b><span className="xs muted">{t('Уровень {n}', { n: lv.level })}</span></div>
-            <div className="xp-bar"><i style={{ width: `${Math.min(100, (lv.into / Math.max(1, lv.need)) * 100)}%` }} /></div>
-            <div className="xs faint" style={{ marginTop: 4 }}>{t('{a} машин · гараж {m}', { a: me.garage.owned, m: short(me.garage.value) })}</div>
-          </div>
-          <ChevronRight size={18} className="faint" />
-        </button>
-
         {b.available && (
           <div className="card" style={{ flexDirection: 'row', alignItems: 'center' }}>
             <Ic icon={Gift} tone="gold" />
@@ -75,13 +59,8 @@ export function Home() {
           </div>
         </button>
 
-        <Sect>{t('Сейчас')}</Sect>
-        <div className="card list">
-          <button className="li press" onClick={() => setTab('race')}>
-            <span className="ev-ic">{WICON[f.weather]}</span>
-            <span className="grow"><span className="sb">{t('Гонки')}</span><br /><span className="sm muted">{t(lay?.name ?? '')} · {t(D.WEATHER[f.weather].name).toLowerCase()} · {t('ещё {n} мин', { n: Math.max(1, Math.ceil((f.until - Date.now() / 1000) / 60)) })}</span></span>
-            <ChevronRight size={18} className="chev" />
-          </button>
+        {(bp?.season || (!b.available && !b.rich)) && <Sect>{t('Сейчас')}</Sect>}
+        {(bp?.season || (!b.available && !b.rich)) && <div className="card list">
           {bp?.season && (
             <button className="li press" onClick={() => push({ name: 'bp' })}>
               <Ic icon={Trophy} tone="gold" size={36} />
@@ -95,7 +74,7 @@ export function Home() {
               <span className="grow"><span className="sb">{t('Бонус {m}', { m: money(b.amount) })}</span><br /><span className="sm muted">{t('через {t}', { t: left(wait) })}</span></span>
             </div>
           )}
-        </div>
+        </div>}
 
         <Sect>{t('Разделы')}</Sect>
         <div className="tiles2">

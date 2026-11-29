@@ -25,8 +25,8 @@ export default endpoint(async (db, uid, input) => {
   }
   if (a === 'upgrade') return { tier: await upgradeGarage(db, uid) };
   // апгрейдер машин
-  if (a === 'up_targets') return upgradeTargets(db, uid, input.items);
-  if (a === 'up_spin') return upgradeSpin(db, uid, input.items, input.target, input.clientId);
+  if (a === 'up_targets') return upgradeTargets(db, uid, input.items, input.cash);
+  if (a === 'up_spin') return upgradeSpin(db, uid, input.items, input.target, input.clientId, input.cash);
   if (a === 'up_history') return { history: await upgradeHistory(db, uid) };
   // тюнинг
   if (a === 'tune') return tuneView(db, uid, idOf(input.id));

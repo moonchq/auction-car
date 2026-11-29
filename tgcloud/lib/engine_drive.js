@@ -1,4 +1,5 @@
-// lib/engine_drive.js — заезды, которыми игрок управляет сам (физика — lib/drive.js, деньги — триггеры lib/ddl9.js).
+// lib/engine_drive.js — заезды (физика — lib/drive.js, деньги — триггеры lib/ddl9.js).
+// auto   — основной режим: машину ведёт водитель-ИИ игрока, итог сразу (driveAuto).
 // start  — ставка в залог, seed трассы; для бота сразу считается его время (тот же симулятор с «водителем»-ИИ).
 // finish — сервер пересчитывает заезд по нажатиям; бот: итог сразу; вызов: появляется открытый вызов;
 //          принятие: итог против времени автора (если вызов уже принял другой — залог возвращается).
@@ -110,9 +111,39 @@ export async function driveFinish(db, uid, { driveId, inputs }) {
   if (!D.validInputs(inputs, tr.maxTicks)) throw new GameError('BAD_INPUT');
   const car = applyTune(await db.get('SELECT * FROM cars WHERE id = :c', { ':c': d.car_id }), JSON.parse(d.tune || '{}'));
   const st = D.simulate(tr, D.carParams(car, d.track, d.reaction_x1000 / 1000), inputs);
-  const ms = st.finished ? st.ms : DNF;
   // нажатия нельзя прислать быстрее, чем шёл заезд
-  if (st.finished && (await now(db)) - d.created_at < (tr.green / D.TICK + ms / 1000) * 0.85 - 3) throw new GameError('TOO_FAST');
+  if (st.finished && (await now(db)) - d.created_at < (tr.green / D.TICK + st.ms / 1000) * 0.85 - 3) throw new GameError('TOO_FAST');
+  return settle(db, d, st, inputs);
+}
+
+// Автоматический заезд: машину ведёт водитель-ИИ игрока, его уровень — от навыка гонщика
+// (0,60 без навыка … 0,90 на максимуме; у бота 0,55 … 0,90). Сервер сам проезжает трассу,
+// записывает нажатия водителя (по ним Mini App показывает заезд на карте) и сразу подводит итог.
+export const driverLevel = (reactionS) => Math.round((0.6 + 0.3 * Math.max(0, Math.min(1, (0.98 - reactionS) / 0.78))) * 1000) / 1000;
+export function autoRun(tr, cp, a, seed) {
+  const ai = D.aiDriver((seed + 1) >>> 0, a), st = D.newState(tr), inputs = [];
+  let last = -1;
+  while (!st.finished && st.tick < tr.maxTicks) {
+    const m = D.aiMask(tr, cp, st, ai);
+    if (m !== last) { inputs.push([st.tick + 1, m]); last = m; }
+    D.step(tr, cp, st, m);
+  }
+  return { st, inputs };
+}
+export async function driveAuto(db, uid, args) {
+  const v = await driveStart(db, uid, args);
+  const d = await db.get('SELECT * FROM drives WHERE id = :i AND user_id = :u', { ':i': v.id, ':u': uid });
+  // повтор запроса с тем же clientId — тот же заезд без второго расчёта
+  if (d.status !== 'driving') return { drive: { ...v, inputs: JSON.parse(d.inputs || '[]') }, result: await finishedView(db, d) };
+  const tr = D.buildTrack(d.track, d.seed);
+  const car = applyTune(await db.get('SELECT * FROM cars WHERE id = :c', { ':c': d.car_id }), JSON.parse(d.tune || '{}'));
+  const { st, inputs } = autoRun(tr, D.carParams(car, d.track, d.reaction_x1000 / 1000), driverLevel(d.reaction_x1000 / 1000), d.seed);
+  const r = await settle(db, d, st, inputs);
+  return { drive: { ...v, status: r.drive.status, inputs }, result: r };
+}
+
+async function settle(db, d, st, inputs) {
+  const ms = st.finished ? st.ms : DNF;
   // итог (запись в races, выплаты, возврат залога) делают триггеры drives_done / races_*
   await exec(db, `UPDATE drives SET status = 'done', ms = :ms, hits = :h, inputs = :in, finished_at = ${NOW} WHERE id = :i AND status = 'driving'`,
     { ':ms': ms, ':h': st.hits, ':in': JSON.stringify(inputs), ':i': d.id });

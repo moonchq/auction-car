@@ -83,11 +83,18 @@ export const MIGRATION_43 = [
 
 // 44: тюнинг. Уровень узла покупается одной командой INSERT INTO tuning_buys: проверка (машина своя,
 // уровень следующий, цена по формуле) — в BEFORE, списание денег и запись уровня — в AFTER.
-// Цена: процент стоимости машины по уровню (lib/tune.js: LEVEL_PCT), не меньше $300.
+// Цена в этой миграции: 3/5/8/12/17 % стоимости машины, не меньше $300 (новые цены — миграция 46).
 // Заезд запоминает уровни при старте (drives.tune) — повтор и пересчёт сервера идут с ними.
 import { PART_IDS, LEVEL_PCT, MIN_STEP, MAX_LEVEL } from './tune.js';
-const PCT_SQL = (lvl) => `(CASE ${lvl} ${LEVEL_PCT.map((p, i) => `WHEN ${i + 1} THEN ${p}`).join(' ')} END)`;
-export const TUNE_PRICE_SQL = (carPrice, lvl) => `MAX(${MIN_STEP}, ROUND(${carPrice} * ${PCT_SQL(lvl)} / 100.0 / 100) * 100)`;
+const PCT_SQL = (lvl, pcts) => `(CASE ${lvl} ${pcts.map((p, i) => `WHEN ${i + 1} THEN ${p}`).join(' ')} END)`;
+export const TUNE_PRICE_SQL = (carPrice, lvl, pcts = LEVEL_PCT, min = MIN_STEP) => `MAX(${min}, ROUND(${carPrice} * ${PCT_SQL(lvl, pcts)} / 100.0 / 100) * 100)`;
+const TUNE_BI = (pcts, min) => `CREATE TRIGGER IF NOT EXISTS tuning_buys_bi BEFORE INSERT ON tuning_buys BEGIN
+     SELECT RAISE(ABORT, 'USER_BANNED') WHERE (SELECT is_banned FROM users WHERE id = NEW.user_id) = 1;
+     SELECT RAISE(ABORT, 'CAR_NOT_FOUND') WHERE NOT EXISTS (SELECT 1 FROM user_cars WHERE id = NEW.user_car_id AND user_id = NEW.user_id AND status = 'owned');
+     SELECT RAISE(ABORT, 'TUNE_MAX') WHERE ${CUR_LVL} >= ${MAX_LEVEL};
+     SELECT RAISE(ABORT, 'BAD_TUNE') WHERE NEW.level <> ${CUR_LVL} + 1 OR NEW.created_at <> ${NOW}
+       OR NEW.price <> ${TUNE_PRICE_SQL('(SELECT c.price FROM user_cars u JOIN cars c ON c.id = u.car_id WHERE u.id = NEW.user_car_id)', 'NEW.level', pcts, min)};
+   END`;
 const CUR_LVL = 'COALESCE((SELECT level FROM car_tuning WHERE user_car_id = NEW.user_car_id AND part = NEW.part), 0)';
 export const MIGRATION_44 = [
   `CREATE TABLE IF NOT EXISTS car_tuning (
@@ -102,13 +109,7 @@ export const MIGRATION_44 = [
   'CREATE INDEX IF NOT EXISTS idx_tuning_buys_user ON tuning_buys (user_id, id)',
   `CREATE TRIGGER IF NOT EXISTS tuning_buys_no_update BEFORE UPDATE ON tuning_buys BEGIN SELECT RAISE(ABORT, 'IMMUTABLE'); END`,
   `CREATE TRIGGER IF NOT EXISTS tuning_buys_no_delete BEFORE DELETE ON tuning_buys BEGIN SELECT RAISE(ABORT, 'IMMUTABLE'); END`,
-  `CREATE TRIGGER IF NOT EXISTS tuning_buys_bi BEFORE INSERT ON tuning_buys BEGIN
-     SELECT RAISE(ABORT, 'USER_BANNED') WHERE (SELECT is_banned FROM users WHERE id = NEW.user_id) = 1;
-     SELECT RAISE(ABORT, 'CAR_NOT_FOUND') WHERE NOT EXISTS (SELECT 1 FROM user_cars WHERE id = NEW.user_car_id AND user_id = NEW.user_id AND status = 'owned');
-     SELECT RAISE(ABORT, 'TUNE_MAX') WHERE ${CUR_LVL} >= ${MAX_LEVEL};
-     SELECT RAISE(ABORT, 'BAD_TUNE') WHERE NEW.level <> ${CUR_LVL} + 1 OR NEW.created_at <> ${NOW}
-       OR NEW.price <> ${TUNE_PRICE_SQL('(SELECT c.price FROM user_cars u JOIN cars c ON c.id = u.car_id WHERE u.id = NEW.user_car_id)', 'NEW.level')};
-   END`,
+  TUNE_BI([3, 5, 8, 12, 17], 300),
   `CREATE TRIGGER IF NOT EXISTS tuning_buys_ai AFTER INSERT ON tuning_buys BEGIN
      ${post("'tune:' || NEW.id", 'NEW.user_id', 'tuning', '-NEW.price', 'NEW.id')}
      INSERT INTO car_tuning (user_car_id, part, level, updated_at) VALUES (NEW.user_car_id, NEW.part, NEW.level, ${NOW})
@@ -133,3 +134,51 @@ export const MIGRATION_44 = [
 // (вилка цены = средняя машина из контейнера, шансы ниже). Балансы и машины игроков не меняются.
 import { catalogSync } from './ddl8.js';
 export const MIGRATION_45 = catalogSync({ band: true });
+
+// 46: тюнинг 2.0 — реальные доработки и потолок прироста (lib/tune.js), ступени дороже:
+// 5/8/12/18/27 % стоимости машины, не меньше $1 000. Уже купленные уровни сохраняются.
+export const MIGRATION_46 = [
+  'DROP TRIGGER IF EXISTS tuning_buys_bi',
+  TUNE_BI(LEVEL_PCT, MIN_STEP),
+];
+
+// 47: апгрейдер 2.0 — к машинам можно доплатить деньгами (cash), чтобы поднять шанс.
+// Ставка = цены машин + доплата; доплата списывается в той же команде (не хватает денег — отказ),
+// при проигрыше сгорает вместе с машинами. Шанс считается тем же правилом.
+const IN_VALUE2 = `(${IN_VALUE} + NEW.cash)`;
+export const MIGRATION_47 = [
+  'ALTER TABLE upgrades ADD COLUMN cash INTEGER NOT NULL DEFAULT 0',
+  'DROP TRIGGER IF EXISTS upgrades_bi',
+  `CREATE TRIGGER upgrades_bi BEFORE INSERT ON upgrades BEGIN
+     SELECT RAISE(ABORT, 'USER_BANNED') WHERE (SELECT is_banned FROM users WHERE id = NEW.user_id) = 1;
+     SELECT RAISE(ABORT, 'BAD_UPGRADE') WHERE NEW.created_at <> ${NOW} OR json_valid(NEW.items) = 0 OR json_type(NEW.items) <> 'array';
+     SELECT RAISE(ABORT, 'BAD_AMOUNT') WHERE NEW.cash < 0 OR NEW.cash <> CAST(NEW.cash AS INTEGER);
+     SELECT RAISE(ABORT, 'INSUFFICIENT_FUNDS') WHERE NEW.cash > (SELECT balance FROM users WHERE id = NEW.user_id);
+     SELECT RAISE(ABORT, 'BAD_ITEMS') WHERE ${N_ITEMS} < 1 OR ${N_ITEMS} > ${S('upgrade_max_items')}
+       OR (SELECT count(DISTINCT value) FROM json_each(NEW.items)) <> ${N_ITEMS};
+     SELECT RAISE(ABORT, 'CAR_NOT_FOUND') WHERE (SELECT count(*) FROM user_cars WHERE id IN (${ITEMS})
+       AND user_id = NEW.user_id AND status = 'owned') <> ${N_ITEMS};
+     SELECT RAISE(ABORT, 'BAD_TARGET') WHERE NOT EXISTS (SELECT 1 FROM cars WHERE id = NEW.target_car_id AND is_active = 1);
+     SELECT RAISE(ABORT, 'BAD_UPGRADE') WHERE NEW.in_value <> ${IN_VALUE2}
+       OR NEW.target_value <> (SELECT price FROM cars WHERE id = NEW.target_car_id);
+     SELECT RAISE(ABORT, 'TARGET_TOO_CHEAP') WHERE NEW.target_value <= NEW.in_value;
+     SELECT RAISE(ABORT, 'CHANCE_TOO_LOW') WHERE ${UP_CHANCE('NEW.in_value', 'NEW.target_value', 'NEW.user_id')} < ${S('upgrade_min_ppm')};
+     SELECT RAISE(ABORT, 'BAD_UPGRADE') WHERE NEW.chance_ppm <> ${UP_CHANCE('NEW.in_value', 'NEW.target_value', 'NEW.user_id')}
+       OR NEW.won <> (NEW.roll < NEW.chance_ppm);
+   END`,
+  'DROP TRIGGER IF EXISTS upgrades_ai',
+  `CREATE TRIGGER upgrades_ai AFTER INSERT ON upgrades BEGIN
+     ${post("'upcash:' || NEW.id", 'NEW.user_id', 'upgrade_cash', '-NEW.cash', 'NEW.id')}
+     UPDATE market_listings SET status = 'cancelled', resolved_at = ${NOW} WHERE user_car_id IN (${ITEMS}) AND status = 'open';
+     UPDATE sale_offers SET status = 'cancelled', resolved_at = ${NOW} WHERE user_car_id IN (${ITEMS}) AND status = 'pending';
+     UPDATE user_cars SET status = 'sold', sold_amount = 0, sold_at = ${NOW} WHERE id IN (${ITEMS});
+     ${giveCar("'upgrade:' || NEW.id", 'NEW.user_id', 'NEW.target_car_id', 'upgrade', 'NEW.id', { when: 'NEW.won = 1' })}
+   END`,
+];
+
+// 48: индексы журнала операций для сверки (audit): проверка залогов ищет проводки по аукциону (ref),
+// проверка возвратов — ставки по виду операции. Без них каждая проверка читала весь журнал.
+export const MIGRATION_48 = [
+  'CREATE INDEX IF NOT EXISTS idx_ledger_ref ON ledger (ref, user_id, kind)',
+  'CREATE INDEX IF NOT EXISTS idx_ledger_kind ON ledger (kind, ref, user_id)',
+];

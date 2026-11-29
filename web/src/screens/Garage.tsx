@@ -33,7 +33,11 @@ export function Garage({ root = false }: { root?: boolean }) {
   const fill = g.owned / g.capacity;
   return (
     <>
-      <AppBar title={t('Гараж')} back={root ? undefined : pop} />
+      <AppBar title={t('Гараж')} back={root ? undefined : pop} help={<>
+        <p>{t('В гараже стоят машины, которые ты выиграл, купил или получил наградой.')}</p>
+        <p>{t('Когда все места заняты, новые машины сразу продаются по быстрой цене — расширь гараж заранее.')}</p>
+        <p>{t('Рынок — машины других игроков. Апгрейдер — обмен своих машин на более дорогую с шансом.')}</p>
+      </>} />
       <div className="page">
         <div className="card">
           <div className="gsum">
@@ -44,7 +48,6 @@ export function Garage({ root = false }: { root?: boolean }) {
             {g.next_tier && <button className="btn s" disabled={busy} onClick={() => setGrow(true)}>{t('Расширить')}</button>}
           </div>
           <div className={`bar${fill >= 0.8 ? ' warn' : ''}`}><i style={{ width: `${Math.min(100, fill * 100)}%` }} /></div>
-          {fill >= 0.8 && <div className="xs muted">{t('Когда гараж заполнится, новые машины будут сразу продаваться')}</div>}
         </div>
         <div className="grid2">
           <button className="btn" onClick={() => push({ name: 'market' })}><Store size={17} /> {t('Рынок')}</button>
@@ -81,7 +84,7 @@ export function Garage({ root = false }: { root?: boolean }) {
           </>
         )}
 
-        {g.cars.length > 0 && <><Sect>{t('Машины · {n}', { n: shown.length })}</Sect><CarFilterBar list={g.cars} f={f} onChange={setF} extraSorts={[['new', 'Новые'], ['tune', 'Тюнинг']]} /></>}
+        {g.cars.length > 0 && <><Sect>{t('Машины · {n}', { n: shown.length })}</Sect><CarFilterBar compact list={g.cars} f={f} onChange={setF} extraSorts={[['new', 'Новые'], ['tune', 'Тюнинг']]} /></>}
         {shown.length ? <div className="grid2">{shown.map((c: any) => <CarCard key={c.user_car_id} car={c} onClick={() => push({ name: 'car', id: c.user_car_id })} />)}</div>
           : g.cars.length ? <Empty icon={CarFront} title={t('Таких машин нет')} />
           : <Empty icon={CarFront} title={t('Гараж пуст')} text={t('Выиграй контейнер на аукционе — внутри будет машина.')} action={t('К аукциону')} onAction={() => setTab('auction')} />}

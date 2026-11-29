@@ -164,7 +164,7 @@ export function CatalogPage({ id }: { id: number }) {
               </div>
             </div>
             <Sect>{t('Машины внутри')}</Sect>
-            <CarFilterBar list={inside} f={f} onChange={setF} />
+            <CarFilterBar compact list={inside} f={f} onChange={setF} />
             <div className="grid2">{applyCarFilter(inside, f).map((x: any) => <CarCard key={x.id} car={x} onClick={() => setOpen(x)} />)}</div>
           </>
         )}

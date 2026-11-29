@@ -1,24 +1,27 @@
-// Апгрейдер: ставишь от 1 до 6 своих машин, выбираешь машину дороже — стрелка на кольце решает.
-// Зелёная дуга — шанс выигрыша; сервер бросает число, клиент только показывает, где остановилась стрелка.
+// Апгрейдер: ставишь свои машины (1–6) и, если хочешь, доплачиваешь деньгами — колесо решает,
+// получишь ли машину дороже. Цель выбирается ползунком шанса или множителем, зелёный сектор на колесе —
+// шанс выигрыша. Число бросает сервер, колесо только показывает, где оно остановилось.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUpRight, CarFront, Check, History, Sparkles, Target } from 'lucide-react';
+import { ArrowRight, CarFront, Check, Sparkles, Target } from 'lucide-react';
 import { call, clientId, errorText, haptic, toast } from '../tg';
-import { money } from '../format';
-import { CarArt, CarCard, CarInfo, RarityTag, Sheet } from '../components';
-import { AppBar, Sect, Li, Empty, Ic } from '../ui';
+import { money, short } from '../format';
+import { CarArt, CarCard, Sheet } from '../components';
+import { AppBar, Sect, Empty } from '../ui';
 import { useApp } from '../App';
 import { CarFilterBar, applyCarFilter, F0, type CarF } from '../carfilter';
 import { fx } from '../sound';
 import { t } from '../i18n';
 
-const pct = (ppm: number) => (ppm / 10_000).toFixed(ppm >= 100_000 ? 1 : 2) + '%';
+const pct = (ppm: number) => (ppm / 10_000).toFixed(ppm >= 100_000 ? 1 : 2).replace('.', ',') + '%';
 const MULTS = [1.5, 2, 3, 5, 10];
-const SPIN_MS = 4600;
+const CASH = [0, 0.25, 0.5, 1];
+const SPIN_MS = 5200;
 
 export function Upgrader() {
-  const { reload, setTab, pop } = useApp();
+  const { me, reload, setTab, pop } = useApp();
   const [g, setG] = useState<any>(null);
   const [sel, setSel] = useState<number[]>([]);
+  const [cashK, setCashK] = useState(0);
   const [tg, setTg] = useState<any>(null);
   const [target, setTarget] = useState<any>(null);
   const [pick, setPick] = useState(false);
@@ -28,105 +31,126 @@ export function Upgrader() {
   const [spinning, setSpinning] = useState(false);
   const [res, setRes] = useState<any>(null);
   const [hist, setHist] = useState<any[]>([]);
-  const turns = useRef(0);
+  const base = useRef(0);
 
   const load = useCallback(() => call('app_garage', { action: 'list' }).then(setG, (e) => toast(errorText(e))), []);
   const loadHist = useCallback(() => call('app_garage', { action: 'up_history' }).then((r: any) => setHist(r.history), () => {}), []);
   useEffect(() => { load(); loadHist(); }, [load, loadHist]);
 
+  const cars = useMemo(() => (g?.cars ?? []).filter((c: any) => !c.listed), [g]);
+  const carsValue = cars.filter((c: any) => sel.includes(c.user_car_id)).reduce((s: number, c: any) => s + c.price, 0);
+  const cash = Math.min(me.balance, Math.round((carsValue * cashK) / 100) * 100);
+
   // цели и шансы — с сервера, при каждом изменении ставки
   useEffect(() => {
     if (!sel.length) { setTg(null); setTarget(null); return; }
     let live = true;
-    call('app_garage', { action: 'up_targets', items: sel }).then((r: any) => {
+    const h = setTimeout(() => call('app_garage', { action: 'up_targets', items: sel, cash }).then((r: any) => {
       if (!live) return;
       setTg(r);
       setTarget((cur: any) => (cur && r.targets.find((c: any) => c.id === cur.id)) || null);
-    }, (e) => toast(errorText(e)));
-    return () => { live = false; };
-  }, [sel]);
+    }, (e) => toast(errorText(e))), 150);
+    return () => { live = false; clearTimeout(h); };
+  }, [sel, cash]);
 
-  const cars = useMemo(() => (g?.cars ?? []).filter((c: any) => !c.listed), [g]);
   const shown = applyCarFilter(cars, f);
   const max = tg?.max_items ?? 6;
   const toggle = (id: number) => {
     if (spinning) return;
-    fx.tap();
+    fx.tap(); setRes(null);
     setSel((s) => s.includes(id) ? s.filter((x) => x !== id) : s.length >= max ? (toast(t('Не больше {n} машин', { n: max })), s) : [...s, id]);
   };
-  const byMult = (m: number) => {
-    if (!tg?.targets?.length) return;
-    const want = tg.value * m;
-    const best = tg.targets.reduce((a: any, c: any) => (Math.abs(c.price - want) < Math.abs(a.price - want) ? c : a));
-    fx.tap(); setTarget(best);
-  };
+  const nearest = (key: (c: any) => number, want: number) => tg?.targets?.length
+    ? tg.targets.reduce((a: any, c: any) => (Math.abs(key(c) - want) < Math.abs(key(a) - want) ? c : a)) : null;
+  const byMult = (m: number) => { const c = nearest((x) => x.price, (tg?.value ?? 0) * m); if (c) { fx.tap(); setTarget(c); setRes(null); } };
+  const byChance = (ppm: number) => { const c = nearest((x) => x.chance_ppm, ppm); if (c && c.id !== target?.id) { fx.tap(); setTarget(c); setRes(null); } };
 
   const spin = async () => {
     if (!target || spinning) return;
     setSpinning(true); setRes(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' }); // колесо должно быть видно, пока крутится
     let r: any;
-    try { r = await call('app_garage', { action: 'up_spin', items: sel, target: target.id, clientId: clientId() }); }
+    try { r = await call('app_garage', { action: 'up_spin', items: sel, target: target.id, cash, clientId: clientId() }); }
     catch (e) { haptic('error'); toast(errorText(e)); setSpinning(false); return; }
-    // стрелка: несколько оборотов и остановка там, где выпало число (0 — верх, по часовой)
-    turns.current += 5;
-    setAngle(turns.current * 360 + (r.roll / 1_000_000) * 360);
+    // колесо: 6 оборотов и остановка так, чтобы выпавшее число оказалось под стрелкой (стрелка сверху)
+    base.current += 360 * 6;
+    setAngle(base.current - (r.roll / 1_000_000) * 360);
     fx.engine();
     setTimeout(() => {
       setSpinning(false); setRes(r);
-      if (r.won) fx.reveal(r.car.rarity); else fx.error();
-      setSel([]); setTarget(null); load(); loadHist(); reload();
-    }, SPIN_MS + 200);
+      if (r.won) { haptic('success'); fx.reveal(r.car.rarity); } else { haptic('error'); fx.error(); }
+      setSel([]); setTarget(null); setCashK(0); load(); loadHist(); reload();
+    }, SPIN_MS + 250);
   };
 
   if (!g) return <><AppBar title={t('Апгрейдер')} back={pop} /><div className="page" /></>;
   const chance = target?.chance_ppm ?? 0;
-  const R = 92, C = 2 * Math.PI * R;
+  const R = 100, C = 2 * Math.PI * R;
+  const lo = tg?.targets?.length ? Math.min(...tg.targets.map((c: any) => c.chance_ppm)) : 0;
+  const hi = tg?.targets?.length ? Math.max(...tg.targets.map((c: any) => c.chance_ppm)) : 0;
+  const selCars = cars.filter((c: any) => sel.includes(c.user_car_id));
+  const showCar = res?.won ? res.car : target;
   return (
     <>
-      <AppBar title={t('Апгрейдер')} back={pop} />
+      <AppBar title={t('Апгрейдер')} back={pop} help={<>
+        <p>{t('Поставь от 1 до {n} своих машин и выбери машину дороже. Колесо крутится — если стрелка остановится на зелёном, машина твоя.', { n: max })}</p>
+        <p>{t('Шанс = стоимость ставки / цена цели − {e}% комиссии, но не больше {m}.', { e: (tg?.edge_bps ?? 1000) / 100, m: pct(tg?.max_ppm ?? 750_000) })}</p>
+        <p>{t('Доплата деньгами добавляется к ставке и поднимает шанс. Проиграешь — машины и доплата сгорят.')}</p>
+        <p>{t('Тюнинг поставленных машин теряется.')}</p>
+      </>} />
       <div className="page">
-        <div className="card up-stage">
-          <div className="up-side">
-            <div className="xs muted">{t('Ставка')}</div>
-            <div className="b num">{money(tg?.value ?? 0)}</div>
-            <div className="xs muted">{t('{n} из {m} машин', { n: sel.length, m: max })}</div>
-          </div>
-          <div className={`up-ring${res ? (res.won ? ' won' : ' lost') : ''}`}>
-            <svg viewBox="0 0 220 220">
-              <circle cx="110" cy="110" r={R} className="up-track" />
-              {chance > 0 && <circle cx="110" cy="110" r={R} className="up-win" strokeDasharray={`${(C * chance) / 1_000_000} ${C}`} transform="rotate(-90 110 110)" />}
-            </svg>
-            <div className="up-needle" style={{ transform: `rotate(${angle}deg)`, transition: spinning ? `transform ${SPIN_MS}ms cubic-bezier(.15,.75,.12,1)` : 'none' }}><i /></div>
-            <div className="up-center">
-              {target ? <><div className="up-pct">{pct(chance)}</div><div className="xs muted">{t('шанс')}</div></> : <Target size={34} className="muted" />}
+        <div className={`up2${res ? (res.won ? ' won' : ' lost') : ''}`}>
+          <div className="up2-pair">
+            <div className="up2-side">
+              <span className="xs muted">{t('Ставишь')}</span>
+              <div className="up2-stack">{selCars.length ? selCars.slice(0, 3).map((c: any) => <CarArt key={c.user_car_id} car={c} height={36} />) : <CarFront size={28} className="faint" />}</div>
+              <b className="num">{money(tg?.value ?? carsValue)}</b>
+              <span className="xs muted">{sel.length ? t('{n} машин', { n: sel.length }) + (cash ? ` + ${short(cash)}` : '') : t('выбери машины ниже')}</span>
             </div>
+            <ArrowRight size={20} className="faint" />
+            <button className="up2-side press" disabled={!sel.length || spinning} onClick={() => setPick(true)}>
+              <span className="xs muted">{res?.won ? t('Выиграл') : t('Получишь')}</span>
+              <div className="up2-stack">{showCar ? <CarArt car={showCar} height={36} /> : <Target size={28} className="faint" />}</div>
+              <b className="num">{showCar ? money(showCar.price) : '—'}</b>
+              <span className="xs muted ell" style={{ maxWidth: '100%' }}>{showCar ? showCar.name : t('цель не выбрана')}</span>
+            </button>
           </div>
-          <div className="up-side r">
-            <div className="xs muted">{t('Цель')}</div>
-            <div className="b num">{target ? money(target.price) : '—'}</div>
-            <div className="xs muted">{target ? `×${(target.price / (tg?.value || 1)).toFixed(2)}` : t('не выбрана')}</div>
+
+          <div className="up2-wheel">
+            <i className="up2-arrow" />
+            <svg viewBox="0 0 240 240" style={{ transform: `rotate(${angle}deg)`, transition: spinning ? `transform ${SPIN_MS}ms cubic-bezier(.12,.7,.08,1)` : 'none' }}>
+              <circle cx="120" cy="120" r={R} className="up2-track" />
+              {chance > 0 && <circle cx="120" cy="120" r={R} className="up2-win" strokeDasharray={`${(C * chance) / 1_000_000} ${C}`} transform="rotate(-90 120 120)" />}
+              {Array.from({ length: 40 }, (_, i) => <line key={i} x1="120" y1="8" x2="120" y2={i % 5 ? 14 : 18} transform={`rotate(${i * 9} 120 120)`} className="up2-tick" />)}
+            </svg>
+            <div className="up2-center">
+              {res ? <><div className={`up2-res ${res.won ? 'c-green' : 'c-red'}`}>{res.won ? t('АПГРЕЙД!') : t('МИМО')}</div><div className="xs muted">{t('шанс был {p}', { p: pct(res.chance_ppm) })}</div></>
+                : target ? <><div className="up2-pct">{pct(chance)}</div><div className="xs muted">{t('шанс')}</div></>
+                : <div className="sm muted center" style={{ maxWidth: 120 }}>{sel.length ? t('Выбери цель') : t('Поставь машины')}</div>}
+            </div>
           </div>
         </div>
 
-        {sel.length > 0 && (
-          <div className="card col g8">
-            <div className="row between"><span className="sb">{t('Цель апгрейда')}</span><button className="btn s" disabled={spinning} onClick={() => setPick(true)}>{t('Все машины')}</button></div>
-            <div className="row wrap g6">
-              {MULTS.map((m) => <button key={m} className="chip" disabled={spinning || !tg?.targets?.length} onClick={() => byMult(m)}>×{m}</button>)}
+        {sel.length > 0 && tg && (
+          <div className="card col g12">
+            {tg.targets.length > 1 && (
+              <div className="col g8">
+                <div className="row between"><span className="sb">{t('Шанс')}</span><span className="sm muted">{target ? `×${(target.price / (tg.value || 1)).toFixed(2).replace('.', ',')}` : ''}</span></div>
+                <input type="range" className="up2-range" min={lo} max={hi} step={1000} value={chance || lo} disabled={spinning} onChange={(e) => byChance(Number(e.target.value))} />
+                <div className="row wrap g6">{MULTS.map((m) => <button key={m} className="chip" disabled={spinning} onClick={() => byMult(m)}>×{String(m).replace('.', ',')}</button>)}</div>
+              </div>
+            )}
+            {!tg.targets.length && <div className="sm muted">{t('Нет машин дороже с шансом от {p}', { p: pct(tg.min_ppm ?? 10_000) })}</div>}
+            <div className="col g8">
+              <span className="sb">{t('Доплата')}</span>
+              <div className="row wrap g6">
+                {CASH.map((k) => <button key={k} className={`chip${cashK === k ? ' on' : ''}`} disabled={spinning || (k > 0 && me.balance < 100)} onClick={() => { fx.tap(); setCashK(k); setRes(null); }}>
+                  {k ? `+${Math.round(k * 100)}% · ${short(Math.min(me.balance, Math.round((carsValue * k) / 100) * 100))}` : t('Без доплаты')}</button>)}
+              </div>
             </div>
-            {target ? (
-              <button className={`up-target press r-${target.rarity}`} disabled={spinning} onClick={() => setPick(true)}>
-                <CarArt car={target} height={84} />
-                <div className="grow col g4" style={{ textAlign: 'left' }}>
-                  <div className="sb l2">{target.name}</div>
-                  <div className="row g6"><RarityTag r={target.rarity} /><span className="price sm">{money(target.price)}</span></div>
-                </div>
-              </button>
-            ) : <div className="sm muted">{tg?.targets?.length ? t('Выбери множитель или машину из списка') : t('Нет машин дороже с шансом от {p}', { p: pct(tg?.min_ppm ?? 10_000) })}</div>}
             <button className="btn go xl w" disabled={!target || spinning} onClick={spin}>
               <Sparkles size={18} /> {spinning ? t('Крутим…') : target ? t('Апгрейд · {p}', { p: pct(chance) }) : t('Выбери цель')}
             </button>
-            <div className="xs muted">{t('Проиграешь — поставленные машины сгорят. Шанс = ставка / цена цели − {e}%, не больше {m}.', { e: (tg?.edge_bps ?? 1000) / 100, m: pct(tg?.max_ppm ?? 750_000) })}</div>
           </div>
         )}
 
@@ -147,10 +171,12 @@ export function Upgrader() {
           <>
             <Sect>{t('Последние апгрейды')}</Sect>
             <div className="card list">
-              {hist.map((h) => (
-                <Li key={h.id} icon={h.won ? ArrowUpRight : History} tone={h.won ? 'green' : 'red'} title={h.name}
-                  sub={t('{a} → {b} · шанс {p}', { a: money(h.in_value), b: money(h.target_value), p: pct(h.chance_ppm) })}
-                  right={<b className={h.won ? 'c-green' : 'c-red'}>{h.won ? t('Выигрыш') : t('Мимо')}</b>} />
+              {hist.slice(0, 5).map((h) => (
+                <div key={h.id} className="li">
+                  <span className={`up2-dot ${h.won ? 'won' : 'lost'}`} />
+                  <span className="grow" style={{ minWidth: 0 }}><span className="sb ell" style={{ display: 'block' }}>{h.name}</span><span className="xs muted">{money(h.in_value)} → {money(h.target_value)} · {pct(h.chance_ppm)}</span></span>
+                  <b className={`sm ${h.won ? 'c-green' : 'c-red'}`}>{h.won ? t('Выигрыш') : t('Мимо')}</b>
+                </div>
               ))}
             </div>
           </>
@@ -164,28 +190,12 @@ export function Upgrader() {
               <CarFilterBar list={tg.targets} f={tf} onChange={setTf} compact />
               <div className="grid2">
                 {applyCarFilter(tg.targets, tf).map((c: any) => (
-                  <CarCard key={c.id} car={c} ribbon={pct(c.chance_ppm)} onClick={() => { fx.tap(); setTarget(c); setPick(false); }} />
+                  <CarCard key={c.id} car={c} ribbon={pct(c.chance_ppm)} onClick={() => { fx.tap(); setTarget(c); setRes(null); setPick(false); }} />
                 ))}
               </div>
             </>
           ) : <Empty icon={Target} title={t('Нет подходящих машин')} />}
         </div>
-      </Sheet>
-
-      <Sheet open={!!res} onClose={() => setRes(null)} title={res?.won ? t('Апгрейд удался!') : t('Не повезло')}>
-        {res && (res.won ? (
-          <CarInfo car={res.car} priceLabel={t('Стоимость')}>
-            <div className="sm muted">{t('Шанс был {p} — машина уже в гараже', { p: pct(res.chance_ppm) })}</div>
-            <button className="btn go xl w" onClick={() => setRes(null)}>{t('Отлично')}</button>
-          </CarInfo>
-        ) : (
-          <div className="col g12" style={{ textAlign: 'center' }}>
-            <Ic icon={History} tone="red" size={56} />
-            <div className="h3">{t('Стрелка остановилась мимо')}</div>
-            <div className="sm muted">{t('Шанс был {p}. Машины на {m} сгорели.', { p: pct(res.chance_ppm), m: money(res.in_value) })}</div>
-            <button className="btn w" onClick={() => setRes(null)}>{t('Ещё раз')}</button>
-          </div>
-        ))}
       </Sheet>
     </>
   );

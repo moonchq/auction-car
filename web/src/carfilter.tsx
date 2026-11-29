@@ -1,7 +1,7 @@
 // carfilter.tsx — единые фильтры и сортировка списков машин (каталог контейнера, гараж, рынок):
 // редкость (в т.ч. «только мистические»), марка, страна, цена, мощность; сортировка по цене, редкости, мощности.
 import { useMemo, useState, type ReactNode } from 'react';
-import { SlidersHorizontal } from 'lucide-react';
+import { SlidersHorizontal, Search, X } from 'lucide-react';
 import { RARITY, RARITIES, RARITY_RANK } from './format';
 import { Sheet } from './components';
 import { t } from './i18n';
@@ -11,7 +11,7 @@ const TWO = ['Alpha Romio', 'Aston Martyn', 'Land Rovar', 'Range Rovar', 'Grate 
 export const brandOf = (name: string) => TWO.find((b) => name.startsWith(b + ' ')) ?? String(name ?? '').split(' ')[0];
 
 export type CarSort = 'cheap' | 'expensive' | 'rarity' | 'power';
-export type CarF = { rarity: string | null; brand: string | null; country: string | null; price: number | null; power: number | null; sort: CarSort | string };
+export type CarF = { rarity: string | null; brand: string | null; country: string | null; price: number | null; power: number | null; sort: CarSort | string; q?: string };
 export const F0: CarF = { rarity: null, brand: null, country: null, price: null, power: null, sort: 'expensive' };
 
 const PRICE: [number, string, number, number][] = [
@@ -25,7 +25,8 @@ const SORTS: [CarSort, string][] = [['rarity', 'Редкость'], ['cheap', '�
 // price — поле цены (на рынке это цена лота)
 export function applyCarFilter<T extends Record<string, any>>(list: T[], f: CarF, price = 'price'): T[] {
   const pr = PRICE.find((x) => x[0] === f.price), pw = POWER.find((x) => x[0] === f.power);
-  const out = list.filter((c) => (!f.rarity || c.rarity === f.rarity) && (!f.brand || brandOf(c.name) === f.brand) && (!f.country || c.country === f.country)
+  const q = (f.q ?? '').trim().toLowerCase();
+  const out = list.filter((c) => (!q || String(c.name ?? '').toLowerCase().includes(q)) && (!f.rarity || c.rarity === f.rarity) && (!f.brand || brandOf(c.name) === f.brand) && (!f.country || c.country === f.country)
     && (!pr || (c[price] >= pr[2] && c[price] < pr[3])) && (!pw || (c.power >= pw[2] && c.power < pw[3])));
   const by: Record<string, (a: T, b: T) => number> = {
     cheap: (a, b) => a[price] - b[price],
@@ -78,28 +79,41 @@ export function CarFilterBar({ list, f, onChange, rarities = RARITIES, extraSort
             <div className="row wrap g6">{PRICE.map(([k, l]) => <button key={k} className={`chip${f.price === k ? ' on' : ''}`} onClick={() => set({ price: f.price === k ? null : k })}>{t(l)}</button>)}</div></div>
           <div className="col g6"><span className="sm muted">{t('Мощность')}</span>
             <div className="row wrap g6">{POWER.map(([k, l]) => <button key={k} className={`chip${f.power === k ? ' on' : ''}`} onClick={() => set({ power: f.power === k ? null : k })}>{t(l)}</button>)}</div></div>
-          <div className="row g8">
-            <button className="btn ghost grow" onClick={() => { onChange({ ...F0, sort: f.sort }); onReset?.(); }}>{t('Сбросить')}</button>
-            <button className="btn go grow" onClick={() => setOpen(false)}>{t('Показать')}</button>
+          <div className="row g8 sheet-actions">
+            <button className="btn ghost grow" onClick={() => { onChange({ ...F0, sort: f.sort, q: f.q }); onReset?.(); }}>{t('Сбросить')}</button>
+            <button className="btn go grow" onClick={() => setOpen(false)}>{compact ? t('Показать · {n}', { n: applyCarFilter(list ?? [], f).length }) : t('Показать')}</button>
           </div>
     </>
   );
-  if (compact) return (
-    <>
-      <button className={`btn w filter-btn${total ? ' on' : ''}`} onClick={() => setOpen(true)}>
-        <SlidersHorizontal size={16} /> {t('Фильтры')}{total ? ` · ${total}` : ''}
-        <span className="sm muted">· {t(sorts.find(([k]) => k === f.sort)?.[1] ?? '')}</span>
-      </button>
-      <Sheet open={open} onClose={() => setOpen(false)} title={t('Фильтры')}>
-        <div className="col g12">
-          {extra}
-          <div className="col g6"><span className="sm muted">{t('Сортировка')}</span><div className="row wrap g6">{sortChips('')}</div></div>
-          <div className="col g6"><span className="sm muted">{t('Редкость')}</span>{rarityChips}</div>
-          {details}
+  // компактно: поиск по названию и одна кнопка «Фильтры» — сортировка, редкость и остальное внутри шторки
+  if (compact) {
+    return (
+      <>
+        <div className="fbar">
+          <label className="fsearch"><Search size={17} /><input value={f.q ?? ''} placeholder={t('Поиск')} onChange={(e) => set({ q: e.target.value })} />
+            {f.q ? <button onClick={() => set({ q: '' })} aria-label={t('Очистить')}><X size={16} /></button> : null}</label>
+          <button className={`fbtn${total ? ' on' : ''}`} onClick={() => setOpen(true)} aria-label={t('Фильтры')}><SlidersHorizontal size={18} />{total ? <b>{total}</b> : null}</button>
         </div>
-      </Sheet>
-    </>
-  );
+        <Sheet open={open} onClose={() => setOpen(false)} title={t('Фильтры')}>
+          <div className="col g16">
+            {extra}
+            <div className="col g8"><span className="sm muted">{t('Сортировка')}</span><div className="row wrap g6">{sortChips('')}</div></div>
+            <div className="col g8"><span className="sm muted">{t('Редкость')}</span>
+              <div className="row wrap g6">
+                <button className={`chip${!f.rarity ? ' on' : ''}`} onClick={() => set({ rarity: null })}>{t('Все')}</button>
+                {rarities.map((r) => (
+                  <button key={r} className={`chip${f.rarity === r ? ' on' : ''}`} onClick={() => set({ rarity: f.rarity === r ? null : r })}>
+                    <i className="dot" style={{ background: RARITY[r].color }} />{RARITY[r].name}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {details}
+          </div>
+        </Sheet>
+      </>
+    );
+  }
   return (
     <>
       {rarityChips}

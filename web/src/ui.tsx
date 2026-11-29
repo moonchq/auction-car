@@ -4,12 +4,26 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { ChevronRight, ArrowLeft, Plus, type LucideIcon } from 'lucide-react';
 import { call, tg } from './tg';
 import { money, who } from './format';
-import { Avatar, CarArt, Money } from './components';
+import { Avatar, CarArt, Money, Sheet } from './components';
 import { useApp } from './App';
 import { t } from './i18n';
 
-export function Sect({ children, action, onAction }: { children: ReactNode; action?: string; onAction?: () => void }) {
-  return <div className="sect"><span className="t">{children}</span>{action && onAction && <button className="a" onClick={onAction}>{action}</button>}</div>;
+export function Sect({ children, action, onAction, help }: { children: ReactNode; action?: string; onAction?: () => void; help?: ReactNode }) {
+  return <div className="sect"><span className="t">{children}</span>{help && <Help>{help}</Help>}{action && onAction && <button className="a" onClick={onAction}>{action}</button>}</div>;
+}
+
+// Подсказка: маленькая кнопка «?», текст открывается в шторке — на экране остаётся только игра.
+export function Help({ title, children }: { title?: ReactNode; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button className="help" onClick={(e) => { e.stopPropagation(); setOpen(true); }} aria-label={t('Подсказка')}>?</button>
+      <Sheet open={open} onClose={() => setOpen(false)} title={title ?? t('Как это работает')}>
+        <div className="help-body">{children}</div>
+        <button className="btn w" onClick={() => setOpen(false)}>{t('Понятно')}</button>
+      </Sheet>
+    </>
+  );
 }
 
 export function Ic({ icon: I, tone = '', size = 40 }: { icon: LucideIcon; tone?: string; size?: number }) {
@@ -57,7 +71,7 @@ export function Empty({ icon: I, title, text, action, onAction }: { icon: Lucide
 }
 
 // Шапка: на разделах нижнего меню — крупный заголовок и баланс, на вложенных экранах — «назад» и заголовок.
-export function AppBar({ title, back }: { title?: ReactNode; back?: () => void }) {
+export function AppBar({ title, back, help }: { title?: ReactNode; back?: () => void; help?: ReactNode }) {
   const { me, push } = useApp();
   useEffect(() => {
     const b = tg?.BackButton;
@@ -68,7 +82,7 @@ export function AppBar({ title, back }: { title?: ReactNode; back?: () => void }
   return (
     <div className={`appbar${back ? '' : ' root'}`}>
       {back && <button className="back" onClick={back} aria-label={t('Назад')}><ArrowLeft size={20} /></button>}
-      <div className="title ell">{title}</div>
+      <div className="tw"><div className="title ell">{title}</div>{help && <Help>{help}</Help>}</div>
       <button className="money-pill" onClick={() => push({ name: 'shop' })} aria-label={t('Пополнить')}>
         <Money value={me.balance} /><span className="plus"><Plus size={15} strokeWidth={2.6} /></span>
       </button>

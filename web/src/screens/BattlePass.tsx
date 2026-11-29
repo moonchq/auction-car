@@ -3,8 +3,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { Trophy, Lock, Check, Crown } from 'lucide-react';
 import { call, errorText, haptic, toast } from '../tg';
 import { money, RARITY } from '../format';
-import { CarArt, RarityTag, Sheet } from '../components';
-import { AppBar, Ic, Kv, Sect, Empty } from '../ui';
+import { CarArt } from '../components';
+import { AppBar, Empty } from '../ui';
 import { left } from '../format';
 import { useApp } from '../App';
 import { t } from '../i18n';
@@ -38,44 +38,62 @@ export function BattlePass() {
   if (!bp) return <><AppBar title="Battle Pass" back={pop} /><div className="page" /></>;
   if (!bp.season) return <><AppBar title="Battle Pass" back={pop} /><div className="page"><Empty icon={Trophy} title={t('Сезон не идёт')} text={t('Новый сезон скоро начнётся — следи за новостями.')} /></div></>;
   const inLevel = bp.xp % bp.per_level;
-  const ready = bp.levels.filter((l: any) => l.unlocked && (!l.free.claimed || (bp.premium && !l.premium.claimed))).length;
+  const done = bp.level >= bp.levels.length;
+  const claimable = bp.levels.flatMap((l: any) => [
+    ...(l.unlocked && !l.free.claimed ? [[l.level, 'free']] : []),
+    ...(l.unlocked && bp.premium && !l.premium.claimed ? [[l.level, 'premium']] : []),
+  ]) as [number, string][];
+  const claimAll = async () => { for (const [lv, tr] of claimable) await claim(lv, tr); };
   return (
     <>
-      <AppBar title={bp.name ?? 'Battle Pass'} back={pop} />
+      <AppBar title={bp.name ?? 'Battle Pass'} back={pop} help={<>
+        <p>{t('Опыт сезона копится за игру. Каждые {n} опыта — новый уровень и награды.', { n: bp.per_level })}</p>
+        {bp.xp_rules.map(([k, v]: any) => <p key={k}>{t(k)} — <b>+{v}</b></p>)}
+        <p>{t('Верхняя дорожка — бесплатные награды, нижняя — премиум. Премиум открывает и уже пройденные уровни.')}</p>
+      </>} />
       <div className="page">
-        <div className="card" style={{ borderColor: 'rgba(180,107,255,.45)', background: 'linear-gradient(160deg, rgba(180,107,255,.18), var(--card) 60%)' }}>
-          <div className="row"><Ic icon={Trophy} tone="gold" size={46} /><div className="grow"><div className="sm muted">{t('Уровень')}</div><div className="skill-big">{bp.level}<span className="h3 muted"> / {bp.levels.length}</span></div></div>
-            {ready > 0 && <span className="rtag r-mythic">{t('наград: {n}', { n: ready })}</span>}</div>
-          <div className="bar"><i style={{ width: `${bp.level >= bp.levels.length ? 100 : (inLevel / bp.per_level) * 100}%` }} /></div>
-          <div className="sm muted">{bp.level >= bp.levels.length ? t('Все уровни пройдены!') : t('{a} / {b} опыта до уровня {c}', { a: inLevel, b: bp.per_level, c: bp.level + 1 })}</div>
-          <div className="xs muted">{t('До конца сезона: {t}', { t: left(bp.left_s) })}</div>
-          {!bp.premium && bp.prem_car && <SeasonCar car={bp.prem_car} label={t('Сразу в гараж с премиумом')} />}
-          {!bp.premium && bp.stars && <button className="btn go xl w" disabled={stars.busy} onClick={() => stars.buy('bp')}><Crown size={18} /> {t('Открыть премиум за ⭐ {n}', { n: bp.stars })}</button>}
-          {bp.premium && !bp.deluxe && bp.deluxe_stars && bp.level < bp.levels.length && (
-            <>
-              {bp.dx_car && <SeasonCar car={bp.dx_car} label={t('Сразу в гараж с делюксом')} />}
-              <button className="btn go w" disabled={stars.busy} onClick={() => stars.buy('bpdx')}>💎 {t('Делюкс: +{n} уровней · ⭐ {s}', { n: bp.deluxe_levels, s: bp.deluxe_stars })}</button>
-            </>
-          )}
-          {bp.level_stars && bp.level < bp.levels.length && (
-            <button className="btn ghost w" disabled={stars.busy} onClick={() => stars.buy('bplvl')}>{t('Открыть следующий уровень · ⭐ {s}', { s: bp.level_stars })}</button>
-          )}
+        <div className="bp2-hero">
+          <div className="row g12">
+            <div className="bp2-lvl"><span className="xs">{t('уровень')}</span><b>{bp.level}</b></div>
+            <div className="grow col g6">
+              <div className="row between"><b>{done ? t('Сезон пройден') : t('До уровня {n}', { n: bp.level + 1 })}</b><span className="xs muted">{t('ещё {t}', { t: left(bp.left_s) })}</span></div>
+              <div className="xp-bar"><i style={{ width: `${done ? 100 : (inLevel / bp.per_level) * 100}%` }} /></div>
+              <span className="xs muted">{done ? t('Все {n} уровней открыты', { n: bp.levels.length }) : `${inLevel} / ${bp.per_level} XP`}</span>
+            </div>
+          </div>
+          {claimable.length > 0 && <button className="btn go w" disabled={busy} onClick={claimAll}>{t('Забрать награды · {n}', { n: claimable.length })}</button>}
         </div>
 
-        <Sect>{t('Как получить опыт')}</Sect>
-        <div className="card">{bp.xp_rules.map(([k, v]: any) => <Kv key={k} k={t(k)} v={`+${v}`} c="var(--orange)" />)}</div>
-
-        <Sect>{t('Награды')}</Sect>
-        <div className="bp-row xs muted b"><span /> <span>{t('Бесплатно')}</span><span className="c-gold">{t('Премиум')}</span></div>
-        <div className="col g8">
+        <div className="bp2-track" ref={(el) => { if (el && !el.dataset.s) { el.dataset.s = '1'; const cur = el.querySelector('.bp2-col.cur') as HTMLElement | null; if (cur) el.scrollLeft = cur.offsetLeft - el.clientWidth / 2 + cur.clientWidth / 2; } }}>
+          <div className="bp2-rows">
+            <span className="bp2-tag">{t('Бесплатно')}</span>
+            <span className="bp2-tag prem"><Crown size={12} /> {t('Премиум')}</span>
+          </div>
           {bp.levels.map((l: any) => (
-            <div key={l.level} className="bp-row">
-              <div className={`bp-lvl${l.unlocked ? ' on' : ''}`}>{l.level}</div>
-              <Cell r={l.free} unlocked={l.unlocked} canClaim={l.unlocked && !l.free.claimed} onClaim={() => claim(l.level, 'free')} />
-              <Cell r={l.premium} prem unlocked={l.unlocked && bp.premium} canClaim={l.unlocked && bp.premium && !l.premium.claimed} onClaim={() => claim(l.level, 'premium')} />
+            <div key={l.level} className={`bp2-col${l.level === Math.min(bp.levels.length, bp.level + 1) ? ' cur' : ''}${l.unlocked ? ' open' : ''}`}>
+              <Reward r={l.free} state={l.free.claimed ? 'got' : l.unlocked ? 'ready' : 'locked'} onClaim={() => claim(l.level, 'free')} />
+              <div className="bp2-node"><i /><span>{l.level}</span></div>
+              <Reward r={l.premium} prem state={l.premium.claimed ? 'got' : l.unlocked && bp.premium ? 'ready' : 'locked'} onClaim={() => claim(l.level, 'premium')} />
             </div>
           ))}
         </div>
+
+        {!bp.premium && (
+          <div className="card col g12">
+            <div className="row g8"><Crown size={18} className="c-gold" /><b>{t('Премиум-пропуск')}</b></div>
+            {bp.prem_car && <SeasonCar car={bp.prem_car} label={t('Сразу в гараж с премиумом')} />}
+            {bp.stars && <button className="btn go xl w" disabled={stars.busy} onClick={() => stars.buy('bp')}>{t('Открыть за ⭐ {n}', { n: bp.stars })}</button>}
+          </div>
+        )}
+        {bp.premium && !bp.deluxe && bp.deluxe_stars && !done && (
+          <div className="card col g12">
+            {bp.dx_car && <SeasonCar car={bp.dx_car} label={t('Сразу в гараж с делюксом')} />}
+            <button className="btn go w" disabled={stars.busy} onClick={() => stars.buy('bpdx')}>💎 {t('Делюкс: +{n} уровней · ⭐ {s}', { n: bp.deluxe_levels, s: bp.deluxe_stars })}</button>
+          </div>
+        )}
+        {bp.level_stars && !done && (
+          <button className="btn w" disabled={stars.busy} onClick={() => stars.buy('bplvl')}>{t('Открыть следующий уровень · ⭐ {s}', { s: bp.level_stars })}</button>
+        )}
       </div>
       {got && (
         <Unboxing car={got} onClose={() => setGot(null)}>
@@ -88,11 +106,14 @@ export function BattlePass() {
   );
 }
 
-function Cell({ r, prem, unlocked, canClaim, onClaim }: { r: any; prem?: boolean; unlocked: boolean; canClaim: boolean; onClaim: () => void }) {
+// клетка награды на дорожке: иконка, название, состояние (забрать / получено / закрыто)
+function Reward({ r, prem, state, onClaim }: { r: any; prem?: boolean; state: 'got' | 'ready' | 'locked'; onClaim: () => void }) {
+  const icon = r.kind === 'money' ? '💵' : r.kind === 'container' ? (r.container?.emoji ?? '📦') : r.kind === 'skill' ? '⚡' : r.kind === 'car' ? '🚗' : null;
   return (
-    <button className={`bp-cell press${prem ? ' prem' : ''}${!unlocked ? ' locked' : ''}${r.claimed ? ' done' : ''}`} onClick={canClaim ? onClaim : undefined} style={canClaim ? { borderColor: 'var(--orange)' } : undefined}>
-      <span className={`sm sb${r.kind === 'car' ? ` r-${CAR_R[r.value]}` : ''}`} style={r.kind === 'car' ? { color: 'var(--rc)' } : undefined}>{rewardText(r)}</span>
-      <span className="xs muted row g6">{r.claimed ? <><Check size={12} /> {t('получено')}</> : canClaim ? <span className="c-orange b">{t('Забрать')}</span> : <><Lock size={12} /> {prem && !unlocked ? t('премиум') : t('закрыто')}</>}</span>
+    <button className={`bp2-cell${prem ? ' prem' : ''} ${state}`} onClick={state === 'ready' ? onClaim : undefined}>
+      <span className="bp2-ic">{r.kind === 'model' && r.car ? <CarArt car={r.car} height={34} /> : icon}</span>
+      <span className={`bp2-name${r.kind === 'car' ? ` r-${CAR_R[r.value]}` : ''}`}>{rewardText(r)}</span>
+      <span className="bp2-st">{state === 'got' ? <Check size={13} /> : state === 'ready' ? t('Забрать') : <Lock size={12} />}</span>
     </button>
   );
 }

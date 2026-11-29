@@ -1,7 +1,7 @@
 // lib/tuning.js — тюнинг машины игрока: просмотр (уровни, цены, «до/после») и покупка уровня.
 // Проверки и списание денег — триггеры tuning_buys (lib/ddl12.js), здесь — подготовка и ответ.
 import { GameError, toGameError, idOf } from './engine.js';
-import { PARTS, PART_IDS, MAX_LEVEL, tunePrice, applyTune, levelsOf, tuneTotal } from './tune.js';
+import { PARTS, PART_IDS, MAX_LEVEL, MAX_GAIN, tunePrice, applyTune, levelsOf, tuneTotal } from './tune.js';
 import { strength } from './catalog_world.js';
 
 const NOW = '(SELECT now FROM v_now)';
@@ -21,10 +21,10 @@ export async function tuneView(db, uid, userCarId) {
   const spent = (await db.get('SELECT COALESCE(sum(price), 0) AS s FROM tuning_buys WHERE user_car_id = :i', { ':i': uc.user_car_id })).s;
   const parts = PART_IDS.map((p) => {
     const lvl = L[p], next = lvl < MAX_LEVEL ? applyTune(uc, { ...L, [p]: lvl + 1 }) : null;
-    return { id: p, name: PARTS[p].name, icon: PARTS[p].icon, what: PARTS[p].what, level: lvl, max: MAX_LEVEL,
+    return { id: p, name: PARTS[p].name, icon: PARTS[p].icon, what: PARTS[p].what, level: lvl, max: MAX_LEVEL, steps: PARTS[p].steps,
       price: next ? tunePrice(uc.price, lvl + 1) : null, after: next && pick(next) };
   });
-  return { car: pick(uc), tuned: pick(tuned), base_strength: carStrength(uc), strength: carStrength(tuned), total: tuneTotal(L), spent, parts, levels: L };
+  return { max_gain: MAX_GAIN, car: pick(uc), tuned: pick(tuned), base_strength: carStrength(uc), strength: carStrength(tuned), total: tuneTotal(L), spent, parts, levels: L };
 }
 const pick = (c) => ({ id: c.id, power: c.power, max_speed: c.max_speed, accel_x100: c.accel_x100, handling: c.handling, reliability: c.reliability,
   tireK: c.tireK ?? 1, brakeK: c.brakeK ?? 1, aeroAdd: c.aeroAdd ?? 0, massK: c.massK ?? 1, power0: c.power0 ?? c.power, body: c.body, price: c.price, name: c.name, rarity: c.rarity });

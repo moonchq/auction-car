@@ -54,11 +54,14 @@ test('тюнинг: чужая машина, подделка цены и уро
   await ok();
 });
 
-test('тюнинг: полный тюнинг дешёвой машины не догоняет суперкар; шины важнее в снегу', () => {
+test('тюнинг: потолок +20 %, дешёвая машина не догоняет суперкар; шины важнее в снегу', () => {
   const cheap = { power: 150, max_speed: 190, accel_x100: 950, handling: 62, reliability: 82, body: 'hatch' };
   const sup = { power: 650, max_speed: 330, accel_x100: 290, handling: 88, reliability: 80, body: 'super' };
   const full = applyTune(cheap, Object.fromEntries(PART_IDS.map((p) => [p, 5])));
-  assert.ok(full.power > cheap.power * 1.4 && full.power < cheap.power * 1.5);
+  // реальный потолок: +20 % мощности и −20 % времени разгона за полный тюнинг
+  assert.equal(full.power, Math.round(cheap.power * 1.2));
+  assert.equal(full.accel_x100, Math.round(cheap.accel_x100 * 0.8));
+  assert.ok(full.brakeK <= 1.2 + 1e-9 && full.tireK <= 1.15 + 1e-9);
   assert.ok(T.carStrength(full) < T.carStrength(sup));
   const time = (car, wi) => { let t = 0; for (let k = 0; k < 4; k++) { const s = D.makeSeed(0, wi, 9 + k); const tr = D.buildTrack('circuit', s); t += D.simulateAi(tr, D.carParams(car, 'circuit', 0.5), D.aiDriver(s, 0.8)).ms; } return t; };
   const tires = applyTune(cheap, { tires: 5 });
@@ -79,5 +82,31 @@ test('тюнинг в заезде: уровни запоминаются при
   clock += 300; await setClock(db, clock);
   const f = await R.driveFinish(db, 2, { driveId: d.id, inputs });
   assert.equal(f.race.host_ms, st.ms, 'сервер считает с тюнингом на момент старта');
+  await ok();
+});
+
+test('автозаезд: водитель-ИИ игрока проезжает на сервере, итог сразу, повтор с тем же op — без второго расчёта', async () => {
+  const car = await db.get('SELECT * FROM cars WHERE is_active = 1 AND price BETWEEN 20000 AND 60000 LIMIT 1');
+  const uc = await give(2, car.id);
+  const b0 = await bal(2), o = op();
+  const r = await R.driveAuto(db, 2, { mode: 'bot', carId: uc, track: 'circuit', stake: 1000, opId: o });
+  assert.equal(r.drive.status, 'done');
+  assert.ok(r.result.race && r.result.race.status === 'done', 'гонка с ботом завершена сразу');
+  // по записанным нажатиям клиент получает то же время
+  const tr = D.buildTrack(r.drive.track, r.drive.seed);
+  const st = D.simulate(tr, D.carParams(r.drive.car, r.drive.track, r.drive.reaction), r.drive.inputs);
+  assert.equal(st.finished ? st.ms : null, r.result.drive.ms);
+  const won = r.result.race.winner_id === 2;
+  assert.equal(await bal(2), won ? b0 + r.result.race.payout : b0 - 1000);
+  const again = await R.driveAuto(db, 2, { mode: 'bot', carId: uc, track: 'circuit', stake: 1000, opId: o });
+  assert.equal(again.drive.id, r.drive.id);
+  assert.equal(await bal(2), won ? b0 + r.result.race.payout : b0 - 1000);
+  // вызов и принятие вызова — тоже автоматически
+  const uc3 = await give(3, car.id);
+  const h = await R.driveAuto(db, 2, { mode: 'host', carId: uc, track: 'drag', stake: 2000, opId: op() });
+  assert.equal(h.result.race.status, 'open');
+  const g = await R.driveAuto(db, 3, { mode: 'guest', carId: uc3, raceId: h.result.race.id, opId: op() });
+  assert.equal(g.result.race.status, 'done');
+  assert.ok(g.drive.rival?.inputs?.length, 'соперник-призрак с нажатиями для показа на карте');
   await ok();
 });

@@ -79,3 +79,25 @@ test('апгрейдер: машина снимается с рынка; VIP —
   assert.equal((await db.get(`SELECT count(*) AS n FROM market_listings WHERE user_car_id = :u AND status = 'open'`, { ':u': uc })).n, 0);
   await ok();
 });
+
+test('апгрейдер: доплата деньгами поднимает шанс, списывается сразу и сгорает при проигрыше; больше баланса — отказ', async () => {
+  await E.ensureUser(db, { id: 9, username: 'adm' }, { admin: true });
+  await E.adminAdjust(db, 9, 2, 100_000, 'тест', 'seed');
+  const a = await priced(10_000, 20_000), b = await priced(60_000, 120_000);
+  const uc = await give(2, a.id);
+  const plain = await U.upgradeTargets(db, 2, [uc]);
+  const boosted = await U.upgradeTargets(db, 2, [uc], 20_000);
+  assert.equal(boosted.value, a.price + 20_000);
+  const ch = (t) => t.targets.find((c) => c.id === b.id)?.chance_ppm ?? 0;
+  assert.ok(ch(boosted) > ch(plain), 'с доплатой шанс выше');
+  const bal0 = (await E.getUser(db, 2)).balance;
+  const r = await U.upgradeSpin(db, 2, [uc], b.id, 'cash1', 20_000);
+  assert.equal(r.cash, 20_000);
+  assert.equal(r.in_value, a.price + 20_000);
+  assert.equal((await E.getUser(db, 2)).balance, bal0 - 20_000, 'доплата списана при любом исходе');
+  const uc2 = await give(2, a.id);
+  await E.adminAdjust(db, 9, 2, -((await E.getUser(db, 2)).balance - 1000), 'тест', 'drain');
+  await assert.rejects(U.upgradeSpin(db, 2, [uc2], b.id, 'cash2', 20_000), (e) => e.code === 'INSUFFICIENT_FUNDS');
+  await assert.rejects(U.upgradeSpin(db, 2, [uc2], b.id, 'cash3', -5), (e) => e.code === 'BAD_AMOUNT');
+  await ok();
+});

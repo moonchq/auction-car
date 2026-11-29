@@ -16,13 +16,12 @@ export function ProgressPage() {
   const done = p.achievements.filter((a: any) => a.tier > 0).length;
   return (
     <>
-      <AppBar title={t('Прогресс')} back={pop} />
+      <AppBar title={t('Прогресс')} back={pop} help={<p>{t('Опыт дают ставки, победы, контейнеры, гонки, тюнинг, апгрейды и достижения. Деньгами достижения не награждают — только значками и опытом.')}</p>} />
       <div className="page">
         <div className="card col g8">
           <div className="row between"><span className="h2">{t('Уровень {n}', { n: p.level })}</span><span className="lvl-badge">{p.xp} XP</span></div>
           <div className="xp-bar"><i style={{ width: `${Math.min(100, (p.into / Math.max(1, p.need)) * 100)}%` }} /></div>
           <span className="xs muted">{t('{a} / {b} опыта до уровня {n}', { a: p.into, b: p.need, n: p.level + 1 })}</span>
-          <span className="xs faint">{t('Опыт дают ставки, победы, контейнеры, гонки, тюнинг, апгрейды и достижения. Деньгами достижения не награждают — только значками и опытом.')}</span>
         </div>
 
         <Sect>{t('Достижения · {a} из {b}', { a: done, b: p.achievements.length })}</Sect>
