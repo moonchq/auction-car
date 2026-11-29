@@ -60,7 +60,7 @@ export function App() {
   }, []);
   useEffect(() => {
     tg?.ready?.(); tg?.expand?.();
-    try { tg?.setHeaderColor?.('#07080d'); tg?.setBackgroundColor?.('#07080d'); tg?.setBottomBarColor?.('#07080d'); } catch { /* старый клиент */ }
+    try { tg?.setHeaderColor?.('#08090c'); tg?.setBackgroundColor?.('#08090c'); tg?.setBottomBarColor?.('#08090c'); } catch { /* старый клиент */ }
     reload();
   }, [reload]);
 

@@ -1,0 +1,222 @@
+/* =====================================================================================
+   Car Auction 2.0 — тема «Pit Lane» (подключается последней и задаёт весь вид игры).
+   Асфальт и карбон вместо цветного стекла; гоночный красный — действие, янтарный — деньги,
+   циан — информация, цвета редкости — машины. Узкий спортивный шрифт для заголовков,
+   цифр и кнопок; скошенные углы у главных кнопок и плашек, как в автомобильных играх.
+   Без размытия под карточками и без неоновых пятен — быстрее на слабых телефонах.
+   ===================================================================================== */
+:root {
+  --bg: #08090c;
+  --bg-2: #0e1015;
+  --card: #12141a;
+  --card-2: #171a21;
+  --card-3: #20242d;
+  --line: #242832;
+  --line-2: #323744;
+  --text: #f3f4f7;
+  --muted: #8b92a3;
+  --faint: #5a6172;
+  --red: #ff2e3e;          /* главное действие */
+  --red-2: #ff5a3c;
+  --orange: #ff2e3e;       /* старые правила, где «оранжевый» = акцент, получают красный */
+  --orange-2: #ff5a3c;
+  --amber: #ffb627;        /* деньги */
+  --gold: #ffb627;
+  --cyan: #2fd6ff;         /* информация */
+  --blue: #2fd6ff;
+  --green: #2fe07f;
+  --common: #a8b0bf; --rare: #2fa8ff; --epic: #b06bff; --mythic: #ffb627; --mystic: #ff2e5e;
+  --r: 14px; --r-s: 10px;
+  --cut: 10px;             /* скос угла */
+  --head: 'Oswald', 'Roboto Condensed', 'Arial Narrow', system-ui, sans-serif;
+  --body: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --glass-bg: var(--card); --glass-edge: var(--line); --glass-hi: none; --blur: none;
+}
+html { background: var(--bg); }
+body {
+  font-family: var(--body); font-size: 15px; letter-spacing: -.1px;
+  background: var(--bg) !important;
+  /* асфальт: мелкое зерно + еле заметная диагональ карбона + тёмная виньетка сверху */
+  background-image:
+    radial-gradient(120% 50% at 50% -10%, rgba(255, 46, 62, .09), transparent 60%),
+    repeating-linear-gradient(135deg, rgba(255, 255, 255, .018) 0 2px, transparent 2px 6px) !important;
+  background-attachment: fixed !important;
+}
+.lg-bg { display: none !important; }
+
+/* ---------- типографика ---------- */
+.h1, .h2, .h3, .big-money, .bid-num, .appbar .title, .sect .t, .tile .t, .up-pct, .tune-gain, .lvl-badge, .money-pill, .num, .price, .btn, .bid-btn, .chip, .seg button, .tabbar button span, .rtag, .carno {
+  font-family: var(--head);
+}
+.h1 { font-size: 32px; font-weight: 700; letter-spacing: .2px; text-transform: uppercase; }
+.h2 { font-size: 26px; font-weight: 700; letter-spacing: .2px; }
+.h3 { font-size: 19px; font-weight: 700; letter-spacing: .2px; }
+.big-money, .bid-num { font-weight: 700; letter-spacing: 0; }
+.bid-num { font-size: 46px; }
+.num, .price, .money-pill { font-variant-numeric: tabular-nums; letter-spacing: .2px; }
+.muted { color: var(--muted); } .faint { color: var(--faint); }
+.c-orange { color: var(--red); } .c-gold { color: var(--amber); } .c-blue { color: var(--cyan); }
+
+/* ---------- верхняя панель ---------- */
+.appbar { background: rgba(8, 9, 12, .94) !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+  border-bottom: 1px solid var(--line) !important; padding: 10px 14px; }
+.appbar .title { font-size: 24px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; }
+.appbar .title::before { content: ''; display: inline-block; width: 4px; height: 18px; margin-right: 10px; vertical-align: -2px; background: var(--red); transform: skewX(-18deg); }
+.money-pill { height: 34px !important; border-radius: 0 !important; padding: 0 4px 0 12px; font-size: 18px; font-weight: 700; color: var(--amber);
+  background: var(--card-2) !important; border: 1px solid var(--line-2) !important; box-shadow: none !important; backdrop-filter: none !important;
+  clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut)); }
+.money-pill .plus { border-radius: 0; background: var(--red); clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px); }
+.back { border-radius: 0 !important; background: var(--card-2) !important; border: 1px solid var(--line-2) !important; box-shadow: none !important; backdrop-filter: none !important;
+  clip-path: polygon(8px 0, 100% 0, 100% 100%, 0 100%, 0 8px); }
+
+/* ---------- поверхности ---------- */
+.card, .carcard, .bp-cell, .style-item, .trk, .stake-btn, .stake-val, .chip, .seg, .race-result, .tile, .glass, .ach, .tune-part, .quick4 button, .up-target, .tune-cmp, .eco-grid {
+  box-shadow: none !important;
+}
+.card, .glass {
+  background: linear-gradient(180deg, var(--card-2), var(--card)) !important; border: 1px solid var(--line) !important; border-radius: var(--r) !important;
+}
+.card.accent { background: linear-gradient(135deg, rgba(255, 46, 62, .16), var(--card) 55%) !important; border-color: rgba(255, 46, 62, .45) !important; }
+.card.blue { background: linear-gradient(135deg, rgba(47, 214, 255, .12), var(--card) 55%) !important; border-color: rgba(47, 214, 255, .35) !important; }
+.card.gold { background: linear-gradient(135deg, rgba(255, 182, 39, .14), var(--card) 55%) !important; border-color: rgba(255, 182, 39, .4) !important; }
+.card.hot { border-color: rgba(255, 46, 62, .7) !important; }
+.li + .li { border-top: 1px solid var(--line) !important; }
+.sep { background: var(--line) !important; }
+
+/* заголовок раздела: красный скошенный штрих и капс */
+.sect { margin-top: 10px; }
+.sect::before { width: 10px !important; height: 16px !important; border-radius: 0 !important; background: var(--red) !important; transform: skewX(-20deg); }
+.sect .t { font-size: 18px; font-weight: 700; text-transform: uppercase; letter-spacing: .8px; }
+
+/* иконки разделов */
+.ic { border-radius: 10px !important; box-shadow: none !important; background: rgba(255, 46, 62, .12); color: var(--red); }
+.ic.blue { background: rgba(47, 214, 255, .12); color: var(--cyan); }
+.ic.gold { background: rgba(255, 182, 39, .13); color: var(--amber); }
+.ic.green { background: rgba(47, 224, 127, .12); color: var(--green); }
+.ic.gray { background: var(--card-3); color: var(--muted); }
+
+/* ---------- кнопки ---------- */
+.btn { border-radius: 0 !important; font-family: var(--head); font-weight: 700; font-size: 17px; letter-spacing: .6px; text-transform: uppercase; height: 46px;
+  background: var(--card-3); border: 1px solid var(--line-2); box-shadow: none !important;
+  clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut)); }
+.btn::after { display: none !important; }
+.btn.go, .btn.primary, .bid-btn { color: #fff; border: 0;
+  background: linear-gradient(180deg, #ff4655, #e0162a) !important; box-shadow: none !important; }
+.btn.go:active, .bid-btn:active { filter: brightness(1.1); }
+.btn.xl { height: 58px; font-size: 21px; letter-spacing: 1px; }
+.btn.s, .btn.small { height: 34px; font-size: 14px; --cut: 7px; padding: 0 12px; }
+.btn.ghost { background: var(--card-2) !important; }
+.btn.info { background: rgba(47, 214, 255, .12) !important; color: var(--cyan) !important; border-color: rgba(47, 214, 255, .35) !important; }
+.btn.ok { background: rgba(47, 224, 127, .13) !important; color: var(--green) !important; border-color: rgba(47, 224, 127, .35) !important; }
+.btn.bad { background: rgba(255, 46, 62, .12) !important; color: var(--red) !important; border-color: rgba(255, 46, 62, .35) !important; }
+.btn-sub { background: rgba(0, 0, 0, .25); border-radius: 0; font-size: 14px; }
+.bid-btn { height: 62px; border-radius: 0 !important; clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut)); }
+.bid-btn b { font-size: 21px; font-weight: 700; }
+.bid-btn:disabled { background: var(--card-3) !important; color: var(--faint); }
+
+/* чипы и переключатели: плоские таблички */
+.chip { border-radius: 0 !important; height: 32px; font-size: 15px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; background: var(--card-2) !important; border: 1px solid var(--line-2) !important; color: var(--muted);
+  clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px); }
+.chip.on { background: var(--red) !important; border-color: var(--red) !important; color: #fff; }
+.chip-mystic:not(.on) { color: #ff6b88; border-color: rgba(255, 46, 94, .5) !important; }
+.seg { border-radius: 0 !important; background: var(--bg-2) !important; border: 1px solid var(--line) !important; padding: 3px; }
+.seg-thumb { border-radius: 0 !important; background: var(--card-3) !important; border: 0 !important; box-shadow: inset 0 -3px 0 var(--red) !important; }
+.seg button { border-radius: 0 !important; font-size: 16px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; }
+.inp, .field { border-radius: 0 !important; background: var(--bg-2) !important; border: 1px solid var(--line-2) !important; }
+.inp:focus, .field:focus { border-color: var(--red) !important; }
+.inp.big { font-family: var(--head); font-size: 34px; }
+
+/* редкость: плашка-лычка */
+.rtag { border-radius: 0 !important; height: 20px; font-size: 13px; font-weight: 700; letter-spacing: .8px; clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); padding: 0 10px; }
+
+/* ---------- карточка машины: как карта в коллекционной игре ---------- */
+.carcard { border-radius: 0 !important; padding: 8px 10px 10px; background: linear-gradient(180deg, color-mix(in srgb, var(--rc) 10%, var(--card-2)), var(--card) 60%) !important;
+  border: 1px solid color-mix(in srgb, var(--rc) 40%, var(--line)) !important;
+  clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px); }
+.carcard::before { height: 3px !important; left: 12px !important; background: var(--rc) !important; }
+.carcard.r-mystic::before { background: linear-gradient(90deg, #7a0e2a, #ff2e5e, #ff8aa0, #ff2e5e, #7a0e2a) !important; }
+.carcard .sb { font-family: var(--head); font-size: 17px !important; font-weight: 700; letter-spacing: .2px; line-height: 1.1; }
+.carcard .price { font-size: 17px; font-weight: 700; color: var(--amber); }
+.carcard .carno { border-radius: 0; background: rgba(0, 0, 0, .55); font-size: 12px; color: #c9ced8; }
+.carcard .ribbon, .tune-badge { border-radius: 0 !important; font-family: var(--head); font-size: 13px !important; clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%); }
+
+/* ---------- плитки и быстрые действия ---------- */
+.tile, .quick4 button, .tune-part, .ach, .up-target { border-radius: 0 !important; background: linear-gradient(180deg, var(--card-2), var(--card)) !important; border: 1px solid var(--line) !important;
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); }
+.tile .t { font-size: 20px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; }
+.quick4 button span { font-family: var(--head); font-size: 14px; white-space: nowrap; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; }
+.quick4 button:active, .tile:active { border-color: var(--red) !important; }
+.ach.t1 { border-color: #a8693a !important; } .ach.t2 { border-color: #b9c1cc !important; } .ach.t3 { border-color: var(--amber) !important; background: linear-gradient(180deg, rgba(255, 182, 39, .1), var(--card)) !important; }
+.ach b { font-family: var(--head); font-size: 17px !important; text-transform: uppercase; letter-spacing: .3px; }
+
+/* полосы: сегменты, как шкала в гоночной игре */
+.bar, .xp-bar { border-radius: 0 !important; background: var(--card-3) !important; height: 8px; }
+.bar i, .xp-bar i { border-radius: 0 !important; background: linear-gradient(90deg, var(--red), var(--red-2)) !important;
+  -webkit-mask: repeating-linear-gradient(90deg, #000 0 10px, transparent 10px 12px); mask: repeating-linear-gradient(90deg, #000 0 10px, transparent 10px 12px); }
+.xp-bar i { background: linear-gradient(90deg, var(--amber), #ffd56b) !important; }
+.stat .bar i { background: var(--rc, var(--red)) !important; }
+.lvl-badge { border-radius: 0 !important; background: var(--amber) !important; color: #140c00; font-size: 15px; letter-spacing: .5px; padding: 1px 10px;
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
+
+/* таймер аукциона */
+.timer .fg { stroke: var(--red); stroke-linecap: butt; } .timer text { font-family: var(--head); font-size: 30px; }
+.timer .bg { stroke: var(--card-3); }
+
+/* ---------- шторка и уведомления ---------- */
+.sheet-bg { background: rgba(0, 0, 0, .6) !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+.sheet { background: var(--card) !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; border: 1px solid var(--line-2) !important; border-bottom: 0 !important;
+  border-radius: 0 !important; box-shadow: 0 -20px 50px rgba(0, 0, 0, .6) !important;
+  clip-path: polygon(18px 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 0 100%, 0 18px); }
+.sheet::before { content: ''; position: absolute; left: 18px; right: 18px; top: 0; height: 3px; background: var(--red); }
+.grip { border-radius: 0 !important; background: var(--line-2) !important; }
+.toast { border-radius: 0 !important; background: #1b1e26 !important; backdrop-filter: none !important; border: 1px solid var(--line-2) !important; border-left: 4px solid var(--red) !important;
+  font-family: var(--head); font-size: 17px; font-weight: 700; letter-spacing: .3px; }
+
+/* ---------- нижнее меню: приборная панель ---------- */
+.tabbar { left: 0; right: 0; bottom: 0 !important; padding: 0 !important; pointer-events: auto; background: #0b0c10 !important; border-top: 1px solid var(--line) !important; }
+.tabbar .in { height: auto !important; max-width: 560px; padding: 6px 6px calc(8px + env(safe-area-inset-bottom)) !important; border-radius: 0 !important; background: none !important; border: 0 !important;
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important; box-shadow: none !important; }
+.tabbar .in::before { display: none !important; }
+.tab-pill { border-radius: 0 !important; border: 0 !important; box-shadow: none !important;
+  background: linear-gradient(var(--red), var(--red)) 50% 100% / 44% 3px no-repeat, linear-gradient(180deg, transparent 40%, rgba(255, 46, 62, .10)) !important; }
+.tabbar .in.dragging .tab-pill { background-color: transparent !important; }
+.tabbar button { height: 52px !important; color: var(--faint) !important; font-size: 13px !important; }
+.tabbar button span { font-weight: 700; letter-spacing: .5px; text-transform: uppercase; }
+.tabbar button.on { color: var(--text) !important; }
+.tabbar button.on svg { color: var(--red) !important; filter: none !important; }
+.tabbar .mid { margin-top: -24px !important; height: auto !important; }
+.tabbar .mid .fab { width: 62px !important; height: 62px !important; border-radius: 0 !important; background: linear-gradient(180deg, #ff4655, #d9122a) !important;
+  box-shadow: none !important; clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); }
+.tabbar .mid .fab::after { display: none !important; }
+.tabbar .mid.on .fab svg, .tabbar .mid .fab svg { color: #fff !important; }
+.page { padding-bottom: calc(96px + env(safe-area-inset-bottom)) !important; }
+
+/* ---------- экраны ---------- */
+.me-card { gap: 14px; }
+.me-stats > div { padding: 8px 10px; background: var(--bg-2); border: 1px solid var(--line); }
+.me-stats b { font-family: var(--head); font-size: 17px; }
+.me-stats > div:first-child b { color: var(--amber); }
+.ev-ic { border-radius: 0 !important; clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px); background: var(--card-3) !important; }
+.hero-img { border-radius: 0 !important; }
+.hero-img .tag { border-radius: 0 !important; font-family: var(--head); text-transform: uppercase; letter-spacing: .6px; }
+.live-dot { background: var(--red) !important; }
+.up-win { stroke: var(--green); filter: none !important; }
+.up-needle i { box-shadow: none !important; background: var(--amber) !important; }
+.tune-dots i { border-radius: 0 !important; transform: skewX(-20deg); } .tune-dots i.on { background: var(--red) !important; }
+.tune-gain.on { color: var(--green); } .tune-gain { font-size: 30px; }
+.cond-card { border-color: rgba(47, 214, 255, .3) !important; }
+.trk { border-radius: 0 !important; clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); }
+.trk.on { border-color: var(--red) !important; }
+.trk b, .track-tile b { font-family: var(--head); font-size: 16px; line-height: 1.1; text-transform: uppercase; letter-spacing: .3px; }
+.stake-btn, .stake-val { border-radius: 0 !important; background: var(--card-2) !important; }
+.stake-val { font-family: var(--head); font-size: 28px; font-weight: 700; color: var(--amber); }
+.drive-cond { border-radius: 0 !important; font-family: var(--head); font-size: 15px; letter-spacing: .4px; text-transform: uppercase; }
+.spec-chips span { border-radius: 0 !important; }
+.spec-chips b { font-family: var(--head); font-size: 16px; }
+.eco-kv b { font-family: var(--head); font-size: 21px; }
+.badge-dot { border-radius: 0 !important; transform: rotate(45deg); }
+.empty svg { color: var(--faint); }
+
+.pack.hot { border-color: rgba(255, 46, 62, .55) !important; background: linear-gradient(160deg, rgba(255, 46, 62, .14), var(--card) 60%) !important; }
+.track-tile { border-radius: 0 !important; clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); }
+.track-tile { --tc: var(--red); }
