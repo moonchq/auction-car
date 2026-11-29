@@ -167,12 +167,11 @@ export function CarCard({ car, onClick, ribbon }: { car: any; onClick?: () => vo
   return (
     <button className={`carcard press r-${car.rarity}`} onClick={onClick}>
       {ribbon && <span className="ribbon">{ribbon}</span>}
-      <span className="carno">{carNo(car)}</span>
-      {!!car.exclusive && <span className="excl">💎</span>}
-      {car.tune_level > 0 && <span className="tune-badge">🔧{car.tune_level}</span>}
+      {!ribbon && !!car.exclusive && <span className="excl">💎</span>}
+      {car.tune_level > 0 && <span className="tune-badge">{t('Тюнинг {n}', { n: car.tune_level })}</span>}
       <CarArt car={car} height={72} />
-      <div className="sb l2" style={{ fontSize: 14 }}>{car.name}</div>
-      <div className="row between g6"><RarityTag r={car.rarity} /><span className="price sm">{money(car.price)}</span></div>
+      <div className="l2">{car.name}</div>
+      <div className="row between g6"><RarityTag r={car.rarity} /><span className="price">{money(car.price)}</span></div>
     </button>
   );
 }

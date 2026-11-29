@@ -39,9 +39,7 @@ export function Player({ id, root = false }: { id: number; root?: boolean }) {
             </div>
             {mine && <button className="back" onClick={() => push({ name: 'settings' })} aria-label={t('Настройки')}><Settings size={18} /></button>}
           </div>
-          {mine ? (
-            <div className="row between"><Money value={me.balance} className="big-money" /><button className="btn go s" onClick={() => push({ name: 'shop' })}>{t('Магазин')}</button></div>
-          ) : (
+          {mine ? null : (
             <div className="grid2">
               <button className={`btn s ${p.is_friend ? 'ok' : 'info'}`} disabled={busy} onClick={friend}>{p.is_friend ? <><UserCheck size={16} /> {t('В друзьях')}</> : <><UserPlus size={16} /> {t('В друзья')}</>}</button>
               <button className="btn go s" onClick={() => push({ name: 'transfer', to: u.username ? '@' + u.username : String(u.id) })}><Send size={16} /> {t('Перевести')}</button>
@@ -60,22 +58,21 @@ export function Player({ id, root = false }: { id: number; root?: boolean }) {
           <>
             <div className="card list">
               <Li icon={Trophy} tone="gold" title={t('Уровень {n} · достижения', { n: me.level?.level ?? 1 })} sub={t('Опыт, коллекция, история')} onClick={() => push({ name: 'progress' })} />
-              <Li icon={CarFront} tone="gold" title={t('Гараж')} sub={t('{a} из {b} мест', { a: p.garage.owned, b: p.garage.capacity })} onClick={() => setTab('garage')} />
               <Li icon={Gauge} tone="blue" title={t('Навык гонщика')} sub={t('Уровень {a} из 100 · показатель {v}', { a: p.skill.level, v: num(p.skill.reaction) })} onClick={() => push({ name: 'skill' })} />
               <Li icon={Trophy} tone="gold" title="Battle Pass" sub={p.bp.max ? t('Уровень {a} из {b}', { a: p.bp.level, b: p.bp.max }) : t('Сезон не идёт')} onClick={() => push({ name: 'bp' })} />
               <Li icon={Users} tone="green" title={t('Друзья')} onClick={() => push({ name: 'friends' })} />
             </div>
             <div className="card list">
-              <Li icon={Send} title={t('Перевести деньги')} onClick={() => push({ name: 'transfer' })} />
-              <Li icon={Ticket} tone="blue" title={t('Промокод')} onClick={() => push({ name: 'promo' })} />
-              <Li icon={ShoppingBag} tone="red" title={t('Магазин и VIP')} onClick={() => push({ name: 'shop' })} />
-              <Li icon={Palette} tone="blue" title={t('Оформление профиля')} sub={t('Фоны и рамки с анимацией')} onClick={() => push({ name: 'style' })} />
+              <Li icon={Send} tone="gray" title={t('Перевести деньги')} onClick={() => push({ name: 'transfer' })} />
+              <Li icon={Ticket} tone="gray" title={t('Промокод')} onClick={() => push({ name: 'promo' })} />
+              <Li icon={ShoppingBag} tone="gray" title={t('Магазин и VIP')} onClick={() => push({ name: 'shop' })} />
+              <Li icon={Palette} tone="gray" title={t('Оформление профиля')} sub={t('Фоны и рамки с анимацией')} onClick={() => push({ name: 'style' })} />
               <Li icon={BarChart3} tone="gray" title={t('Статистика')} onClick={() => setStats(true)} />
               <Li icon={Flag} tone="gray" title={t('Лидеры')} onClick={() => push({ name: 'leaders' })} />
               <Li icon={History} tone="gray" title={t('История операций')} onClick={() => push({ name: 'history' })} />
-              <Li icon={MessageSquareWarning} tone="blue" title={t('Сообщить о проблеме или идее')} onClick={() => push({ name: 'feedback' })} />
+              <Li icon={MessageSquareWarning} tone="gray" title={t('Сообщить о проблеме или идее')} onClick={() => push({ name: 'feedback' })} />
               <Li icon={Settings} tone="gray" title={t('Настройки')} sub={t('Язык, звук, уведомления')} onClick={() => push({ name: 'settings' })} />
-              {me.user.is_admin ? <Li icon={Shield} tone="red" title={t('Админ-панель')} onClick={() => push({ name: 'admin' })} /> : null}
+              {me.user.is_admin ? <Li icon={Shield} tone="gray" title={t('Админ-панель')} onClick={() => push({ name: 'admin' })} /> : null}
             </div>
           </>
         ) : (

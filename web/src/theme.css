@@ -1,222 +1,233 @@
 /* =====================================================================================
-   Car Auction 2.0 — тема «Pit Lane» (подключается последней и задаёт весь вид игры).
-   Асфальт и карбон вместо цветного стекла; гоночный красный — действие, янтарный — деньги,
-   циан — информация, цвета редкости — машины. Узкий спортивный шрифт для заголовков,
-   цифр и кнопок; скошенные углы у главных кнопок и плашек, как в автомобильных играх.
-   Без размытия под карточками и без неоновых пятен — быстрее на слабых телефонах.
+   Car Auction — дизайн-система (подключается последней, задаёт весь вид Mini App).
+   Минимализм: спокойный тёмный фон, ровные поверхности без градиентов и свечения,
+   один акцентный цвет только для главного действия, белый текст и серые подписи.
+   Цвет появляется там, где он что-то значит: редкость машины, выигрыш, проигрыш, таймер.
+   Один шрифт (Inter), обычный регистр, крупные цифры, кнопки под большой палец.
    ===================================================================================== */
 :root {
-  --bg: #08090c;
-  --bg-2: #0e1015;
-  --card: #12141a;
-  --card-2: #171a21;
-  --card-3: #20242d;
-  --line: #242832;
-  --line-2: #323744;
-  --text: #f3f4f7;
-  --muted: #8b92a3;
-  --faint: #5a6172;
-  --red: #ff2e3e;          /* главное действие */
-  --red-2: #ff5a3c;
-  --orange: #ff2e3e;       /* старые правила, где «оранжевый» = акцент, получают красный */
-  --orange-2: #ff5a3c;
-  --amber: #ffb627;        /* деньги */
-  --gold: #ffb627;
-  --cyan: #2fd6ff;         /* информация */
-  --blue: #2fd6ff;
-  --green: #2fe07f;
-  --common: #a8b0bf; --rare: #2fa8ff; --epic: #b06bff; --mythic: #ffb627; --mystic: #ff2e5e;
-  --r: 14px; --r-s: 10px;
-  --cut: 10px;             /* скос угла */
-  --head: 'Oswald', 'Roboto Condensed', 'Arial Narrow', system-ui, sans-serif;
-  --body: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --glass-bg: var(--card); --glass-edge: var(--line); --glass-hi: none; --blur: none;
+  --bg: #0b0b0d;
+  --bg-2: #111114;
+  --card: #151518;
+  --card-2: #1d1d21;
+  --card-3: #28282d;
+  --line: rgba(255, 255, 255, .07);
+  --text: #f5f5f7;
+  --muted: #9a9aa3;
+  --faint: #64646c;
+  --accent: #ff6a2b;
+  --orange: var(--accent); --orange-2: var(--accent);
+  --blue: #5aa2ff;
+  --green: #35c97f;
+  --red: #ff5257;
+  --gold: #f4b63f;
+  --common: #a5abb6; --rare: #4ea4ff; --epic: #b37bff; --mythic: #f4b63f; --mystic: #ff4d5e;
+  --r: 18px; --r-s: 12px;
 }
-html { background: var(--bg); }
-body {
-  font-family: var(--body); font-size: 15px; letter-spacing: -.1px;
-  background: var(--bg) !important;
-  /* асфальт: мелкое зерно + еле заметная диагональ карбона + тёмная виньетка сверху */
-  background-image:
-    radial-gradient(120% 50% at 50% -10%, rgba(255, 46, 62, .09), transparent 60%),
-    repeating-linear-gradient(135deg, rgba(255, 255, 255, .018) 0 2px, transparent 2px 6px) !important;
-  background-attachment: fixed !important;
-}
-.lg-bg { display: none !important; }
+html, body { background: var(--bg); }
+body { font: 15px/1.45 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; letter-spacing: -.1px; background-image: none; }
+.lg-bg { display: none; }
 
 /* ---------- типографика ---------- */
-.h1, .h2, .h3, .big-money, .bid-num, .appbar .title, .sect .t, .tile .t, .up-pct, .tune-gain, .lvl-badge, .money-pill, .num, .price, .btn, .bid-btn, .chip, .seg button, .tabbar button span, .rtag, .carno {
-  font-family: var(--head);
-}
-.h1 { font-size: 32px; font-weight: 700; letter-spacing: .2px; text-transform: uppercase; }
-.h2 { font-size: 26px; font-weight: 700; letter-spacing: .2px; }
-.h3 { font-size: 19px; font-weight: 700; letter-spacing: .2px; }
-.big-money, .bid-num { font-weight: 700; letter-spacing: 0; }
-.bid-num { font-size: 46px; }
-.num, .price, .money-pill { font-variant-numeric: tabular-nums; letter-spacing: .2px; }
-.muted { color: var(--muted); } .faint { color: var(--faint); }
-.c-orange { color: var(--red); } .c-gold { color: var(--amber); } .c-blue { color: var(--cyan); }
+.h1 { font-size: 28px; font-weight: 700; letter-spacing: -.6px; line-height: 1.15; }
+.h2 { font-size: 22px; font-weight: 700; letter-spacing: -.4px; line-height: 1.2; }
+.h3 { font-size: 17px; font-weight: 600; letter-spacing: -.2px; }
+.b { font-weight: 600; } .sb { font-weight: 600; }
+.sm { font-size: 13.5px; } .xs { font-size: 12px; }
+.big-money, .bid-num { font-weight: 700; letter-spacing: -1px; }
+.c-orange { color: var(--accent); } .c-gold { color: var(--gold); } .c-blue { color: var(--blue); }
 
-/* ---------- верхняя панель ---------- */
-.appbar { background: rgba(8, 9, 12, .94) !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
-  border-bottom: 1px solid var(--line) !important; padding: 10px 14px; }
-.appbar .title { font-size: 24px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; }
-.appbar .title::before { content: ''; display: inline-block; width: 4px; height: 18px; margin-right: 10px; vertical-align: -2px; background: var(--red); transform: skewX(-18deg); }
-.money-pill { height: 34px !important; border-radius: 0 !important; padding: 0 4px 0 12px; font-size: 18px; font-weight: 700; color: var(--amber);
-  background: var(--card-2) !important; border: 1px solid var(--line-2) !important; box-shadow: none !important; backdrop-filter: none !important;
-  clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut)); }
-.money-pill .plus { border-radius: 0; background: var(--red); clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px); }
-.back { border-radius: 0 !important; background: var(--card-2) !important; border: 1px solid var(--line-2) !important; box-shadow: none !important; backdrop-filter: none !important;
-  clip-path: polygon(8px 0, 100% 0, 100% 100%, 0 100%, 0 8px); }
+/* ---------- раскладка ---------- */
+.page { padding: 4px 16px calc(96px + env(safe-area-inset-bottom)); gap: 12px; }
+.grid2 { gap: 10px; }
+
+/* ---------- шапка ---------- */
+.appbar { padding: 12px 16px 10px; gap: 12px; background: var(--bg); border-bottom: 0; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.appbar .title { font-size: 17px; font-weight: 600; letter-spacing: -.2px; }
+.appbar.root .title { font-size: 26px; font-weight: 700; letter-spacing: -.6px; }
+.money-pill { height: 34px; padding: 0 5px 0 12px; border-radius: 17px; background: var(--card-2); font-weight: 600; font-size: 15px; gap: 8px; }
+.money-pill .plus { width: 24px; height: 24px; border-radius: 12px; background: var(--accent); }
+.back { width: 36px; height: 36px; border-radius: 18px; background: var(--card-2); }
 
 /* ---------- поверхности ---------- */
-.card, .carcard, .bp-cell, .style-item, .trk, .stake-btn, .stake-val, .chip, .seg, .race-result, .tile, .glass, .ach, .tune-part, .quick4 button, .up-target, .tune-cmp, .eco-grid {
-  box-shadow: none !important;
-}
-.card, .glass {
-  background: linear-gradient(180deg, var(--card-2), var(--card)) !important; border: 1px solid var(--line) !important; border-radius: var(--r) !important;
-}
-.card.accent { background: linear-gradient(135deg, rgba(255, 46, 62, .16), var(--card) 55%) !important; border-color: rgba(255, 46, 62, .45) !important; }
-.card.blue { background: linear-gradient(135deg, rgba(47, 214, 255, .12), var(--card) 55%) !important; border-color: rgba(47, 214, 255, .35) !important; }
-.card.gold { background: linear-gradient(135deg, rgba(255, 182, 39, .14), var(--card) 55%) !important; border-color: rgba(255, 182, 39, .4) !important; }
-.card.hot { border-color: rgba(255, 46, 62, .7) !important; }
-.li + .li { border-top: 1px solid var(--line) !important; }
-.sep { background: var(--line) !important; }
+.card { background: var(--card); border: 0; border-radius: var(--r); padding: 16px; gap: 12px; box-shadow: none; }
+.card.pad0 { padding: 0; }
+.card.list { padding: 2px 16px; }
+.card.accent, .card.blue, .card.gold { background: var(--card); border: 0; }
+.card.hot { box-shadow: inset 0 0 0 1px rgba(255, 82, 87, .5); }
+.sep { background: var(--line); }
+.press:active { transform: scale(.985); opacity: .85; }
 
-/* заголовок раздела: красный скошенный штрих и капс */
-.sect { margin-top: 10px; }
-.sect::before { width: 10px !important; height: 16px !important; border-radius: 0 !important; background: var(--red) !important; transform: skewX(-20deg); }
-.sect .t { font-size: 18px; font-weight: 700; text-transform: uppercase; letter-spacing: .8px; }
+/* заголовок раздела — простая серая подпись */
+.sect { margin: 10px 4px -2px; }
+.sect::before { display: none; }
+.sect .t { font-size: 13.5px; font-weight: 600; color: var(--muted); letter-spacing: 0; }
+.sect .a { color: var(--accent); font-weight: 600; font-size: 13.5px; }
 
-/* иконки разделов */
-.ic { border-radius: 10px !important; box-shadow: none !important; background: rgba(255, 46, 62, .12); color: var(--red); }
-.ic.blue { background: rgba(47, 214, 255, .12); color: var(--cyan); }
-.ic.gold { background: rgba(255, 182, 39, .13); color: var(--amber); }
-.ic.green { background: rgba(47, 224, 127, .12); color: var(--green); }
-.ic.gray { background: var(--card-3); color: var(--muted); }
+/* иконка: нейтральная подложка, цвет — только у самой иконки */
+.ic { border-radius: 12px; background: var(--card-2); color: var(--text); box-shadow: none; }
+.ic.blue { background: var(--card-2); color: var(--blue); }
+.ic.green { background: var(--card-2); color: var(--green); }
+.ic.gold { background: var(--card-2); color: var(--gold); }
+.ic.red { background: var(--card-2); color: var(--red); }
+.ic.gray { background: var(--card-2); color: var(--muted); }
+
+/* строки списка */
+.li { padding: 13px 0; gap: 12px; }
+.li + .li { border-top: 1px solid var(--line); }
+.li .chev { color: var(--faint); }
+.kv { font-size: 14.5px; padding: 2px 0; }
+.kv b { font-weight: 600; }
 
 /* ---------- кнопки ---------- */
-.btn { border-radius: 0 !important; font-family: var(--head); font-weight: 700; font-size: 17px; letter-spacing: .6px; text-transform: uppercase; height: 46px;
-  background: var(--card-3); border: 1px solid var(--line-2); box-shadow: none !important;
-  clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut)); }
-.btn::after { display: none !important; }
-.btn.go, .btn.primary, .bid-btn { color: #fff; border: 0;
-  background: linear-gradient(180deg, #ff4655, #e0162a) !important; box-shadow: none !important; }
-.btn.go:active, .bid-btn:active { filter: brightness(1.1); }
-.btn.xl { height: 58px; font-size: 21px; letter-spacing: 1px; }
-.btn.s, .btn.small { height: 34px; font-size: 14px; --cut: 7px; padding: 0 12px; }
-.btn.ghost { background: var(--card-2) !important; }
-.btn.info { background: rgba(47, 214, 255, .12) !important; color: var(--cyan) !important; border-color: rgba(47, 214, 255, .35) !important; }
-.btn.ok { background: rgba(47, 224, 127, .13) !important; color: var(--green) !important; border-color: rgba(47, 224, 127, .35) !important; }
-.btn.bad { background: rgba(255, 46, 62, .12) !important; color: var(--red) !important; border-color: rgba(255, 46, 62, .35) !important; }
-.btn-sub { background: rgba(0, 0, 0, .25); border-radius: 0; font-size: 14px; }
-.bid-btn { height: 62px; border-radius: 0 !important; clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut)); }
-.bid-btn b { font-size: 21px; font-weight: 700; }
-.bid-btn:disabled { background: var(--card-3) !important; color: var(--faint); }
+.btn { height: 48px; padding: 0 18px; border-radius: 14px; font-weight: 600; font-size: 15px; background: var(--card-2); border: 0; box-shadow: none; }
+.btn.go, .btn.primary { background: var(--accent); color: #fff; box-shadow: none; }
+.btn.info { background: var(--card-2); color: var(--blue); }
+.btn.ok { background: var(--card-2); color: var(--green); }
+.btn.bad { background: var(--card-2); color: var(--red); }
+.btn.ghost { background: var(--card-2); }
+.btn.s, .btn.small { height: 34px; padding: 0 14px; border-radius: 17px; font-size: 13.5px; }
+.btn.xl { height: 54px; border-radius: 16px; font-size: 16px; }
+.btn:disabled { opacity: .35; }
+.btn-sub { background: rgba(0, 0, 0, .18); border-radius: 8px; font-weight: 600; }
+.link { color: var(--accent); font-weight: 600; font-size: 14px; padding: 6px 0; }
 
-/* чипы и переключатели: плоские таблички */
-.chip { border-radius: 0 !important; height: 32px; font-size: 15px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; background: var(--card-2) !important; border: 1px solid var(--line-2) !important; color: var(--muted);
-  clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px); }
-.chip.on { background: var(--red) !important; border-color: var(--red) !important; color: #fff; }
-.chip-mystic:not(.on) { color: #ff6b88; border-color: rgba(255, 46, 94, .5) !important; }
-.seg { border-radius: 0 !important; background: var(--bg-2) !important; border: 1px solid var(--line) !important; padding: 3px; }
-.seg-thumb { border-radius: 0 !important; background: var(--card-3) !important; border: 0 !important; box-shadow: inset 0 -3px 0 var(--red) !important; }
-.seg button { border-radius: 0 !important; font-size: 16px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; }
-.inp, .field { border-radius: 0 !important; background: var(--bg-2) !important; border: 1px solid var(--line-2) !important; }
-.inp:focus, .field:focus { border-color: var(--red) !important; }
-.inp.big { font-family: var(--head); font-size: 34px; }
+/* поля */
+.inp, .field { height: 50px; border-radius: 14px; background: var(--card-2); border: 1px solid transparent; }
+.inp:focus, .field:focus { border-color: var(--accent); }
+.inp.big { height: 64px; font-size: 28px; font-weight: 700; }
 
-/* редкость: плашка-лычка */
-.rtag { border-radius: 0 !important; height: 20px; font-size: 13px; font-weight: 700; letter-spacing: .8px; clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); padding: 0 10px; }
+/* сегменты и чипы */
+.seg { position: relative; display: flex; gap: 0; padding: 3px; border-radius: 12px; background: var(--card); border: 0; }
+.seg-thumb { position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc((100% - 6px) / var(--n)); transform: translateX(calc(var(--i) * 100%));
+  border-radius: 9px; background: var(--card-3); transition: transform .25s ease; }
+.seg button { position: relative; z-index: 1; height: 34px; border-radius: 9px; font-weight: 600; font-size: 13.5px; color: var(--muted); background: none; box-shadow: none; }
+.seg button.on { color: var(--text); background: none; box-shadow: none; }
+.chips { margin: 0 -16px; padding: 0 16px 2px; }
+.hs { margin: 0 -16px; padding: 0 16px 4px; }
+.chip { height: 34px; padding: 0 14px; border-radius: 17px; background: var(--card); border: 0; color: var(--muted); font-weight: 500; font-size: 13.5px; }
+.chip.on { background: var(--text); color: var(--bg); }
+.chip-mystic:not(.on) { color: var(--mystic); }
+.filter-btn.on { box-shadow: inset 0 0 0 1px var(--accent); }
 
-/* ---------- карточка машины: как карта в коллекционной игре ---------- */
-.carcard { border-radius: 0 !important; padding: 8px 10px 10px; background: linear-gradient(180deg, color-mix(in srgb, var(--rc) 10%, var(--card-2)), var(--card) 60%) !important;
-  border: 1px solid color-mix(in srgb, var(--rc) 40%, var(--line)) !important;
-  clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px); }
-.carcard::before { height: 3px !important; left: 12px !important; background: var(--rc) !important; }
-.carcard.r-mystic::before { background: linear-gradient(90deg, #7a0e2a, #ff2e5e, #ff8aa0, #ff2e5e, #7a0e2a) !important; }
-.carcard .sb { font-family: var(--head); font-size: 17px !important; font-weight: 700; letter-spacing: .2px; line-height: 1.1; }
-.carcard .price { font-size: 17px; font-weight: 700; color: var(--amber); }
-.carcard .carno { border-radius: 0; background: rgba(0, 0, 0, .55); font-size: 12px; color: #c9ced8; }
-.carcard .ribbon, .tune-badge { border-radius: 0 !important; font-family: var(--head); font-size: 13px !important; clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%); }
+/* редкость — цветная точка и подпись, без плашек */
+.rtag { height: auto; padding: 0; border-radius: 0; background: none; box-shadow: none; text-transform: none; letter-spacing: 0; font-size: 12.5px; font-weight: 600; color: var(--rc); gap: 6px; }
+.rtag::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--rc); flex: none; }
+.rtag.r-mystic { background: none; box-shadow: none; color: var(--mystic); }
+.chance-bar { height: 4px; border-radius: 2px; gap: 2px; background: none; }
+.chance-bar i { border-radius: 2px; }
 
-/* ---------- плитки и быстрые действия ---------- */
-.tile, .quick4 button, .tune-part, .ach, .up-target { border-radius: 0 !important; background: linear-gradient(180deg, var(--card-2), var(--card)) !important; border: 1px solid var(--line) !important;
-  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); }
-.tile .t { font-size: 20px; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; }
-.quick4 button span { font-family: var(--head); font-size: 14px; white-space: nowrap; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; }
-.quick4 button:active, .tile:active { border-color: var(--red) !important; }
-.ach.t1 { border-color: #a8693a !important; } .ach.t2 { border-color: #b9c1cc !important; } .ach.t3 { border-color: var(--amber) !important; background: linear-gradient(180deg, rgba(255, 182, 39, .1), var(--card)) !important; }
-.ach b { font-family: var(--head); font-size: 17px !important; text-transform: uppercase; letter-spacing: .3px; }
+/* ---------- карточка машины ---------- */
+.carcard { padding: 8px 8px 12px; gap: 8px; border-radius: 16px; background: var(--card); border: 0; box-shadow: none; }
+.carcard::before, .carcard::after { display: none; }
+.carcard.r-mystic { background: var(--card); box-shadow: inset 0 0 0 1px rgba(255, 77, 94, .45); }
+.carcard .car-art { margin: 0; width: 100%; border-radius: 11px; background: var(--card-2); }
+.carcard > .sb, .carcard > .l2 { padding: 0 4px; font-size: 14px !important; font-weight: 600; }
+.carcard > .row { padding: 0 4px; }
+.carcard .price { font-size: 14px; font-weight: 600; }
+.carcard .carno { display: none; }
+.carcard .ribbon { top: 14px; right: 14px; height: 22px; padding: 0 8px; border-radius: 11px; background: var(--text); color: var(--bg); font-weight: 600; }
+.tune-badge { top: 14px; left: 14px; padding: 2px 8px; border-radius: 10px; background: rgba(11, 11, 13, .72); color: var(--text); font-weight: 600; font-size: 11.5px; }
+.carcard .excl { top: 14px; right: 14px; filter: none; }
+.hero-img { border-radius: 0; background: var(--card-2); }
+.hero-img .tag { left: 12px; top: 12px; height: 26px; border-radius: 13px; background: rgba(11, 11, 13, .7); font-weight: 600; }
+.live-dot { background: var(--red); }
 
-/* полосы: сегменты, как шкала в гоночной игре */
-.bar, .xp-bar { border-radius: 0 !important; background: var(--card-3) !important; height: 8px; }
-.bar i, .xp-bar i { border-radius: 0 !important; background: linear-gradient(90deg, var(--red), var(--red-2)) !important;
-  -webkit-mask: repeating-linear-gradient(90deg, #000 0 10px, transparent 10px 12px); mask: repeating-linear-gradient(90deg, #000 0 10px, transparent 10px 12px); }
-.xp-bar i { background: linear-gradient(90deg, var(--amber), #ffd56b) !important; }
-.stat .bar i { background: var(--rc, var(--red)) !important; }
-.lvl-badge { border-radius: 0 !important; background: var(--amber) !important; color: #140c00; font-size: 15px; letter-spacing: .5px; padding: 1px 10px;
-  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
+/* полосы */
+.bar, .xp-bar { height: 6px; border-radius: 3px; background: var(--card-3); }
+.bar i, .xp-bar i { border-radius: 3px; background: var(--accent); }
+.bar.warn i { background: var(--red); } .bar.blue i { background: var(--blue); }
+.stat { padding: 3px 0; } .stat .bar { height: 4px; } .stat .bar i { background: var(--text); }
+.stat b { font-weight: 600; }
 
-/* таймер аукциона */
-.timer .fg { stroke: var(--red); stroke-linecap: butt; } .timer text { font-family: var(--head); font-size: 30px; }
-.timer .bg { stroke: var(--card-3); }
+/* таймер */
+.timer .fg { stroke: var(--accent); } .timer .bg { stroke: var(--card-3); } .timer text { font-weight: 700; }
 
 /* ---------- шторка и уведомления ---------- */
-.sheet-bg { background: rgba(0, 0, 0, .6) !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
-.sheet { background: var(--card) !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; border: 1px solid var(--line-2) !important; border-bottom: 0 !important;
-  border-radius: 0 !important; box-shadow: 0 -20px 50px rgba(0, 0, 0, .6) !important;
-  clip-path: polygon(18px 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 0 100%, 0 18px); }
-.sheet::before { content: ''; position: absolute; left: 18px; right: 18px; top: 0; height: 3px; background: var(--red); }
-.grip { border-radius: 0 !important; background: var(--line-2) !important; }
-.toast { border-radius: 0 !important; background: #1b1e26 !important; backdrop-filter: none !important; border: 1px solid var(--line-2) !important; border-left: 4px solid var(--red) !important;
-  font-family: var(--head); font-size: 17px; font-weight: 700; letter-spacing: .3px; }
+.sheet-bg { background: rgba(0, 0, 0, .6); backdrop-filter: none; }
+.sheet { background: var(--card); border: 0; border-radius: 22px 22px 0 0; box-shadow: none; padding: 10px 16px calc(22px + env(safe-area-inset-bottom)); }
+.grip { width: 36px; height: 5px; border-radius: 3px; background: var(--card-3); }
+.toast { padding: 12px 16px; border-radius: 14px; background: var(--card-3); border: 0; font-weight: 500; box-shadow: 0 10px 30px rgba(0, 0, 0, .5); }
 
-/* ---------- нижнее меню: приборная панель ---------- */
-.tabbar { left: 0; right: 0; bottom: 0 !important; padding: 0 !important; pointer-events: auto; background: #0b0c10 !important; border-top: 1px solid var(--line) !important; }
-.tabbar .in { height: auto !important; max-width: 560px; padding: 6px 6px calc(8px + env(safe-area-inset-bottom)) !important; border-radius: 0 !important; background: none !important; border: 0 !important;
-  backdrop-filter: none !important; -webkit-backdrop-filter: none !important; box-shadow: none !important; }
-.tabbar .in::before { display: none !important; }
-.tab-pill { border-radius: 0 !important; border: 0 !important; box-shadow: none !important;
-  background: linear-gradient(var(--red), var(--red)) 50% 100% / 44% 3px no-repeat, linear-gradient(180deg, transparent 40%, rgba(255, 46, 62, .10)) !important; }
-.tabbar .in.dragging .tab-pill { background-color: transparent !important; }
-.tabbar button { height: 52px !important; color: var(--faint) !important; font-size: 13px !important; }
-.tabbar button span { font-weight: 700; letter-spacing: .5px; text-transform: uppercase; }
-.tabbar button.on { color: var(--text) !important; }
-.tabbar button.on svg { color: var(--red) !important; filter: none !important; }
-.tabbar .mid { margin-top: -24px !important; height: auto !important; }
-.tabbar .mid .fab { width: 62px !important; height: 62px !important; border-radius: 0 !important; background: linear-gradient(180deg, #ff4655, #d9122a) !important;
-  box-shadow: none !important; clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); }
-.tabbar .mid .fab::after { display: none !important; }
-.tabbar .mid.on .fab svg, .tabbar .mid .fab svg { color: #fff !important; }
-.page { padding-bottom: calc(96px + env(safe-area-inset-bottom)) !important; }
+/* ---------- нижнее меню ---------- */
+.tabbar { left: 0; right: 0; bottom: 0; padding: 0 0 env(safe-area-inset-bottom); background: #0e0e10; border-top: 1px solid var(--line);
+  backdrop-filter: none; -webkit-backdrop-filter: none; pointer-events: auto; }
+.tabbar .in { position: relative; max-width: 560px; height: auto; padding: 6px 4px 8px; border-radius: 0; background: none; border: 0; box-shadow: none; align-items: center;
+  touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.tab-pill { display: none; }
+.tabbar button { position: relative; height: 50px; gap: 4px; justify-content: center; color: var(--faint); font-weight: 500; font-size: 11px; }
+.tabbar button.on { color: var(--text); }
+.tabbar button.on svg { color: var(--accent); }
+.tabbar .badge-dot { margin: -24px 0 0 22px; width: 8px; height: 8px; background: var(--accent); box-shadow: 0 0 0 2px var(--bg); }
 
-/* ---------- экраны ---------- */
-.me-card { gap: 14px; }
-.me-stats > div { padding: 8px 10px; background: var(--bg-2); border: 1px solid var(--line); }
-.me-stats b { font-family: var(--head); font-size: 17px; }
-.me-stats > div:first-child b { color: var(--amber); }
-.ev-ic { border-radius: 0 !important; clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px); background: var(--card-3) !important; }
-.hero-img { border-radius: 0 !important; }
-.hero-img .tag { border-radius: 0 !important; font-family: var(--head); text-transform: uppercase; letter-spacing: .6px; }
-.live-dot { background: var(--red) !important; }
-.up-win { stroke: var(--green); filter: none !important; }
-.up-needle i { box-shadow: none !important; background: var(--amber) !important; }
-.tune-dots i { border-radius: 0 !important; transform: skewX(-20deg); } .tune-dots i.on { background: var(--red) !important; }
-.tune-gain.on { color: var(--green); } .tune-gain { font-size: 30px; }
-.cond-card { border-color: rgba(47, 214, 255, .3) !important; }
-.trk { border-radius: 0 !important; clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); }
-.trk.on { border-color: var(--red) !important; }
-.trk b, .track-tile b { font-family: var(--head); font-size: 16px; line-height: 1.1; text-transform: uppercase; letter-spacing: .3px; }
-.stake-btn, .stake-val { border-radius: 0 !important; background: var(--card-2) !important; }
-.stake-val { font-family: var(--head); font-size: 28px; font-weight: 700; color: var(--amber); }
-.drive-cond { border-radius: 0 !important; font-family: var(--head); font-size: 15px; letter-spacing: .4px; text-transform: uppercase; }
-.spec-chips span { border-radius: 0 !important; }
-.spec-chips b { font-family: var(--head); font-size: 16px; }
-.eco-kv b { font-family: var(--head); font-size: 21px; }
-.badge-dot { border-radius: 0 !important; transform: rotate(45deg); }
-.empty svg { color: var(--faint); }
+/* ---------- главная ---------- */
+.hello { display: flex; align-items: center; gap: 12px; padding: 4px 2px; width: 100%; text-align: left; }
+.hello .xp-bar { height: 4px; margin-top: 6px; }
+.tiles2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tile2 { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 14px; border-radius: var(--r); background: var(--card); text-align: left; min-width: 0; }
+.tile2 b { font-size: 15px; font-weight: 600; } .tile2 span { font-size: 12.5px; color: var(--muted); line-height: 1.3; }
+.ev-ic { width: 36px; height: 36px; border-radius: 12px; background: var(--card-2); font-size: 18px; }
+.lvl-badge { padding: 2px 9px; border-radius: 10px; background: var(--card-2); color: var(--text); font-size: 12px; font-weight: 600; }
 
-.pack.hot { border-color: rgba(255, 46, 62, .55) !important; background: linear-gradient(160deg, rgba(255, 46, 62, .14), var(--card) 60%) !important; }
-.track-tile { border-radius: 0 !important; clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px); }
-.track-tile { --tc: var(--red); }
+/* ---------- гараж ---------- */
+.gsum { display: flex; align-items: center; gap: 12px; }
+.gsum .bar { height: 4px; }
+
+/* ---------- аукцион ---------- */
+.unbox.inline, .stage { background: var(--card-2); border-radius: 0; }
+.st-tag { height: 28px; border-radius: 14px; background: rgba(11, 11, 13, .72); font-weight: 600; }
+.st-timer { min-width: 52px; height: 52px; border-radius: 26px; font-size: 22px; font-weight: 700; background: rgba(11, 11, 13, .78); }
+.bid-btn { height: 58px; border-radius: 14px; background: var(--accent); box-shadow: none; font-weight: 600; }
+.bid-btn b { font-size: 16px; font-weight: 700; } .bid-btn .xs { opacity: .8; font-weight: 500; }
+.bid-btn:disabled { background: var(--card-2); color: var(--muted); opacity: 1; }
+.misses { padding: 10px 12px; border-radius: 12px; background: var(--card-2); font-size: 12.5px; }
+.misses .dots i { background: var(--card-3); box-shadow: none; } .misses .dots i.on { background: var(--red); }
+.misses.warn { background: rgba(255, 82, 87, .12); box-shadow: none; color: #ffc9cb; animation: none; }
+.kick-card { background: var(--card); box-shadow: inset 0 0 0 1px rgba(255, 82, 87, .4); }
+.feed .fr:first-child b { color: var(--text); } .feed .fr.mine b { color: var(--accent); }
+.feed .fr.fresh { background: none; }
+.lead-me { color: var(--green); font-weight: 600; }
+.bump { animation: none; }
+.rules { display: flex; flex-direction: column; gap: 14px; }
+.rules > div { display: flex; gap: 12px; align-items: flex-start; }
+.rules .n { width: 26px; height: 26px; border-radius: 13px; background: var(--card-2); display: grid; place-items: center; font-weight: 600; font-size: 13px; flex: none; }
+
+/* ---------- гонки ---------- */
+.tracks2 { gap: 8px; }
+.trk { min-height: 92px; padding: 10px; border-radius: 14px; border: 2px solid transparent; box-shadow: none; gap: 2px; }
+.trk::before { background: linear-gradient(180deg, rgba(0, 0, 0, 0) 10%, rgba(11, 11, 13, .8) 75%); }
+.trk.on { border-color: var(--text); box-shadow: none; }
+.trk b { font-size: 14px; font-weight: 600; } .trk span, .trk i { display: none; }
+.cond-card { border: 0; gap: 6px; }
+.spec-chips span { background: var(--card-2); border: 0; border-radius: 10px; }
+.stake-btn, .stake-val { background: var(--card-2); border: 0; border-radius: 14px; box-shadow: none; }
+.stake-val { font-size: 22px; font-weight: 700; }
+.race-result { border: 0 !important; background: var(--card-2) !important; }
+.drive-card { background: var(--card); border: 0; border-radius: 20px; }
+.drive-card.win { box-shadow: inset 0 0 0 1px rgba(53, 201, 127, .45); } .drive-card.lose { box-shadow: inset 0 0 0 1px rgba(255, 82, 87, .4); }
+
+/* ---------- профиль и прочее ---------- */
+.statgrid > div { background: var(--card); border: 0; border-radius: 14px; padding: 12px 6px; }
+.statgrid b { font-size: 16px; font-weight: 600; }
+.ach { background: var(--card); border: 0; border-radius: 16px; opacity: .55; }
+.ach.t1, .ach.t2, .ach.t3 { opacity: 1; }
+.ach.t1 { box-shadow: inset 0 0 0 1px rgba(196, 135, 78, .5); } .ach.t2 { box-shadow: inset 0 0 0 1px rgba(200, 208, 218, .45); } .ach.t3 { box-shadow: inset 0 0 0 1px rgba(244, 182, 63, .6); }
+.ach b { font-weight: 600; }
+.tune-part, .tune-cmp, .up-target { background: var(--card-2); border: 0; border-radius: 14px; }
+.tune-dots i { background: var(--card-3); } .tune-dots i.on { background: var(--accent); }
+.tune-gain { font-weight: 700; }
+.up-win { stroke: var(--green); filter: none; }
+.up-needle i { box-shadow: none; }
+.up-track { stroke: var(--card-3); }
+.pack { background: var(--card); border: 0; }
+.pack.hot, .pack.best, .pack.max { background: var(--card); box-shadow: inset 0 0 0 1px rgba(255, 106, 43, .5); border: 0; }
+.pack-badge, .pack.best .pack-badge, .pack.max .pack-badge { background: var(--accent); color: #fff; text-transform: none; letter-spacing: 0; font-weight: 600; border-radius: 10px; }
+.bp-cell { background: var(--card); border: 0; }
+.bp-lvl { background: var(--card); } .bp-lvl.on { background: var(--accent); }
+.style-item { background: var(--card); border: 0; } .style-item.on { box-shadow: inset 0 0 0 2px var(--accent); border: 0; }
+.dx-box { border: 1px dashed rgba(244, 182, 63, .35); background: none; }
+.excl-tag { box-shadow: none; }
+.win-line { background: var(--card-2); border: 0; }
+.track-tile { background: var(--card); border: 0; } .track-tile.on { box-shadow: inset 0 0 0 2px var(--text); background: var(--card); }
+.eco-grid, .glass { background: var(--card); border: 0; }
+.nick .n { border-bottom: 0; } .nick.me .n { color: var(--accent); }

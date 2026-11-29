@@ -46,14 +46,13 @@ function CondCard({ f, track, car }: { f: any; track: string; car: any }) {
     f.now.layout === 'rough' && car.reliability < 75 ? t('Ненадёжная машина — ямы и поломки опасны') : null);
   return (
     <div className="card cond-card">
-      <div className="row between">
-        <div className="col g2"><span className="xs muted">{t('Сейчас на трассе')}</span><b>{t(lay?.name ?? '')} · {WICON[f.now.weather]} {t(D.WEATHER[f.now.weather].name)}</b></div>
-        <span className="xs muted">{t('ещё {n} мин', { n: mins })}</span>
+      <div className="row between g8">
+        <span className="sb">{WICON[f.now.weather]} {t(lay?.name ?? '')} · {t(D.WEATHER[f.now.weather].name).toLowerCase()}</span>
+        <span className="xs muted" style={{ flex: 'none' }}>{t('ещё {n} мин', { n: mins })}</span>
       </div>
-      <div className="sm">{t(LAY_HINT[f.now.layout]?.[0] ?? '')}. {t(W_HINT[f.now.weather] ?? '')}</div>
-      <div className="xs muted">{t('решают: {s}', { s: t(LAY_HINT[f.now.layout]?.[1] ?? '') })}</div>
-      {tip && <div className="xs c-gold">⚠️ {tip}</div>}
-      <div className="xs faint">{t('Дальше: {l} · {w}', { l: t(nx?.name ?? ''), w: `${WICON[f.next.weather]} ${t(D.WEATHER[f.next.weather].name)}` })}</div>
+      <div className="sm muted">{[t(W_HINT[f.now.weather] ?? ''), t('Решают: {s}', { s: t(LAY_HINT[f.now.layout]?.[1] ?? '') })].filter(Boolean).map((x) => x.replace(/\.?$/, '.')).join(' ')}</div>
+      {tip && <div className="sm c-gold">{tip}</div>}
+      <div className="xs faint">{t('Дальше: {l} · {w}', { l: t(nx?.name ?? ''), w: t(D.WEATHER[f.next.weather].name).toLowerCase() })}</div>
     </div>
   );
 }
@@ -146,7 +145,7 @@ export function Race() {
             {d?.forecast?.[track] && <CondCard f={d.forecast[track]} track={track} car={car} />}
 
             <div className="card col g8">
-              <div className="row between"><b>{t('Машина')}</b>{car && <span className="xs muted ell">{car.name}</span>}</div>
+              <div className="row between"><span className="sb">{t('Машина')}</span>{car && <span className="xs muted ell">{car.name}</span>}</div>
               <CarPicker value={car?.user_car_id ?? null} onPick={setCar} auto />
               {car && (
                 <div className="spec-chips">
@@ -162,7 +161,7 @@ export function Race() {
             </div>
 
             <div className="card stake-card">
-              <div className="row between"><span className="sm muted">{t('Ставка')}</span><span className="xs muted">{t('баланс {m}', { m: money(me.balance) })}</span></div>
+              <div className="row between"><span className="sb">{t('Ставка')}</span><span className="xs muted">{t('выигрыш у бота +{m}', { m: money(win) })}</span></div>
               <div className="stake-row">
                 <button className="stake-btn press" onClick={() => setS(stake - step)} aria-label="−"><Minus size={20} /></button>
                 <input className="stake-val num" inputMode="numeric" value={money(stake)} onChange={(e) => setStake(Number(e.target.value.replace(/\D/g, '')) || 0)} onBlur={() => setS(stake)} />
@@ -170,22 +169,18 @@ export function Race() {
               </div>
               <div className="chips">{[5000, 25000, 50000, 100000, 250000].filter((v) => v <= lim.max).map((v) => <button key={v} className={`chip${stake === v ? ' on' : ''}`} onClick={() => setS(v)}>{money(v)}</button>)}</div>
               <button className="btn go xl w" disabled={!canGo} onClick={() => start({ mode: 'bot', carId: car.user_car_id, track, stake })}>
-                <Bot size={19} /> {t('Гонка с ботом')} <span className="btn-sub">+{money(win)}</span>
+                <Bot size={19} /> {t('Гонка с ботом')}
               </button>
-              <button className="btn info w" disabled={!canGo} onClick={() => start({ mode: 'host', carId: car.user_car_id, track, stake })}>
+              <button className="btn w" disabled={!canGo} onClick={() => start({ mode: 'host', carId: car.user_car_id, track, stake })}>
                 <Swords size={18} /> {t('Проехать и бросить вызов')}
               </button>
-              <div className="xs faint">{t('Ты сам ведёшь машину. Вызов: твоё время увидят все, соперник едет против твоего «призрака». Победитель забирает банк минус {n}%. Выйдешь из заезда — ставка сгорит.', { n: lim.fee_bps / 100 })}</div>
+              <div className="xs faint center">{t('Вызов: твоё время увидят все, победитель забирает банк минус {n}%', { n: lim.fee_bps / 100 })}</div>
             </div>
 
             {d && (
-              <button className="card blue press" style={{ padding: 12 }} onClick={() => push({ name: 'skill' })}>
-                <div className="row">
-                  <Ic icon={Gauge} tone="blue" size={36} />
-                  <div className="grow"><div className="sb">{t('Навык гонщика')} · {d.skill.level}/100</div><div className="xs muted">{t('Чем выше навык, тем быстрее трогаешься со старта')}</div></div>
-                  <span className="btn info s">{t('Качать')}</span>
-                </div>
-              </button>
+              <div className="card list">
+                <Li icon={Gauge} title={t('Навык гонщика · {n} из 100', { n: d.skill.level })} sub={t('Чем выше, тем быстрее старт')} onClick={() => push({ name: 'skill' })} />
+              </div>
             )}
           </>
         )}

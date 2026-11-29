@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Gavel, LogOut, Users, Pencil, Package, RotateCcw } from 'lucide-react';
+import { LogOut, Users, Pencil, Package } from 'lucide-react';
 import { call, clientId, errorText, haptic, toast } from '../tg';
 import { money, RARITY } from '../format';
 import { Avatar, CarArt, ContainerArt, RarityTag, Sheet, Money } from '../components';
@@ -72,18 +72,23 @@ export function Auction() {
         <div className="page">
           <div className="card pad0">
             <div className="hero-img"><ContainerArt c={catalog?.containers?.[0] ?? { id: 1, country: t('Япония') }} size={150} studio /></div>
-            <div className="col g12" style={{ padding: 14 }}>
-              <div className="h2">{t('Торгуйся за контейнеры')}</div>
-              <Li icon={Gavel} title={t('Ставь выше других')} sub={t('Ставка в последние секунды продлевает торги — без «выхвата» в последний миг')} />
-              <Li icon={Package} tone="gold" title={t('Последняя ставка — твой контейнер')} sub={t('Внутри случайная машина одной из четырёх редкостей')} />
-              <Li icon={RotateCcw} tone="blue" title={t('Перебили — деньги вернутся')} sub={t('Ставка списывается сразу и возвращается, если тебя обошли')} />
+            <div className="col g12" style={{ padding: 16 }}>
+              <div>
+                <div className="h2">{t('Аукцион контейнеров')}</div>
+                <div className="sm muted">{t('Последняя ставка забирает контейнер. Внутри — случайная машина.')}</div>
+              </div>
               <button className="btn go xl w" disabled={busy} onClick={() => act({ action: 'join' }, t('Ты в комнате'))}>{t('Войти в комнату')}</button>
               {scope && <div className="xs muted center">{t('Комната этой группы')}</div>}
             </div>
           </div>
+          <div className="card rules">
+            <div><span className="n">1</span><span className="grow"><span className="sb">{t('Ставь выше других')}</span><br /><span className="sm muted">{t('Ставка в последние секунды продлевает торги')}</span></span></div>
+            <div><span className="n">2</span><span className="grow"><span className="sb">{t('Последняя ставка побеждает')}</span><br /><span className="sm muted">{t('Контейнер открывается сразу, машина едет в гараж')}</span></span></div>
+            <div><span className="n">3</span><span className="grow"><span className="sb">{t('Перебили — деньги вернутся')}</span><br /><span className="sm muted">{t('Ставка списывается сразу и возвращается, если тебя обошли')}</span></span></div>
+          </div>
           {catalog && (
             <>
-              <Sect>{t('Что может выпасть')}</Sect>
+              <Sect>{t('Контейнеры и шансы')}</Sect>
               <div className="card list">
                 {catalog.containers.map((x: any) => (
                   <Li key={x.id} lead={<ContainerArt c={x} size={30} />} title={t(x.name)} sub={<Chances ch={x.chances} compact />} onClick={() => push({ name: 'catalog', id: x.id })} />
@@ -99,7 +104,6 @@ export function Auction() {
   const a = room.auction;
   const now = Date.now() / 1000 + offset.current;
   const left = a?.status === 'active' ? Math.max(0, a.ends_at - now) : 0;
-  const pct = a?.status === 'active' ? Math.min(1, left / room.timer) : 0;
   const iLead = a?.leader?.id === uid;
   const nextIn = Math.max(0, Math.ceil(room.next_at - now));
   // шаги повышения — от шага ставки сервера (меньше шага сервер не примет)
@@ -146,15 +150,11 @@ export function Auction() {
             {phase === 'live' ? (
               <div className="col g12" style={{ padding: 14 }}>
                 <div className="row between g8"><div className="h3">{t(a.container.name)}</div><span className="sm muted">{t('ставок: {n}', { n: a.bids_count ?? a.bids.length })}</span></div>
-                <Chances ch={a.chances} compact />
-                <div className="row g12">
-                  <Timer pct={pct} left={left} hot={left < 6} />
-                  <div className="grow col">
-                    <span className="sm muted">{a.leader ? t('Текущая ставка') : t('Стартовая цена')}</span>
-                    <span key={a.current} className="bump"><Money value={a.current} className="bid-num" /></span>
-                    {a.leader ? <div className="row g6">{iLead ? <span className="lead-me">{t('★ Ты лидер')}</span> : <><span className="sm muted">{t('лидер')}</span><Nick u={a.leader} /></>}</div>
-                      : <span className="sm muted">{t('Ставок пока нет — начни первым')}</span>}
-                  </div>
+                <div className="col" style={{ gap: 2 }}>
+                  <span className="sm muted">{a.leader ? t('Текущая ставка') : t('Стартовая цена')}</span>
+                  <Money value={a.current} className="bid-num" />
+                  {a.leader ? <div className="row g6 sm">{iLead ? <span className="lead-me">{t('Ты лидер')}</span> : <><span className="muted">{t('лидер')}</span><Nick u={a.leader} /></>}</div>
+                    : <span className="sm muted">{t('Ставок пока нет — начни первым')}</span>}
                 </div>
                 {room.in_room ? (
                   <>
@@ -168,10 +168,9 @@ export function Auction() {
                       <span className="dots">{Array.from({ length: room.kick_after }, (_, i) => <i key={i} className={i < room.my_missed ? 'on' : ''} />)}</span>
                       <span>{iBid ? t('Ставка в этом контейнере сделана — пропуск не засчитан')
                         : lastChance ? t('Последний шанс: без ставки в этом контейнере тебя выкинет из комнаты')
-                        : t('Пропуски: {a} из {b}. {b} контейнера подряд без ставки — выход из комнаты', { a: room.my_missed, b: room.kick_after })}</span>
+                        : t('Пропущено {a} из {b} — после {b} подряд без ставки выйдешь из комнаты', { a: room.my_missed, b: room.kick_after })}</span>
                     </div>
-                    <div className="xs muted center">{t('Баланс {a} · следующая ставка от {b} · спишется вся сумма ставки, вернётся, если тебя перебьют', { a: money(me.balance), b: money(a.min_bid) })}</div>
-                    {a.extend ? <div className="xs faint center">{t('Ставка в последние {n} с продлевает торги до {n} с', { n: a.extend })}</div> : null}
+                    <div className="xs faint center">{t('Перебьют — ставка вернётся')}{a.extend ? ' · ' + t('поздняя ставка продлевает торги до {n} с', { n: a.extend }) : ''}</div>
                   </>
                 ) : <button className="btn go xl w" onClick={() => act({ action: 'join' })}>{t('Войти и торговаться')}</button>}
               </div>
@@ -211,8 +210,8 @@ export function Auction() {
         )}
 
         <div className="card list">
-          <Li icon={Users} tone="blue" title={t('Игроки: {a} из {b}', { a: room.count, b: room.max })} sub={t('Играть можно и в чате с ботом — это та же комната')} onClick={() => setPlayers(true)} />
-          {room.in_room && <Li icon={LogOut} tone="red" title={t('Выйти из комнаты')} onClick={() => act({ action: 'leave' }, t('Ты вышел из комнаты'))} />}
+          <Li icon={Users} title={t('Игроки: {a} из {b}', { a: room.count, b: room.max })} sub={t('Та же комната есть в чате с ботом')} onClick={() => setPlayers(true)} />
+          {room.in_room && <Li icon={LogOut} tone="gray" title={t('Выйти из комнаты')} onClick={() => act({ action: 'leave' }, t('Ты вышел из комнаты'))} />}
         </div>
       </div>
 
@@ -237,16 +236,5 @@ export function Chances({ ch, compact = false }: { ch: any; compact?: boolean })
       <div className="chance-bar">{R.map((r) => <i key={r} className={`r-${r}`} style={{ width: `${((ch?.[r] ?? 0) / total) * 100}%` }} />)}</div>
       {!compact && <div className="legend">{R.map((r) => <span key={r} className={`r-${r}`}><b />{RARITY[r].name} {Math.round(((ch?.[r] ?? 0) / total) * 1000) / 10}%</span>)}</div>}
     </div>
-  );
-}
-
-function Timer({ pct, left, hot }: { pct: number; left: number; hot: boolean }) {
-  const R = 35, C = 2 * Math.PI * R;
-  return (
-    <svg className={`timer${hot ? ' hot' : ''}`} viewBox="0 0 86 86">
-      <circle cx="43" cy="43" r={R} className="bg" />
-      <circle cx="43" cy="43" r={R} className="fg" strokeDasharray={C} strokeDashoffset={C * (1 - pct)} />
-      <text x="43" y="51" textAnchor="middle">{Math.ceil(left)}</text>
-    </svg>
   );
 }

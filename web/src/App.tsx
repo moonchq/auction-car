@@ -30,7 +30,7 @@ type Ctx = {
 const AppCtx = createContext<Ctx>(null as any);
 export const useApp = () => useContext(AppCtx);
 
-// нижнее меню: пять разделов, аукцион — в центре (главное действие, под большой палец)
+// нижнее меню: пять равных разделов, аукцион — в центре, под большой палец
 const TABS: [Tab, any, string][] = [['home', HomeIcon, 'Главная'], ['garage', CarFront, 'Гараж'], ['auction', Gavel, 'Аукцион'], ['race', Flag, 'Гонки'], ['profile', UserRound, 'Профиль']];
 void select;
 
@@ -60,7 +60,7 @@ export function App() {
   }, []);
   useEffect(() => {
     tg?.ready?.(); tg?.expand?.();
-    try { tg?.setHeaderColor?.('#08090c'); tg?.setBackgroundColor?.('#08090c'); tg?.setBottomBarColor?.('#08090c'); } catch { /* старый клиент */ }
+    try { tg?.setHeaderColor?.('#0b0b0d'); tg?.setBackgroundColor?.('#0b0b0d'); tg?.setBottomBarColor?.('#0b0b0d'); } catch { /* старый клиент */ }
     reload();
   }, [reload]);
 
@@ -75,7 +75,6 @@ export function App() {
   const top = stack[stack.length - 1];
   return (
     <AppCtx.Provider value={{ me, reload, tab, setTab, push, pop, open, scope: s0.scope }}>
-      <div className="lg-bg" aria-hidden><i /><i /><i /></div>
       <div className="app">
         {top ? <Page r={top} /> : (
           <>
@@ -117,8 +116,7 @@ function Page({ r }: { r: Route }) {
   }
 }
 
-// Нижнее меню-островок: нажатие или проведение пальцем — подсветка едет за пальцем,
-// при отпускании открывается раздел под ним.
+// Нижнее меню: нажатие или проведение пальцем по панели — при отпускании открывается раздел под пальцем.
 function TabBar({ tab, top, setTab, bonus }: { tab: Tab; top: boolean; setTab: (t: Tab) => void; bonus: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const st = useRef<{ x0: number; moved: boolean; last: number } | null>(null);
@@ -160,8 +158,8 @@ function TabBar({ tab, top, setTab, bonus }: { tab: Tab; top: boolean; setTab: (
         {TABS.map(([k, I, label], i) => {
           const on = pos != null ? Math.round(pos) === i : !top && tab === k;
           return (
-            <button key={k} className={`${k === 'auction' ? 'mid ' : ''}${on ? 'on' : ''}`} onClick={() => { if (!suppress.current) setTab(k); }}>
-              {k === 'auction' ? <span className="fab"><I size={26} strokeWidth={2.4} /></span> : <I size={22} strokeWidth={2.2} />}
+            <button key={k} className={on ? 'on' : ''} onClick={() => { if (!suppress.current) setTab(k); }}>
+              <I size={23} strokeWidth={on ? 2.3 : 1.9} />
               <span>{t(label)}</span>
               {k === 'home' && bonus && <span className="badge-dot" />}
             </button>

@@ -1,6 +1,6 @@
 import { Unboxing } from '../Unboxing';
 import { useCallback, useEffect, useState } from 'react';
-import { CarFront, Handshake, Zap, Landmark, ParkingSquare, Check, X, Store, Sparkles } from 'lucide-react';
+import { CarFront, Handshake, Zap, Landmark, Check, X, Store, Sparkles } from 'lucide-react';
 import { call, clientId, errorText, haptic, toast } from '../tg';
 import { money, who, carNo } from '../format';
 import { CarArt, CarCard, ContainerArt, RarityTag, Sheet, Stat } from '../components';
@@ -16,11 +16,12 @@ async function act(name: string, input: any, ok?: (r: any) => string) {
 }
 
 export function Garage({ root = false }: { root?: boolean }) {
-  const { reload, setTab, push, pop } = useApp();
+  const { me, reload, setTab, push, pop } = useApp();
   const [g, setG] = useState<any>(null);
   const [f, setF] = useState<CarF>(F0);
   const [opened, setOpened] = useState<any>(null);
   const [busy, setBusy] = useState(false);
+  const [grow, setGrow] = useState(false);
   const load = useCallback(() => call('app_garage', { action: 'list' }).then(setG, (e) => toast(errorText(e))), []);
   useEffect(() => { load(); }, [load]);
   const run = async (name: string, input: any, ok?: (r: any) => string) => {
@@ -34,15 +35,20 @@ export function Garage({ root = false }: { root?: boolean }) {
     <>
       <AppBar title={t('Гараж')} back={root ? undefined : pop} />
       <div className="page">
-        <div className="row g8">
-          <button className="btn grow" onClick={() => push({ name: 'market' })}><Store size={16} /> {t('Рынок')}</button>
-          <button className="btn grow" disabled={!g.cars.length} onClick={() => push({ name: 'upgrader' })}><Sparkles size={16} /> {t('Апгрейдер')}</button>
-        </div>
         <div className="card">
-          <div className="row"><Ic icon={ParkingSquare} tone={fill >= 0.8 ? 'red' : 'gold'} /><div className="grow"><div className="h3">{t('{a} из {b} мест', { a: g.owned, b: g.capacity })}</div><div className="sm muted">{t('Машин на {m}', { m: money(g.value) })}</div></div></div>
+          <div className="gsum">
+            <div className="grow">
+              <div className="h3">{t('{a} из {b} мест', { a: g.owned, b: g.capacity })}</div>
+              <div className="sm muted">{t('Машин на {m}', { m: money(g.value) })}</div>
+            </div>
+            {g.next_tier && <button className="btn s" disabled={busy} onClick={() => setGrow(true)}>{t('Расширить')}</button>}
+          </div>
           <div className={`bar${fill >= 0.8 ? ' warn' : ''}`}><i style={{ width: `${Math.min(100, fill * 100)}%` }} /></div>
-          {fill >= 0.8 && <div className="xs c-gold">{t('Когда гараж заполнится, новые машины будут сразу продаваться')}</div>}
-          {g.next_tier && <button className="btn w" disabled={busy} onClick={() => run('app_garage', { action: 'upgrade' }, () => t('Гараж расширен'))}>{t('Расширить до {n} мест · {m}', { n: g.next_tier.total, m: money(g.next_tier.price) })}</button>}
+          {fill >= 0.8 && <div className="xs muted">{t('Когда гараж заполнится, новые машины будут сразу продаваться')}</div>}
+        </div>
+        <div className="grid2">
+          <button className="btn" onClick={() => push({ name: 'market' })}><Store size={17} /> {t('Рынок')}</button>
+          <button className="btn" disabled={!g.cars.length} onClick={() => push({ name: 'upgrader' })}><Sparkles size={17} /> {t('Апгрейдер')}</button>
         </div>
 
         {g.offers.length > 0 && (
@@ -75,11 +81,20 @@ export function Garage({ root = false }: { root?: boolean }) {
           </>
         )}
 
-        {g.cars.length > 0 && <CarFilterBar list={g.cars} f={f} onChange={setF} extraSorts={[['new', 'Новые'], ['tune', 'Тюнинг']]} />}
+        {g.cars.length > 0 && <><Sect>{t('Машины · {n}', { n: shown.length })}</Sect><CarFilterBar list={g.cars} f={f} onChange={setF} extraSorts={[['new', 'Новые'], ['tune', 'Тюнинг']]} /></>}
         {shown.length ? <div className="grid2">{shown.map((c: any) => <CarCard key={c.user_car_id} car={c} onClick={() => push({ name: 'car', id: c.user_car_id })} />)}</div>
           : g.cars.length ? <Empty icon={CarFront} title={t('Таких машин нет')} />
           : <Empty icon={CarFront} title={t('Гараж пуст')} text={t('Выиграй контейнер на аукционе — внутри будет машина.')} action={t('К аукциону')} onAction={() => setTab('auction')} />}
       </div>
+
+      <Sheet open={grow} onClose={() => setGrow(false)} title={t('Расширить гараж')}>
+        {g.next_tier && (
+          <>
+            <div className="sm muted">{t('Сейчас {a} мест, станет {b}.', { a: g.capacity, b: g.next_tier.total })}</div>
+            <button className="btn go xl w" disabled={busy || g.next_tier.price > me.balance} onClick={async () => { setGrow(false); await run('app_garage', { action: 'upgrade' }, () => t('Гараж расширен')); }}>{t('Расширить за {m}', { m: money(g.next_tier.price) })}</button>
+          </>
+        )}
+      </Sheet>
 
       {opened && (
         <Unboxing container={opened.container} car={opened.car} onClose={() => setOpened(null)}>

@@ -56,9 +56,9 @@ export function Empty({ icon: I, title, text, action, onAction }: { icon: Lucide
   );
 }
 
-// Шапка: на главных экранах — аватар и баланс, на вложенных — «назад» и заголовок.
+// Шапка: на разделах нижнего меню — крупный заголовок и баланс, на вложенных экранах — «назад» и заголовок.
 export function AppBar({ title, back }: { title?: ReactNode; back?: () => void }) {
-  const { me, open, push } = useApp();
+  const { me, push } = useApp();
   useEffect(() => {
     const b = tg?.BackButton;
     if (!b || !back) return;
@@ -66,12 +66,11 @@ export function AppBar({ title, back }: { title?: ReactNode; back?: () => void }
     return () => { b.offClick(back); b.hide(); };
   }, [back]);
   return (
-    <div className="appbar">
-      {back ? <button className="back" onClick={back} aria-label={t('Назад')}><ArrowLeft size={20} /></button>
-        : <button onClick={() => open(me.user.id)} aria-label={t('Профиль')}><Avatar u={me.user} size={34} /></button>}
+    <div className={`appbar${back ? '' : ' root'}`}>
+      {back && <button className="back" onClick={back} aria-label={t('Назад')}><ArrowLeft size={20} /></button>}
       <div className="title ell">{title}</div>
-      <button className="money-pill" onClick={() => push({ name: 'shop' })}>
-        <Money value={me.balance} /><span className="plus"><Plus size={16} strokeWidth={3} /></span>
+      <button className="money-pill" onClick={() => push({ name: 'shop' })} aria-label={t('Пополнить')}>
+        <Money value={me.balance} /><span className="plus"><Plus size={15} strokeWidth={2.6} /></span>
       </button>
     </div>
   );
