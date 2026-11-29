@@ -115,4 +115,6 @@ export const SPECS = {
   'Aston Martin DB11': [630, 322, 3.7], 'Aston Martin DBX': [542, 291, 4.5], 'Bentley Flying Spur': [626, 333, 3.8], 'Rolls-Royce Spectre': [577, 250, 4.5],
   'McLaren Artura': [671, 330, 3.0], 'McLaren Senna': [789, 340, 2.8], 'Range Rover Velar': [247, 217, 7.5], 'MG HS': [162, 190, 9.9],
   'McLaren GT': [612, 326, 3.2], 'Aston Martin Valkyrie': [1160, 350, 2.5], 'Jaguar XJ': [290, 250, 6.9], 'MG 5': [115, 180, 11.0], 'Lotus Evora': [410, 300, 4.2],
+  'Lancia 037': [205, 220, 7.0], 'Renault 5 Alpine': [93, 175, 10.5], 'Renault Megane E-Tech': [220, 160, 7.4], 'Renault Clio Williams': [150, 215, 7.8],
+  'Polestar 1': [609, 250, 4.2], 'Peugeot 307': [110, 190, 11.0],
 };
