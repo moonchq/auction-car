@@ -237,7 +237,6 @@ export const PRICE_SCALE = 0.36, CONTAINER_MAX = 24_000;
 // цена машины по редкости: обычная до $25 000, редкая до $75 000, эпическая до $200 000,
 // легендарная до $600 000, мистическая — от $1 000 000 (цен между $600 000 и $1 000 000 нет)
 export const RARITY_PRICE = { common: [3_000, 25_000], rare: [25_100, 75_000], epic: [75_100, 200_000], mythic: [201_000, 600_000], mystic: [1_000_000, 3_000_000] };
-const TIERS = [['mystic', 5], ['mythic', 15], ['epic', 40], ['rare', 100]];
 // оценка, если завод не публикует: по мощности
 const estAccel = (hp) => Math.max(2.0, Math.min(30, +(14 - Math.log2(hp / 60) * 2.9).toFixed(1)));
 const estSpeed = (hp) => Math.round(Math.min(420, 110 + Math.sqrt(hp) * 8));
@@ -253,30 +252,17 @@ export function globalTable() {
   const all = [];
   for (const cid of Object.keys(WORLD).map(Number)) WORLD[cid].cars.forEach((c, i) => all.push({ cid, i, msrp: c[4], sp: specsOf(c[0], c[2]) }));
   for (const x of all) x.st = strength(x.sp);
-  const prices = all.map((x) => x.msrp).sort((a, b) => a - b);
-  const order = [...all].sort((a, b) => a.st - b.st || a.msrp - b.msrp || a.cid - b.cid || a.i - b.i);
-  // ×PRICE_SCALE: средняя машина в самом дорогом контейнере ≈ $24 000 — цена контейнера (порядок по силе сохраняется)
-  order.forEach((x, n) => { x.price = Math.max(100, Math.round((prices[n] * PRICE_SCALE) / 100) * 100); });
-  let n = 0; const top = [...order].reverse();
-  for (const [r, k] of TIERS) for (let j = 0; j < k && n < top.length; j++) top[n++].rarity = r;
-  for (; n < top.length; n++) top[n].rarity = 'common';
-  // в каждом контейнере (кроме «Неизвестного» и выключенных) — своя редкость по силе машин внутри:
-  // 1 мистическая, 1–2 легендарные, 6–10 эпических, ≈28 % редких, остальные обычные. Цены остаются общими.
-  for (const cid of Object.keys(WORLD).map(Number)) {
-    if (OWN_SCALE_EXCLUDED.includes(cid)) continue;
-    const list = all.filter((x) => x.cid === cid).sort((a, b) => b.st - a.st || b.price - a.price);
-    const N = list.length, epic = Math.max(6, Math.min(10, Math.round(N * 0.16))), leg = N >= 15 ? 2 : 1, rare = Math.round(N * 0.28);
-    list.forEach((x, i) => { x.rarity = i < 1 ? 'mystic' : i < 1 + leg ? 'mythic' : i < 1 + leg + epic ? 'epic' : i < 1 + leg + epic + rare ? 'rare' : 'common'; });
-  }
-  // цена — в диапазоне своей редкости, по силе (сильнее — дороже) среди всех машин этой редкости в игре;
-  // диапазоны не пересекаются, поэтому машина более высокой редкости всегда дороже
-  for (const [r, [lo, hi]] of Object.entries(RARITY_PRICE)) {
-    const list = all.filter((x) => x.rarity === r).sort((a, b) => a.st - b.st || a.msrp - b.msrp || a.cid - b.cid || a.i - b.i);
-    list.forEach((x, k) => {
-      const f = list.length > 1 ? k / (list.length - 1) : 1;
-      const p = lo * (hi / lo) ** f;
-      x.price = Math.round(p / (p >= 200_000 ? 1000 : 100)) * (p >= 200_000 ? 1000 : 100);
-    });
+  // Car Auction 2.0 — единая шкала: игровая цена = заводская цена (MSRP, USD) × PRICE_SCALE.
+  // Поэтому машина дороже в реальности всегда дороже и в игре (раньше редкость считалась внутри
+  // контейнера и, например, Nissan GT-R стоил больше Bugatti Veyron). Редкость — по игровой цене:
+  // обычная до $25 000, редкая до $75 000, эпическая до $200 000, легендарная до $600 000, мистическая — от $1 000 000.
+  // Цен между $600 000 и $1 000 000 нет: этот отрезок сжимается в $520 000–$600 000 с сохранением порядка.
+  for (const x of all) {
+    let p = x.msrp * PRICE_SCALE;
+    if (p > 600_000 && p < 1_000_000) p = 520_000 + (p - 600_000) * 0.2;
+    p = Math.max(3_000, p);
+    x.price = Math.round(p / (p >= 200_000 ? 1000 : 100)) * (p >= 200_000 ? 1000 : 100);
+    x.rarity = x.price <= 25_000 ? 'common' : x.price <= 75_000 ? 'rare' : x.price <= 200_000 ? 'epic' : x.price <= 600_000 ? 'mythic' : 'mystic';
   }
   TABLE = {};
   for (const x of all) (TABLE[x.cid] ??= [])[x.i] = x;

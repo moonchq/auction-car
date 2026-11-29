@@ -128,3 +128,8 @@ export const MIGRATION_44 = [
        OR NEW.status = 'driving';
    END`,
 ];
+
+// 45: Car Auction 2.0 — единая шкала цен (игровая = заводская × 0,36, редкость по цене) и честные контейнеры
+// (вилка цены = средняя машина из контейнера, шансы ниже). Балансы и машины игроков не меняются.
+import { catalogSync } from './ddl8.js';
+export const MIGRATION_45 = catalogSync({ band: true });

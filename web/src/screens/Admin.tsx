@@ -36,7 +36,7 @@ async function resizeImage(file: File): Promise<{ mime: string; data: string }> 
 export function Admin() {
   const { pop: onBack } = useApp();
   const [tab, setTab] = useState('stats');
-  const tabs = [['stats', 'Обзор'], ['feedback', 'Отзывы'], ['stars', 'Stars'], ['settings', 'Настройки'], ['cars', 'Машины'], ['containers', 'Контейнеры'], ['users', 'Игроки'], ['promo', 'Промо'], ['lots', 'Магазин'], ['bp', 'Battle Pass'], ['rooms', 'Комнаты']];
+  const tabs = [['stats', 'Обзор'], ['economy', 'Экономика'], ['feedback', 'Отзывы'], ['stars', 'Stars'], ['settings', 'Настройки'], ['cars', 'Машины'], ['containers', 'Контейнеры'], ['users', 'Игроки'], ['promo', 'Промо'], ['lots', 'Магазин'], ['bp', 'Battle Pass'], ['rooms', 'Комнаты']];
   return (
     <>
     <AppBar title="Админ-панель" back={onBack} />
@@ -44,6 +44,7 @@ export function Admin() {
       <div className="chips">{tabs.map(([k, l]) => <button key={k} className={`chip${tab === k ? ' on' : ''}`} onClick={() => setTab(k)}>{l}</button>)}</div>
       {tab === 'stats' && <Stats />}
       {tab === 'settings' && <Settings />}
+      {tab === 'economy' && <Economy />}
       {(tab === 'cars' || tab === 'containers') && <Catalog mode={tab} />}
       {tab === 'users' && <Users />}
       {tab === 'promo' && <Promo />}
@@ -77,6 +78,49 @@ function Stats() {
         <div className="glass list">{s.log.map((l: any) => <div key={l.id} className="top-row small"><span className="grow">{l.action} <span className="hint">{l.details}</span></span><span className="hint">{who({ username: l.username })} · {ago(l.created_at)}</span></div>)}</div>
       </div>
     </>
+  );
+}
+
+// Мониторинг экономики: денежная масса, эмиссия и стоки по группам операций, скорость накопления.
+function Economy() {
+  const [e, setE] = useState<any>(null);
+  const [p, setP] = useState<'day' | 'week' | 'all'>('week');
+  useEffect(() => { adm({ action: 'economy' }).then(setE, (er) => toast(errorText(er))); }, []);
+  if (!e) return <div className="hint">Загрузка…</div>;
+  const per = e[p];
+  const card = (k: string, v: string, hint?: string) => <div className="eco-kv"><span className="small muted">{k}</span><b>{v}</b>{hint && <span className="small muted">{hint}</span>}</div>;
+  return (
+    <div className="col g12">
+      <div className="glass eco-grid">
+        {card('Денежная масса', money(e.supply.total), `${e.supply.players} игроков`)}
+        {card('Средний баланс', money(e.supply.avg))}
+        {card('Медиана', money(e.supply.median), `90% — до ${money(e.supply.p90)}`)}
+        {card('Активных за 7 дней', String(e.supply.active7))}
+        {card('Машин у игроков', String(e.garage.cars), `на ${money(e.garage.value)}`)}
+        {card('Средняя машина', money(e.garage.avg))}
+        {card('Аукционов за 7 дней', String(e.auctions7.n), `средний ${money(e.auctions7.avg)}`)}
+        {card('Накопление', `${e.per_player_day >= 0 ? '+' : ''}${money(e.per_player_day)}`, 'на активного игрока в день')}
+      </div>
+      <div className="chips">{([['day', '24 часа'], ['week', '7 дней'], ['all', 'Всё время']] as const).map(([k, l]) => <button key={k} className={`chip${p === k ? ' on' : ''}`} onClick={() => setP(k)}>{l}</button>)}</div>
+      <div className="glass list">
+        <div className="set-row"><span className="grow">Создано</span><b className="c-green">+{money(per.created)}</b></div>
+        <div className="set-row"><span className="grow">Выведено из игры</span><b className="c-red">−{money(per.removed)}</b></div>
+        <div className="set-row"><span className="grow">Итог: масса {per.net >= 0 ? 'выросла' : 'уменьшилась'}</span><b className={per.net > 0 ? 'c-gold' : 'c-green'}>{per.net >= 0 ? '+' : '−'}{money(Math.abs(per.net))}</b></div>
+        {per.created > 0 && <div className="hint small">Стоки покрывают {Math.round((per.removed / per.created) * 100)}% эмиссии{per.removed < per.created * 0.7 ? ' — денег становится заметно больше, проверь бонусы и продажи государству' : ''}</div>}
+      </div>
+      <div className="glass list">
+        {per.groups.map((g: any) => (
+          <div key={g.group} className="set-row">
+            <span className="grow small">{g.group}<br /><span className="muted">{g.kinds.map((k: any) => `${LEDGER[k.kind] ?? k.kind}: ${money(k.sum)}`).join(' · ')}</span></span>
+            <b className={g.sum >= 0 ? 'c-green' : 'c-red'}>{g.sum >= 0 ? '+' : '−'}{money(Math.abs(g.sum))}</b>
+          </div>
+        ))}
+      </div>
+      <div className="glass list">
+        <div className="set-head"><b>Самые богатые</b></div>
+        {e.top.map((u: any) => <div key={u.id} className="set-row"><span className="grow small">{who(u)} · {u.id}</span><b>{money(u.balance)}</b></div>)}
+      </div>
+    </div>
   );
 }
 

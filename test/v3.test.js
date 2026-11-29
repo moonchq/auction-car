@@ -22,27 +22,25 @@ beforeEach(async () => {
   for (const n of [2, 3, 4]) await E.ensureUser(db, { id: n, username: 'u' + n });
 });
 
-test('9 контейнеров (с британским), у каждого флаг; редкость своя в каждом контейнере, цена по силе', async () => {
+test('9 контейнеров (с британским), у каждого флаг; цена от заводской, редкость по цене', async () => {
   assert.equal((await db.get('SELECT count(*) AS n FROM containers')).n, 9);
   // 64 старых + новые; убранные машины не создаются (кроме старых id 36, 37 — они остаются у владельцев)
   assert.equal((await db.get('SELECT count(*) AS n FROM cars')).n, 64 + 42 * 6 + 29 + 40 + 13); // +13 новых британских (миграция 41)
   assert.equal((await db.get('SELECT count(*) AS n FROM cars WHERE is_active = 1 AND id IN (36, 37)')).n, 0, 'вне контейнеров — не выпадают');
-  // в каждом контейнере, кроме «Неизвестного» (8) и выключенной России (5): 1 мистическая, 1–2 легендарные, 6–10 эпических
-  for (const c of [1, 2, 3, 4, 6, 7, 9]) {
-    const r = Object.fromEntries((await db.all('SELECT c.rarity, count(*) AS n FROM container_cars cc JOIN cars c ON c.id = cc.car_id WHERE cc.container_id = :c GROUP BY c.rarity', { ':c': c })).map((x) => [x.rarity, x.n]));
-    assert.equal(r.mystic, 1, `контейнер ${c}: мистическая`);
-    assert.ok(r.mythic >= 1 && r.mythic <= 2, `контейнер ${c}: легендарных ${r.mythic}`);
-    assert.ok(r.epic >= 6 && r.epic <= 10, `контейнер ${c}: эпических ${r.epic}`);
-  }
-  // цена — в диапазоне своей редкости; внутри редкости сильная машина не дешевле слабой
+  // Car Auction 2.0: цена = заводская цена × 0,36 (машина дороже в реальности — дороже и в игре),
+  // редкость — по цене: обычная до $25 000, редкая до $75 000, эпическая до $200 000, легендарная до $600 000, мистическая от $1 млн
   const BAND = { common: [3_000, 25_000], rare: [25_100, 75_000], epic: [75_100, 200_000], mythic: [201_000, 600_000], mystic: [1_000_000, 3_000_000] };
-  const cars = await db.all('SELECT rarity, power, accel_x100, max_speed, price FROM cars WHERE id IN (SELECT car_id FROM container_cars)');
-  const st = (c) => 0.5 * Math.log(c.power) + 0.3 * Math.log(1000 / c.accel_x100) + 0.2 * Math.log(c.max_speed);
+  const cars = await db.all('SELECT id, rarity, price FROM cars WHERE id IN (SELECT car_id FROM container_cars)');
   for (const c of cars) assert.ok(c.price >= BAND[c.rarity][0] && c.price <= BAND[c.rarity][1], `${c.rarity} ${c.price}`);
-  for (const r of Object.keys(BAND)) {
-    const l = cars.filter((c) => c.rarity === r).sort((a, b) => st(a) - st(b) || a.price - b.price);
-    for (let i = 1; i < l.length; i++) assert.ok(l[i].price >= l[i - 1].price - 100, `${r}: цена не падает с ростом силы`);
-  }
+  const { WORLD } = await import('../tgcloud/lib/catalog_world.js');
+  const { worldIds } = await import('../tgcloud/lib/ddl8.js');
+  const msrp = {}; for (const c of Object.keys(WORLD)) worldIds(+c).forEach((id, k) => { msrp[id] = WORLD[c].cars[k][4]; });
+  const byId = Object.fromEntries(cars.map((c) => [c.id, c]));
+  const ids = Object.keys(msrp).filter((id) => byId[id]).sort((a, b) => msrp[a] - msrp[b]);
+  let inv = 0;
+  for (let i = 1; i < ids.length; i++) if (byId[ids[i]].price < byId[ids[i - 1]].price && msrp[ids[i]] > msrp[ids[i - 1]] * 1.2) inv++;
+  assert.equal(inv, 0, 'машина заметно дороже в реальности не бывает дешевле в игре');
+  assert.equal(cars.filter((c) => c.price > 600_000 && c.price < 1_000_000).length, 0, 'цен между $600 000 и $1 000 000 нет');
   const flags = (await db.all('SELECT flag FROM container_meta ORDER BY container_id')).map((r) => r.flag);
   assert.deepEqual(flags, ['jp', 'de', 'us', 'it', 'ru', 'cn', 'fr', 'world', 'uk']);
   const size = { 5: 35, 6: 48, 7: 48, 8: 68, 9: 32 };

@@ -2,6 +2,7 @@
 // промокоды, лоты магазина, управление аукционами. Все действия пишутся в admin_log.
 import { endpoint } from '../lib/endpoint.js';
 import { UPGRADE_SETTINGS, AUCTION_SETTINGS } from '../lib/ddl12.js';
+import { economyReport } from '../lib/economy.js';
 import { settings, dropSettingsCache, adminAdjust, adminLog, findUser, getUser, GameError, now } from '../lib/engine.js';
 import { SETTINGS } from '../lib/ddl.js';
 import { SETTINGS_3 } from '../lib/ddl3.js';
@@ -65,6 +66,7 @@ async function handler(db, uid, input, extra) {
     };
   }
 
+  if (a === 'economy') return economyReport(db);
   // ---------- настройки ----------
   if (a === 'settings') return { values: await settings(db, { fresh: true }), keys: [...Object.keys(SETTINGS), ...Object.keys(SETTINGS_3).filter((k) => !k.startsWith('bp_')), 'bonus_period_s', 'bonus_tz_s', 'bonus_cap', 'bonus_cap_vip', ...Object.keys(UPGRADE_SETTINGS), ...Object.keys(AUCTION_SETTINGS)] };
   if (a === 'set') {
