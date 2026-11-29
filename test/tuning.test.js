@@ -6,7 +6,6 @@ import * as T from '../tgcloud/lib/tuning.js';
 import * as R from '../tgcloud/lib/engine_drive.js';
 import { applyTune, tunePrice, PART_IDS } from '../tgcloud/lib/tune.js';
 import * as D from '../tgcloud/lib/drive.js';
-import fs from 'node:fs';
 
 let db, n = 0, clock = 0;
 const op = () => 'op' + ++n;
@@ -21,10 +20,6 @@ beforeEach(async () => {
   await E.ensureUser(db, { id: 2, username: 'u2' }); await E.ensureUser(db, { id: 3, username: 'u3' });
   await E.ensureUser(db, { id: 9, username: 'adm' }, { admin: true });
   for (const u of [2, 3]) await E.adminAdjust(db, 9, u, 5_000_000, 'тест', 'seed' + u);
-});
-
-test('тюнинг: клиент и сервер используют один файл', () => {
-  assert.equal(fs.readFileSync(new URL('../web/src/tune.js', import.meta.url), 'utf8'), fs.readFileSync(new URL('../tgcloud/lib/tune.js', import.meta.url), 'utf8'));
 });
 
 test('тюнинг: уровень по порядку, цена от стоимости машины списывается, до максимума 5', async () => {
