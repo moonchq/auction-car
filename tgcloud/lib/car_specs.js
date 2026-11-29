@@ -108,4 +108,11 @@ export const SPECS = {
   'Bentley Continental GT': [650, 335, 3.6], 'Mini John Cooper Works': [228, 246, 6.1], 'Lotus Emira': [400, 290, 4.3], 'Hyundai i30 N': [280, 250, 5.9],
   'Rolls-Royce Phantom': [563, 250, 5.4], 'Rolls-Royce Cullinan': [563, 250, 5.2], 'Aston Martin DBS': [715, 340, 3.4], 'McLaren 720S': [710, 341, 2.9],
   'Koenigsegg Jesko': [1600, 480, 2.5], 'McLaren P1': [903, 350, 2.8], 'Bentley Bentayga': [542, 290, 4.5],
+  // замены и новые британские машины
+  'Lancia Stratos': [190, 230, 6.8], 'Lancia Lybra': [150, 205, 9.8], 'Ferrari California': [460, 310, 3.9], 'Moskvich 6': [150, 195, null],
+  'BYD Seal U': [218, 180, 8.9], 'Citroen C1': [72, 160, 12.8], 'Renault Talisman': [160, 215, 9.6], 'Peugeot 607': [204, 235, 8.5],
+  'Peugeot 205 GTI': [130, 206, 7.8], 'Volvo S60 R': [300, 250, 5.9], 'Rolls-Royce Ghost': [563, 250, 4.8],
+  'Aston Martin DB11': [630, 322, 3.7], 'Aston Martin DBX': [542, 291, 4.5], 'Bentley Flying Spur': [626, 333, 3.8], 'Rolls-Royce Spectre': [577, 250, 4.5],
+  'McLaren Artura': [671, 330, 3.0], 'McLaren Senna': [789, 340, 2.8], 'Range Rover Velar': [247, 217, 7.5], 'MG HS': [162, 190, 9.9],
+  'McLaren GT': [612, 326, 3.2], 'Aston Martin Valkyrie': [1160, 350, 2.5], 'Jaguar XJ': [290, 250, 6.9], 'MG 5': [115, 180, 11.0], 'Lotus Evora': [410, 300, 4.2],
 };

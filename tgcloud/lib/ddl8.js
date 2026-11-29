@@ -172,4 +172,9 @@ export const MIGRATION_39 = catalogSync({ band: true });
 
 // 40: шансы подняты (редкая 1 из 7 у дешёвого контейнера, 1 из 3 у дорогого), вилка цены — от половины до $24 000.
 export const MIGRATION_40 = catalogSync({ band: true });
+// 41: 11 машин с плохими 3D-моделями заменены другими (id и номера те же), британский контейнер — 32 машины (+13 новых, id 901–913);
+// новым машинам — свободные номера 900+ по порядку id
+export const MIGRATION_41 = [...catalogSync({ band: true, specs: true }),
+  ...[901, 902, 903, 904, 905, 906, 907, 908, 909, 910, 911, 912, 913].map((id) =>
+    `UPDATE cars SET code = COALESCE((SELECT max(code) FROM cars WHERE code >= 900), 899) + 1 WHERE id = ${id} AND code IS NULL`)];
 

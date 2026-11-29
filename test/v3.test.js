@@ -25,7 +25,7 @@ beforeEach(async () => {
 test('9 контейнеров (с британским), у каждого флаг; редкость своя в каждом контейнере, цена по силе', async () => {
   assert.equal((await db.get('SELECT count(*) AS n FROM containers')).n, 9);
   // 64 старых + новые; убранные машины не создаются (кроме старых id 36, 37 — они остаются у владельцев)
-  assert.equal((await db.get('SELECT count(*) AS n FROM cars')).n, 64 + 42 * 6 + 29 + 40);
+  assert.equal((await db.get('SELECT count(*) AS n FROM cars')).n, 64 + 42 * 6 + 29 + 40 + 13); // +13 новых британских (миграция 41)
   assert.equal((await db.get('SELECT count(*) AS n FROM cars WHERE is_active = 1 AND id IN (36, 37)')).n, 0, 'вне контейнеров — не выпадают');
   // в каждом контейнере, кроме «Неизвестного» (8) и выключенной России (5): 1 мистическая, 1–2 легендарные, 6–10 эпических
   for (const c of [1, 2, 3, 4, 6, 7, 9]) {
@@ -45,14 +45,14 @@ test('9 контейнеров (с британским), у каждого фл
   }
   const flags = (await db.all('SELECT flag FROM container_meta ORDER BY container_id')).map((r) => r.flag);
   assert.deepEqual(flags, ['jp', 'de', 'us', 'it', 'ru', 'cn', 'fr', 'world', 'uk']);
-  const size = { 5: 35, 6: 48, 7: 48, 8: 68, 9: 19 };
+  const size = { 5: 35, 6: 48, 7: 48, 8: 68, 9: 32 };
   for (let c = 1; c <= 9; c++) assert.equal((await db.get('SELECT count(*) AS n FROM container_cars WHERE container_id = :c', { ':c': c })).n, size[c] ?? 50, `контейнер ${c}`);
   // российский контейнер убран с аукциона, его машины — в «Неизвестном»; британские машины — в своём контейнере
   assert.equal((await db.get('SELECT is_enabled FROM containers WHERE id = 5')).is_enabled, 0);
   assert.equal((await db.get('SELECT name FROM containers WHERE id = 8')).name, 'Контейнер «Неизвестный»');
   assert.equal((await db.get("SELECT count(*) AS n FROM container_cars cc JOIN cars c ON c.id = cc.car_id WHERE cc.container_id = 8 AND c.country = 'Россия'")).n, 35);
   assert.equal((await db.get("SELECT count(*) AS n FROM container_cars cc JOIN cars c ON c.id = cc.car_id WHERE cc.container_id = 8 AND c.country = 'Великобритания'")).n, 0);
-  assert.equal((await db.get("SELECT count(*) AS n FROM container_cars cc JOIN cars c ON c.id = cc.car_id WHERE cc.container_id = 9 AND c.country = 'Великобритания'")).n, 19);
+  assert.equal((await db.get("SELECT count(*) AS n FROM container_cars cc JOIN cars c ON c.id = cc.car_id WHERE cc.container_id = 9 AND c.country = 'Великобритания'")).n, 32);
 });
 
 test('динамическая цена: торги с соперниками поднимают (до +15 %), без ставок — снижают; всегда внутри вилки', async () => {

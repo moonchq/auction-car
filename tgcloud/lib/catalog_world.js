@@ -88,13 +88,13 @@ export const WORLD = {
   ] },
   4: { flag: 'it', country: 'Италия', base: 400, cars: [
     ['Fiat 500', 'common', 70, 'hatch', 19000, 25], ['Fiat Idea', 'common', 95, 'van', 17000, 26], ['Alfa Romeo Tonale', 'common', 268, 'suv', 42000, 27],
-    ['Alfa Romeo Giulia', 'common', 280, 'sedan', 44500], ['Alfa Romeo Stelvio', 'common', 280, 'suv', 47500], ['Abarth 595', 'common', 165, 'hatch', 27500],
+    ['Alfa Romeo Giulia', 'common', 280, 'sedan', 44500], ['Lancia Stratos', 'common', 190, 'coupe', 90000], ['Abarth 595', 'common', 165, 'hatch', 27500],
     ['Fiat Argo', 'common', 109, 'hatch', 15500], ['Alfa Romeo Giulietta', 'common', 170, 'hatch', 28000], ['Fiat Punto', 'common', 105, 'hatch', 17500],
     ['Fiat Bravo', 'common', 120, 'hatch', 21000], ['Lancia Delta', 'common', 140, 'hatch', 26000], ['Fiat 126p', 'common', 24, 'hatch', 6000],
     ['Alfa Romeo 159', 'common', 200, 'sedan', 32000], ['Alfa Romeo Brera', 'common', 260, 'coupe', 38000], ['Fiat Linea', 'common', 115, 'sedan', 16500],
     ['Fiat 850 Spider', 'common', 52, 'roadster', 15000], ['Alfa Romeo 4C', 'common', 240, 'coupe', 66000], ['Fiat Punto Evo', 'common', 105, 'hatch', 17000],
-    ['Fiat Stilo', 'common', 115, 'hatch', 18000], ['Alfa Romeo 147', 'common', 150, 'hatch', 24000], ['Alfa Romeo 156', 'common', 155, 'sedan', 26000],
-    ['Fiat Tipo', 'common', 130, 'hatch', 22000], ['Fiat 500X', 'common', 177, 'suv', 27000], ['Fiat Barchetta', 'common', 130, 'roadster', 24000],
+    ['Fiat Stilo', 'common', 115, 'hatch', 18000], ['Alfa Romeo 147', 'common', 150, 'hatch', 24000], ['Lancia Lybra', 'common', 150, 'sedan', 25000],
+    ['Fiat Tipo', 'common', 130, 'hatch', 22000], ['Ferrari California', 'common', 460, 'coupe', 192000], ['Fiat Barchetta', 'common', 130, 'roadster', 24000],
     ['Alfa Romeo Spider', 'common', 185, 'roadster', 33000], ['Alfa Romeo 166', 'common', 220, 'sedan', 36000], ['Abarth Punto', 'common', 165, 'hatch', 24000],
     ['Fiat Uno', 'common', 70, 'hatch', 9000], ['Fiat 500 Abarth', 'common', 135, 'hatch', 24000], ['Lancia Delta Integrale', 'common', 215, 'hatch', 60000],
     ['Maserati Levante', 'rare', 345, 'suv', 90000, 28], ['Maserati Quattroporte', 'rare', 424, 'sedan', 106000, 29], ['Maserati GranTurismo', 'rare', 490, 'coupe', 178000],
@@ -108,7 +108,7 @@ export const WORLD = {
   5: { flag: 'ru', country: 'Россия', base: 500, cars: [
     // только российские и советские марки; id закреплены (часть машин убрана из контейнера, их id не переиспользуются)
     ['Lada Granta', 'common', 90, 'sedan', 9500, 33], ['Lada Vesta', 'common', 106, 'sedan', 14000, 34], ['Lada Niva Legend', 'common', 83, 'suv', 11000, 35],
-    ['Moskvich 3', 'common', 150, 'suv', 25000, 501], ['UAZ Patriot', 'common', 150, 'suv', 21000, 503], ['UAZ Hunter', 'common', 135, 'suv', 15500, 504],
+    ['Moskvich 6', 'common', 150, 'sedan', 26000, 501], ['UAZ Patriot', 'common', 150, 'suv', 21000, 503], ['UAZ Hunter', 'common', 135, 'suv', 15500, 504],
     ['Solaris HS', 'common', 123, 'sedan', 16500, 507], ['Lada Priora', 'common', 106, 'sedan', 8500, 508], ['Lada 2104', 'common', 72, 'wagon', 5500, 509],
     ['Lada 2110', 'common', 81, 'sedan', 7000, 510], ['Lada 2115', 'common', 81, 'sedan', 7000, 511], ['Lada 4x4 Urban', 'common', 83, 'suv', 11500, 512],
     ['Lada 2107', 'common', 75, 'sedan', 6000, 513], ['Lada 2106', 'common', 75, 'sedan', 6000, 514], ['Lada 2108', 'common', 75, 'hatch', 6000, 515],
@@ -130,7 +130,7 @@ export const WORLD = {
     ['MG4', 'common', 201, 'hatch', 20000, 612], ['Chery Arrizo 5', 'common', 116, 'sedan', 9000, 613], ['Wuling Hongguang Mini EV', 'common', 40, 'hatch', 5000, 614],
     ['Hongqi H5', 'common', 169, 'sedan', 22000, 615], ['Hongqi HS5', 'common', 224, 'suv', 27000, 616], ['Neta V', 'common', 94, 'suv', 11000, 617],
     ['GAC Trumpchi GS4', 'common', 151, 'suv', 15000, 618], ['Chery QQ', 'common', 68, 'hatch', 6000, 619], ['Geely Binyue', 'common', 177, 'suv', 13000, 620],
-    ['Geely Galaxy', 'common', 218, 'suv', 18000, 621], ['Lynk Co 01', 'common', 254, 'suv', 25000, 622], ['Haval H9', 'common', 218, 'suv', 30000, 623],
+    ['Geely Galaxy', 'common', 218, 'suv', 18000, 621], ['BYD Seal U', 'common', 218, 'suv', 26000, 622], ['Haval H9', 'common', 218, 'suv', 30000, 623],
     ['Chery Tiggo 8 Pro', 'common', 197, 'suv', 24000, 624], ['BYD e6', 'common', 218, 'van', 25000, 625], ['Jetour Dashing', 'common', 197, 'suv', 15000, 626],
     ['Tank 300', 'rare', 227, 'suv', 35000, 44], ['Zeekr 001', 'rare', 536, 'hatch', 42000, 45], ['Xiaomi YU7', 'rare', 690, 'suv', 35000, 627],
     ['Xiaomi SU7', 'rare', 664, 'sedan', 30000, 628], ['Xpeng P7', 'rare', 473, 'sedan', 32000, 629], ['Hongqi H9', 'rare', 360, 'sedan', 50000, 630],
@@ -142,10 +142,10 @@ export const WORLD = {
   7: { flag: 'fr', country: 'Франция', base: 700, cars: [
     // id закреплены: убранные из контейнера машины остаются у владельцев, их id не переиспользуются
     ['Peugeot 208', 'common', 100, 'hatch', 21000, 49], ['Renault Clio', 'common', 90, 'hatch', 20000, 50], ['Peugeot 2008', 'common', 130, 'suv', 26000, 51],
-    ['Peugeot 308', 'common', 130, 'hatch', 29000, 700], ['Peugeot 3008', 'common', 136, 'suv', 36000, 701], ['Renault Captur', 'common', 140, 'suv', 24000, 702],
-    ['Renault Duster', 'common', 115, 'suv', 18000, 703], ['Peugeot 5008', 'common', 136, 'suv', 39000, 704], ['Renault Austral', 'common', 160, 'suv', 35000, 705],
+    ['Peugeot 308', 'common', 130, 'hatch', 29000, 700], ['Citroen C1', 'common', 72, 'hatch', 12000, 701], ['Renault Captur', 'common', 140, 'suv', 24000, 702],
+    ['Renault Duster', 'common', 115, 'suv', 18000, 703], ['Renault Talisman', 'common', 160, 'sedan', 32000, 704], ['Renault Austral', 'common', 160, 'suv', 35000, 705],
     ['Dacia Sandero', 'common', 90, 'hatch', 13000, 706], ['Peugeot 508', 'common', 180, 'sedan', 38000, 707], ['Renault Arkana', 'common', 140, 'suv', 29000, 708],
-    ['Citroen C3 2015', 'common', 82, 'hatch', 16000, 709], ['Peugeot 408', 'common', 130, 'hatch', 33000, 710], ['Renault Kadjar', 'common', 140, 'suv', 27000, 712],
+    ['Citroen C3 2015', 'common', 82, 'hatch', 16000, 709], ['Peugeot 607', 'common', 204, 'sedan', 35000, 710], ['Renault Kadjar', 'common', 140, 'suv', 27000, 712],
     ['Renault Twingo', 'common', 65, 'hatch', 14000, 713], ['Renault Zoe', 'common', 136, 'hatch', 32000, 714], ['Renault Koleos', 'common', 170, 'suv', 35000, 715],
     ['Peugeot 206', 'common', 90, 'hatch', 14000, 716], ['Peugeot 207', 'common', 95, 'hatch', 16000, 717], ['Peugeot 406', 'common', 135, 'sedan', 22000, 718],
     ['Peugeot 407', 'common', 140, 'sedan', 24000, 719], ['Dacia Logan', 'common', 90, 'sedan', 11000, 720], ['Renault Megane', 'common', 140, 'hatch', 24000, 721],
@@ -154,7 +154,7 @@ export const WORLD = {
     ['Alpine A110', 'rare', 252, 'coupe', 70000, 53], ['Citroen C5 Aircross', 'rare', 130, 'suv', 32000, 727], ['Renault Clio RS', 'rare', 220, 'hatch', 30000, 728],
     ['Peugeot RCZ', 'rare', 270, 'coupe', 38000, 729], ['Alpine A110 S', 'rare', 300, 'coupe', 82000, 730], ['Renault Megane RS', 'rare', 300, 'hatch', 45000, 731],
     ['Renault Kangoo', 'rare', 110, 'van', 21000, 732], ['Peugeot 106 Rallye', 'rare', 100, 'hatch', 20000, 733], ['Renault Clio V6', 'rare', 255, 'hatch', 60000, 734],
-    ['Citroen SM', 'rare', 170, 'coupe', 70000, 736], ['Peugeot e-208', 'rare', 136, 'hatch', 34000, 737], ['Alpine A310', 'rare', 150, 'coupe', 60000, 738],
+    ['Citroen SM', 'rare', 170, 'coupe', 70000, 736], ['Peugeot e-208', 'rare', 136, 'hatch', 34000, 737], ['Peugeot 205 GTI', 'rare', 130, 'hatch', 30000, 738],
     ['Bugatti Chiron Pur Sport', 'epic', 1500, 'super', 3600000, 54], ['Bugatti Veyron', 'epic', 1001, 'super', 1700000, 55], ['Bugatti Divo', 'epic', 1500, 'super', 5800000, 739],
     ['Bugatti EB110', 'epic', 553, 'super', 2000000, 740], ['Bugatti Chiron', 'mythic', 1500, 'super', 3000000, 56], ['Bugatti Tourbillon', 'mythic', 1800, 'super', 4000000, 741],
   ] },
@@ -166,7 +166,7 @@ export const WORLD = {
     ['Hyundai Creta', 'common', 123, 'suv', 18000, 806], ['Hyundai Ioniq 5', 'common', 225, 'suv', 42500, 807], ['Kia EV6', 'common', 225, 'suv', 42600, 808],
     ['Skoda Octavia', 'common', 150, 'sedan', 27000, 809], ['Skoda Kodiaq', 'common', 190, 'suv', 38000, 810], ['Skoda Superb', 'common', 190, 'sedan', 36000, 811],
     ['Skoda Kamiq', 'common', 150, 'suv', 25000, 812], ['Skoda Karoq', 'common', 150, 'suv', 29000, 813], ['Volvo XC60', 'common', 247, 'suv', 44450, 814],
-    ['Volvo XC90', 'common', 247, 'suv', 57000, 815], ['Kia Telluride', 'common', 291, 'suv', 36190, 818], ['Hyundai Palisade', 'common', 291, 'suv', 37200, 819],
+    ['Volvo XC90', 'common', 247, 'suv', 57000, 815], ['Kia Telluride', 'common', 291, 'suv', 36190, 818], ['Volvo S60 R', 'common', 300, 'sedan', 38000, 819],
     ['Kia Carnival', 'common', 287, 'van', 36700, 820], ['Hyundai Kona', 'common', 147, 'suv', 24550, 821], ['Polestar 2', 'common', 299, 'sedan', 49900, 824],
     ['Kia Seltos', 'common', 147, 'suv', 24690, 825], ['Hyundai i20', 'common', 100, 'hatch', 20000, 826], ['Kia Stinger', 'rare', 368, 'sedan', 51000, 828],
     ['Hyundai Ioniq 5 N', 'rare', 641, 'suv', 66100, 829], ['Kia EV9', 'rare', 379, 'suv', 54900, 830], ['Genesis GV80', 'rare', 375, 'suv', 58000, 831],
@@ -178,9 +178,15 @@ export const WORLD = {
     ['Range Rover Evoque', 'common', 246, 'suv', 50350, 822], ['Land Rover Discovery', 'common', 355, 'suv', 60000, 823], ['Land Rover Defender', 'rare', 395, 'suv', 57000, 60],
     ['Range Rover', 'rare', 395, 'suv', 107000, 61], ['Range Rover Sport', 'rare', 395, 'suv', 84000, 827], ['Jaguar F-Type', 'rare', 575, 'coupe', 79000, 833],
     ['Aston Martin Vantage', 'rare', 656, 'coupe', 191000, 834], ['Aston Martin DBS', 'epic', 715, 'coupe', 330000, 839], ['Bentley Continental GT', 'rare', 650, 'coupe', 240000, 835],
-    ['Lotus Emira', 'rare', 400, 'coupe', 99900, 837], ['Rolls-Royce Phantom', 'epic', 563, 'sedan', 470000, 62], ['Rolls-Royce Cullinan', 'epic', 563, 'suv', 400000, 63],
+    ['Lotus Emira', 'rare', 400, 'coupe', 99900, 837], ['Rolls-Royce Ghost', 'epic', 563, 'sedan', 340000, 62], ['Rolls-Royce Cullinan', 'epic', 563, 'suv', 400000, 63],
     ['McLaren 720S', 'epic', 710, 'super', 310000, 840], ['McLaren P1', 'mythic', 903, 'super', 1150000, 841], ['Lotus Eletre', 'rare', 603, 'suv', 110000, 633],
     ['Lotus Emeya', 'rare', 905, 'sedan', 105000, 636],
+    // добавлены: в каждом контейнере не меньше 30 машин
+    ['Aston Martin DB11', 'epic', 630, 'coupe', 205000, 901], ['Aston Martin DBX', 'rare', 542, 'suv', 190000, 902], ['Bentley Flying Spur', 'epic', 626, 'sedan', 215000, 903],
+    ['Rolls-Royce Spectre', 'epic', 577, 'coupe', 420000, 904], ['McLaren Artura', 'epic', 671, 'super', 238000, 905], ['McLaren Senna', 'mythic', 789, 'super', 1000000, 906],
+    ['Range Rover Velar', 'common', 247, 'suv', 62000, 907], ['MG HS', 'common', 162, 'suv', 28000, 908], ['McLaren GT', 'epic', 612, 'super', 203000, 909],
+    ['Aston Martin Valkyrie', 'mythic', 1160, 'super', 3500000, 910], ['Jaguar XJ', 'common', 290, 'sedan', 70000, 911], ['MG 5', 'common', 115, 'sedan', 17000, 912],
+    ['Lotus Evora', 'rare', 410, 'coupe', 100000, 913],
   ] },
 };
 
@@ -196,11 +202,11 @@ const FORCE = { 14: 'epic' };
 export const EXCLUSIVE = {
   // мистическая
   'Hennessey Venom F5': ['mystic', '24 купе'], 'NIO EP9': ['mystic', '16 шт.'], 'Bugatti Divo': ['mystic', '40 шт.'],
-  'Mercedes-AMG One': ['mystic', '275 шт., мотор Формулы-1'], 'Pagani Huayra': ['mystic', '≈100 купе'],
+  'Mercedes-AMG One': ['mystic', '275 шт., мотор Формулы-1'], 'Aston Martin Valkyrie': ['mystic', '150 купе'], 'Pagani Huayra': ['mystic', '≈100 купе'],
   // легендарная
   'Ferrari LaFerrari': ['mythic', '499 шт.'], 'Porsche 918 Spyder': ['mythic', '918 шт.'], 'Lexus LFA': ['mythic', '500 шт.'],
   'SSC Tuatara': ['mythic', '≈100 шт.'], 'Saleen S7': ['mythic', '≈100 шт.'], 'Ford GT': ['mythic', '≈1350 шт.'],
-  'Koenigsegg Jesko': ['mythic', '125 шт.'], 'McLaren P1': ['mythic', '375 шт.'], 'Bugatti Chiron': ['mythic', '500 шт.'],
+  'Koenigsegg Jesko': ['mythic', '125 шт.'], 'McLaren P1': ['mythic', '375 шт.'], 'McLaren Senna': ['mythic', '500 шт.'], 'Bugatti Chiron': ['mythic', '500 шт.'],
   'Bugatti Chiron Pur Sport': ['mythic', '60 шт.'], 'Bugatti Tourbillon': ['mythic', '250 шт.'], 'Bugatti Veyron': ['mythic', '450 шт.'],
   'Bugatti EB110': ['mythic', '139 шт.'], 'Alfa Romeo 8C Competizione': ['mythic', '500 шт.'], 'Lamborghini Aventador SVJ': ['mythic', '900 купе'],
   'ZIL 111': ['mythic', '112 шт.'], 'Marussia B2': ['mythic', 'единицы'], 'Aurus Senat': ['mythic', 'малая серия, ручная сборка'],
@@ -211,7 +217,7 @@ export const EXCLUSIVE = {
   'Ferrari Purosangue': ['epic'], 'Lamborghini Huracan': ['epic'], 'Maserati MC20': ['epic'], 'Lancia Delta Integrale': ['epic', 'омологационная легенда ралли'],
   'Ferrari 458 Italia': ['epic'], 'Honda NSX': ['epic'], 'Nissan GT-R': ['epic'], 'Porsche 911 Turbo S': ['epic'], 'Audi R8': ['epic'],
   'Mercedes-Maybach S-Class': ['epic'], 'BMW M5': ['epic'], 'Chevrolet Corvette Z06': ['epic'], 'Chevrolet Corvette ZR1': ['epic'],
-  'Dodge Viper': ['epic'], 'Rolls-Royce Phantom': ['epic'], 'Rolls-Royce Cullinan': ['epic'], 'Aston Martin DBS': ['epic'], 'McLaren 720S': ['epic'],
+  'Dodge Viper': ['epic'], 'Rolls-Royce Ghost': ['epic'], 'Rolls-Royce Cullinan': ['epic'], 'Aston Martin DBS': ['epic'], 'McLaren 720S': ['epic'],
   'Xiaomi SU7 Ultra': ['epic'], 'GAC Aion Hyper SSR': ['epic'], 'GAZ 13 Chaika': ['epic', '3179 шт.'], 'Marussia B1': ['epic', 'малая серия'],
   'ZIS 101': ['epic', 'довоенный лимузин'], 'Renault Clio V6': ['epic', '≈3000 шт.'],
   // редкая
