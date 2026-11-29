@@ -7,6 +7,7 @@ import { Auction } from './screens/Auction';
 import { Race } from './screens/Race';
 import { Market } from './screens/Market';
 import { Garage, CarPage } from './screens/Garage';
+import { Upgrader } from './screens/Upgrader';
 import { ShopPage, CatalogPage } from './screens/Shop';
 import { StylePage } from './screens/Style';
 import { Player, LeadersPage, HistoryPage, FriendsPage, TransferPage, PromoPage, SkillPage, FeedbackPage } from './screens/Profile';
@@ -19,7 +20,7 @@ import { setFx, select } from './sound';
 export type Tab = 'home' | 'race' | 'auction' | 'market' | 'profile';
 export type Route =
   | { name: 'player'; id: number } | { name: 'car'; id: number } | { name: 'catalog'; id: number } | { name: 'transfer'; to?: string }
-  | { name: 'garage' | 'skill' | 'bp' | 'shop' | 'friends' | 'promo' | 'leaders' | 'history' | 'admin' | 'settings' | 'feedback' | 'style' };
+  | { name: 'garage' | 'upgrader' | 'skill' | 'bp' | 'shop' | 'friends' | 'promo' | 'leaders' | 'history' | 'admin' | 'settings' | 'feedback' | 'style' };
 
 type Ctx = {
   me: any; reload: () => Promise<void>; tab: Tab; setTab: (t: Tab) => void;
@@ -97,6 +98,7 @@ function Page({ r }: { r: Route }) {
     case 'catalog': return <CatalogPage id={r.id} />;
     case 'transfer': return <TransferPage to={r.to} />;
     case 'garage': return <Garage />;
+    case 'upgrader': return <Upgrader />;
     case 'skill': return <SkillPage />;
     case 'bp': return <BattlePass />;
     case 'shop': return <ShopPage />;

@@ -6,6 +6,7 @@ import { AppBar } from '../ui';
 import { useApp } from '../App';
 
 const LABELS: Record<string, string> = {
+  upgrade_edge_bps: 'Апгрейдер: комиссия, б.п. (1000 = 10 %)', upgrade_edge_vip_bps: '…для VIP', upgrade_max_ppm: 'Апгрейдер: макс. шанс, из 1 000 000', upgrade_min_ppm: 'Апгрейдер: мин. шанс, из 1 000 000', upgrade_max_items: 'Апгрейдер: машин в ставке',
   start_balance: 'Стартовый баланс', bet_step: 'Шаг ставки', auction_timer_s: 'Таймер контейнера, с', next_delay_s: 'Пауза между контейнерами, с',
   kick_after: 'Кик после N пропусков', max_players: 'Игроков в комнате', quick_sell_window_s: 'Окно быстрой продажи, с',
   chance_common: 'Шанс ⚪ обычной', chance_rare: 'Шанс 🔵 редкой', chance_epic: 'Шанс 🟣 эпической', chance_mythic: 'Шанс 🟡 легендарной', chance_mystic: 'Шанс 🔴 мистической',

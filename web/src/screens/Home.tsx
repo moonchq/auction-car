@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Gift, Flag, Store, Trophy, CarFront, Clock } from 'lucide-react';
+import { Gift, Flag, Store, Trophy, CarFront, Clock, Sparkles } from 'lucide-react';
 import { call, clientId, errorText, haptic, toast } from '../tg';
 import { money, left } from '../format';
 import { t } from '../i18n';
@@ -72,6 +72,10 @@ export function Home() {
           </button>
           <button className="tile garage press" onClick={() => push({ name: 'garage' })}><Ic icon={CarFront} tone="gold" size={34} /><div className="t">{t('Гараж')}</div><div className="s">{me.garage.owned} / {me.garage.capacity}</div></button>
         </div>
+        <button className="tile upgrader wide press" onClick={() => push({ name: 'upgrader' })}>
+          <Ic icon={Sparkles} tone="gold" size={34} />
+          <div className="grow"><div className="t">{t('Апгрейдер')}</div><div className="s">{t('Поставь машины — забери машину дороже')}</div></div>
+        </button>
 
         <Sect action={t('Все')} onAction={() => push({ name: 'leaders' })}>{t('Лидеры')}</Sect>
         <div className="card list">

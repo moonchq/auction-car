@@ -1,6 +1,6 @@
 import { Unboxing } from '../Unboxing';
 import { useCallback, useEffect, useState } from 'react';
-import { CarFront, Handshake, Zap, Landmark, ParkingSquare, Check, X, Store } from 'lucide-react';
+import { CarFront, Handshake, Zap, Landmark, ParkingSquare, Check, X, Store, Sparkles } from 'lucide-react';
 import { call, clientId, errorText, haptic, toast } from '../tg';
 import { money, who, carNo } from '../format';
 import { CarArt, CarCard, ContainerArt, RarityTag, Sheet, Stat } from '../components';
@@ -37,6 +37,7 @@ export function Garage() {
           <div className="row"><Ic icon={ParkingSquare} tone={fill >= 0.8 ? 'red' : 'gold'} /><div className="grow"><div className="h3">{t('{a} из {b} мест', { a: g.owned, b: g.capacity })}</div><div className="sm muted">{t('Машин на {m}', { m: money(g.value) })}</div></div></div>
           <div className={`bar${fill >= 0.8 ? ' warn' : ''}`}><i style={{ width: `${Math.min(100, fill * 100)}%` }} /></div>
           {fill >= 0.8 && <div className="xs c-gold">{t('Когда гараж заполнится, новые машины будут сразу продаваться')}</div>}
+          {g.cars.length > 0 && <button className="btn w" onClick={() => push({ name: 'upgrader' })}><Sparkles size={16} /> {t('Апгрейдер')}</button>}
           {g.next_tier && <button className="btn w" disabled={busy} onClick={() => run('app_garage', { action: 'upgrade' }, () => t('Гараж расширен'))}>{t('Расширить до {n} мест · {m}', { n: g.next_tier.total, m: money(g.next_tier.price) })}</button>}
         </div>
 

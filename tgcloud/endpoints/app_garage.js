@@ -2,6 +2,7 @@
 import { endpoint } from '../lib/endpoint.js';
 import { sellCar, offerCar, answerOffer, openContainer, upgradeGarage, GameError, idOf } from '../lib/engine.js';
 import { garageView, carView } from '../lib/views.js';
+import { upgradeTargets, upgradeSpin, upgradeHistory } from '../lib/upgrade.js';
 
 export default endpoint(async (db, uid, input) => {
   const a = input.action ?? 'list';
@@ -22,5 +23,9 @@ export default endpoint(async (db, uid, input) => {
     return { car, user_car_id: uc?.id, auto_sold: uc?.status === 'sold' ? uc.sold_amount : null };
   }
   if (a === 'upgrade') return { tier: await upgradeGarage(db, uid) };
+  // апгрейдер машин
+  if (a === 'up_targets') return upgradeTargets(db, uid, input.items);
+  if (a === 'up_spin') return upgradeSpin(db, uid, input.items, input.target, input.clientId);
+  if (a === 'up_history') return { history: await upgradeHistory(db, uid) };
   throw new GameError('BAD_INPUT');
 });

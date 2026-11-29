@@ -1,6 +1,7 @@
 // Админ-панель Mini App: настройки, каталог машин и контейнеров с фото, игроки,
 // промокоды, лоты магазина, управление аукционами. Все действия пишутся в admin_log.
 import { endpoint } from '../lib/endpoint.js';
+import { UPGRADE_SETTINGS } from '../lib/ddl12.js';
 import { settings, dropSettingsCache, adminAdjust, adminLog, findUser, getUser, GameError, now } from '../lib/engine.js';
 import { SETTINGS } from '../lib/ddl.js';
 import { SETTINGS_3 } from '../lib/ddl3.js';
@@ -64,13 +65,15 @@ export default endpoint(async (db, uid, input, { user }) => {
   }
 
   // ---------- настройки ----------
-  if (a === 'settings') return { values: await settings(db, { fresh: true }), keys: [...Object.keys(SETTINGS), ...Object.keys(SETTINGS_3).filter((k) => !k.startsWith('bp_')), 'bonus_period_s', 'bonus_tz_s', 'bonus_cap', 'bonus_cap_vip'] };
+  if (a === 'settings') return { values: await settings(db, { fresh: true }), keys: [...Object.keys(SETTINGS), ...Object.keys(SETTINGS_3).filter((k) => !k.startsWith('bp_')), 'bonus_period_s', 'bonus_tz_s', 'bonus_cap', 'bonus_cap_vip', ...Object.keys(UPGRADE_SETTINGS)] };
   if (a === 'set') {
     const k = String(input.k);
-    if (!(k in SETTINGS) && !(k in SETTINGS_3) && !['bonus_period_s', 'bonus_tz_s', 'bonus_cap', 'bonus_cap_vip'].includes(k)) throw new GameError('BAD_SETTING');
+    if (!(k in SETTINGS) && !(k in SETTINGS_3) && !['bonus_period_s', 'bonus_tz_s', 'bonus_cap', 'bonus_cap_vip'].includes(k) && !(k in UPGRADE_SETTINGS)) throw new GameError('BAD_SETTING');
     const v = int(input.v, 0, 1e12);
     if (/^chance_/.test(k) && v > 100000) throw new GameError('BAD_INPUT');
     if (/_bps$/.test(k) && v > 10000) throw new GameError('BAD_INPUT');
+    if (/^upgrade_(max|min)_ppm$/.test(k) && (v < 1 || v > 1_000_000)) throw new GameError('BAD_INPUT');
+    if (k === 'upgrade_max_items' && (v < 1 || v > 20)) throw new GameError('BAD_INPUT');
     if (['auction_timer_s', 'max_players', 'bet_step', 'garage_start', 'kick_after'].includes(k) && v < 1) throw new GameError('BAD_INPUT');
     await db.run('INSERT INTO settings (k, v) VALUES (:k, :v) ON CONFLICT (k) DO UPDATE SET v = excluded.v', { ':k': k, ':v': v });
     dropSettingsCache();
