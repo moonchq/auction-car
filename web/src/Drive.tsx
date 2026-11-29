@@ -33,7 +33,13 @@ const MSG: Record<string, [string, string]> = {
   perfect: ['ИДЕАЛЬНО!', '#3ccf7a'], good: ['Хорошо', '#ffffff'], early: ['Рано', '#ffb03c'], late: ['Поздно', '#ff6b6b'],
   lperfect: ['ИДЕАЛЬНЫЙ СТАРТ!', '#3ccf7a'], lspin: ['Пробуксовка!', '#ff6b6b'], lbog: ['Мало оборотов', '#ffb03c'], lgood: ['Старт!', '#ffffff'],
   hit: ['УДАР!', '#ff6b6b'], near: ['ОБГОН! +нитро', '#5fd0ff'], off: ['Вылет с трассы', '#ffb03c'], finish: ['ФИНИШ!', '#ffffff'],
+  tech: ['ПОЛОМКА! Мощность упала', '#ff6b6b'], boost: ['БОНУС: +нитро', '#5fd0ff'], change: ['Погода меняется!', '#ffffff'],
+  crash: ['Авария впереди!', '#ff6b6b'], cones: ['Ремонт: полоса закрыта', '#ffb03c'], oil: ['Масло на трассе', '#ffb03c'],
+  wet: ['Лужа — скользко', '#9fd8ff'], mud: ['Грязь — скользко', '#d9a46a'], tailwind: ['Попутный ветер', '#9fe6b0'],
 };
+export const WICON: Record<string, string> = { sun: '☀️', rain: '🌧️', storm: '⛈️', fog: '🌫️', snow: '🌨️', ice: '🧊', wind: '💨' };
+// погода: цвет тумана и частицы
+const FOG: Record<string, string> = { fog: '200,206,214', storm: '70,80,96', rain: '120,130,145', snow: '230,236,244', ice: '205,225,240', wind: '210,200,180', sun: '0,0,0' };
 
 function rgb(hex: string | undefined): [number, number, number] {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex ?? '');
@@ -55,6 +61,7 @@ export function Drive({ track, seed, me, rival, live, onFinish, onExit, overlay 
   const [launched, setLaunched] = useState(false);
   const [done, setDone] = useState(false);
   const manual = track === 'drag';
+  const cond = D.conditions(track, seed);
 
   useEffect(() => {
     const cv = ref.current!;
@@ -77,7 +84,8 @@ export function Drive({ track, seed, me, rival, live, onFinish, onExit, overlay 
     const ai = rival?.ai != null ? D.aiDriver(seed, rival.ai) : null;
     const rec: number[][] = [];
     let lastMask = -1, iMe = 0, maskMe = 0, iR = 0, maskR = 0, sent = false, raf = 0, last = performance.now(), acc = 0;
-    let heading = 0, msg: { k: string; at: number } | null = null, lastShift: any = null, lastLights = 0;
+    let heading = 0, msg: { k: string; at: number } | null = null, lastShift: any = null, lastLights = 0, shakeT = 0, twSaid = false;
+    const flakes = Array.from({ length: 90 }, (_, i) => ({ x: rnd(i * 13 + 1), y: rnd(i * 7 + 3), z: 0.4 + rnd(i * 5 + 2) * 0.6 }));
     const smoke: { s: number; x: number; born: number; dust: boolean; r: number; vx: number }[] = [];
     const eng = engineLoop();
     const say = (k: string) => { msg = { k, at: performance.now() }; };
@@ -106,6 +114,10 @@ export function Drive({ track, seed, me, rival, live, onFinish, onExit, overlay 
       if (sMe.hit >= 0) { say('hit'); fx.error(); }
       if (sMe.near >= 0) say('near');
       if (!wasOff && sMe.off) say('off');
+      if (sMe.ev === 'bump') shakeT = performance.now();
+      else if (sMe.ev === 'patch') { const z = tr.events?.find((e: any) => e.kind === 'patch' && sMe.s >= e.s0 - 1); say(z?.sub ?? 'wet'); }
+      else if (sMe.ev) { say(sMe.ev); if (sMe.ev === 'tech') fx.error(); if (sMe.ev === 'boost') fx.coin(); }
+      { const tw = D.eventAt(tr, 'tailwind', sMe.s); if (tw && !twSaid) { twSaid = true; say('tailwind'); } }
       if (sR && cpR) {
         let mr = 0;
         if (ai) mr = D.aiMask(tr, cpR, sR, ai);
@@ -220,7 +232,7 @@ export function Drive({ track, seed, me, rival, live, onFinish, onExit, overlay 
       };
 
       ctx.save();
-      const shake = sMe.hit >= 0 ? 6 : sMe.off ? 1.5 : sMe.nitroOn ? 1.2 : 0;
+      const shake = sMe.hit >= 0 ? 6 : performance.now() - shakeT < 180 ? 4 : sMe.off ? 1.5 : sMe.nitroOn ? 1.2 : 0;
       ctx.clearRect(0, 0, W, H);
       ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
       // небо и горизонт
@@ -266,6 +278,15 @@ export function Drive({ track, seed, me, rival, live, onFinish, onExit, overlay 
         if (th.line) {
           if (md(wi, 4) < 2) poly([a.X - 0.07 * a.sc, a.Y, a.X + 0.07 * a.sc, a.Y, b.X + 0.07 * b.sc, b.Y, b.X - 0.07 * b.sc, b.Y], th.line);
           for (const sd of [-1, 1]) poly([a.X + sd * wA * 0.93, a.Y, a.X + sd * wA * 0.9, a.Y, b.X + sd * wB * 0.9, b.Y, b.X + sd * wB * 0.93, b.Y], 'rgba(255,255,255,.75)');
+        }
+        // масло, лужи, грязь; бонусный участок
+        if (tr.v2) {
+          for (const zn of tr.zones) if (s2 > zn.s0 && s1 < zn.s1) {
+            const col = zn.kind === 'oil' ? 'rgba(12,10,16,.55)' : zn.kind === 'mud' ? 'rgba(92,62,34,.6)' : 'rgba(150,190,230,.35)';
+            poly([a.X - wA * 0.8, a.Y, a.X + wA * 0.45, a.Y, b.X + wB * 0.45, b.Y, b.X - wB * 0.8, b.Y], col);
+          }
+          const bo = tr.events.find((e: any) => e.kind === 'boost');
+          if (bo && s2 > bo.s0 && s1 < bo.s1 && md(wi, 3) === 0) poly([a.X - wA * 0.5, a.Y, a.X, a.Y - (a.Y - b.Y) * 0.2, a.X + wA * 0.5, a.Y, b.X, b.Y], 'rgba(255,140,40,.85)');
         }
         // старт и финиш
         for (const [line, rows] of [[0, 1], [tr.L, 3]] as [number, number][]) {
@@ -359,7 +380,14 @@ export function Drive({ track, seed, me, rival, live, onFinish, onExit, overlay 
         items.push({ z, draw: () => {
           const p = proj(s, o.x);
           if (o.kind === 'car') drawCar(p.X, p.Y, 1.9 * p.sc, { color: TRAFFIC[i % TRAFFIC.length], body: ['sedan', 'hatch', 'suv', 'van'][i % 4] }, null, '', false);
-          else {
+          else if (o.kind === 'wreck') {
+            drawCar(p.X, p.Y, 1.9 * p.sc, { color: '#5a5d63', body: i % 2 ? 'sedan' : 'hatch' }, null, '', false, 1, o.x > 0 ? 9 : -9);
+            ctx.fillStyle = 'rgba(60,60,66,.45)'; ctx.beginPath(); ctx.arc(p.X, p.Y - 1.6 * p.sc, 0.9 * p.sc, 0, Math.PI * 2); ctx.fill();
+          } else if (o.kind === 'cone') {
+            const r = 0.28 * p.sc;
+            poly([p.X - r, p.Y, p.X, p.Y - r * 2.6, p.X + r, p.Y], '#ff7a1a');
+            poly([p.X - r * 0.55, p.Y - r * 1.1, p.X - r * 0.38, p.Y - r * 1.6, p.X + r * 0.38, p.Y - r * 1.6, p.X + r * 0.55, p.Y - r * 1.1], '#fff');
+          } else {
             const r = 0.55 * p.sc;
             ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(p.X, p.Y, r * 1.2, r * 0.25, 0, 0, Math.PI * 2); ctx.fill();
             poly([p.X - r, p.Y, p.X - r * 0.7, p.Y - r * 0.9, p.X + r * 0.1, p.Y - r * 1.2, p.X + r * 0.9, p.Y - r * 0.6, p.X + r, p.Y], '#7d7a75');
@@ -400,6 +428,35 @@ export function Drive({ track, seed, me, rival, live, onFinish, onExit, overlay 
         }
       }
       ctx.restore();
+
+      // ---------- погода ----------
+      if (tr.v2) {
+        const wid = D.weatherAt(tr, sMe.s), Wt = D.WEATHER[wid];
+        const dim = ({ storm: 0.5, rain: 0.3, snow: 0.22, fog: 0.15 } as Record<string, number>)[wid] ?? 0;
+        if (dim) { ctx.fillStyle = `rgba(28,34,46,${dim})`; ctx.fillRect(-10, -10, W + 20, HOR + 10); }
+        const fogA = (1 - Wt.vis) * 0.85;
+        if (fogA > 0.05) { // дымка: дальняя часть кадра скрыта
+          const fg = ctx.createLinearGradient(0, HOR - 40, 0, HOR + (H - HOR) * 0.55);
+          fg.addColorStop(0, `rgba(${FOG[wid]},${fogA})`); fg.addColorStop(0.55, `rgba(${FOG[wid]},${fogA * 0.6})`); fg.addColorStop(1, `rgba(${FOG[wid]},0)`);
+          ctx.fillStyle = fg; ctx.fillRect(-10, 0, W + 20, H);
+        }
+        if (wid === 'ice') { ctx.fillStyle = 'rgba(170,210,240,.12)'; ctx.fillRect(-10, HOR, W + 20, H - HOR); }
+        const tsec = nowMs / 1000;
+        if (wid === 'rain' || wid === 'storm') {
+          ctx.strokeStyle = wid === 'storm' ? 'rgba(200,215,235,.55)' : 'rgba(200,215,235,.38)'; ctx.lineWidth = 1.2; ctx.beginPath();
+          const n = wid === 'storm' ? 90 : 55;
+          for (let i = 0; i < n; i++) { const f = flakes[i % flakes.length]; const x = ((f.x * W + tsec * 60 * f.z) % W), y = ((f.y * H + tsec * 900 * f.z) % H); ctx.moveTo(x, y); ctx.lineTo(x - 3, y + 16 * f.z); }
+          ctx.stroke();
+        } else if (wid === 'snow') {
+          ctx.fillStyle = 'rgba(255,255,255,.85)';
+          for (const f of flakes) { const x = ((f.x * W + Math.sin(tsec * 1.3 + f.y * 9) * 18 + tsec * 30) % W + W) % W, y = (f.y * H + tsec * 120 * f.z) % H; ctx.beginPath(); ctx.arc(x, y, 1.2 + f.z * 1.6, 0, Math.PI * 2); ctx.fill(); }
+        } else if (wid === 'wind') {
+          ctx.strokeStyle = 'rgba(230,220,200,.35)'; ctx.lineWidth = 1; ctx.beginPath();
+          const g = D.windAt(tr, sMe.s);
+          for (let i = 0; i < 30; i++) { const f = flakes[i]; const x = ((f.x * W + tsec * 700 * f.z * (g >= 0 ? 1 : -1)) % W + W) % W, y = HOR + f.y * (H - HOR) * 0.8; ctx.moveTo(x, y); ctx.lineTo(x + (g >= 0 ? 26 : -26) * f.z, y); }
+          ctx.stroke();
+        }
+      }
 
       // ---------- HUD ----------
       const top = 10;
@@ -470,7 +527,10 @@ export function Drive({ track, seed, me, rival, live, onFinish, onExit, overlay 
           const [text, col] = MSG[msg.k] ?? ['', '#fff'];
           ctx.save(); ctx.globalAlpha = msg.k === 'finish' ? 1 : Math.min(1, (1.3 - age) * 3); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
           ctx.shadowColor = 'rgba(0,0,0,.8)'; ctx.shadowBlur = 10; ctx.fillStyle = col;
-          ctx.font = `900 ${msg.k === 'finish' ? 40 : 26 + Math.max(0, 0.15 - age) * 60}px ${font}`;
+          let fs = msg.k === 'finish' ? 40 : 26 + Math.max(0, 0.15 - age) * 60;
+          ctx.font = `900 ${fs}px ${font}`;
+          const tw = ctx.measureText(t(text)).width;
+          if (tw > W * 0.9) { fs *= (W * 0.9) / tw; ctx.font = `900 ${fs}px ${font}`; }
           ctx.fillText(t(text), W / 2, H * 0.33);
           ctx.restore();
         }
@@ -511,6 +571,7 @@ export function Drive({ track, seed, me, rival, live, onFinish, onExit, overlay 
   return (
     <div className="drive">
       <canvas ref={ref} className="drive-cv" />
+      {cond.v2 && <div className="drive-cond">{t(cond.layout.name)} · {WICON[cond.weather]} {t(D.WEATHER[cond.weather].name)}</div>}
       {onExit && <button className="drive-exit" onClick={onExit} aria-label={t('Выйти')}><X size={20} /></button>}
       {live && !done && (
         <div className="drive-pad">

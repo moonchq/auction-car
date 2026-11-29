@@ -110,3 +110,68 @@ test('вызов: автор едет первым, соперник — про�
   await assert.rejects(R.driveStart(db, 3, { mode: 'guest', carId: uc3, raceId: cf.race.id, opId: op() }), { code: 'RACE_CLOSED' });
   await ok();
 });
+
+// ---------- гонки 2.0: трассы, погода, события ----------
+const SUP = { max_speed: 330, accel_x100: 290, power: 650, handling: 88, reliability: 80, body: 'super' };
+const HAT = { max_speed: 190, accel_x100: 950, power: 150, handling: 62, reliability: 82, body: 'hatch' };
+const aiMs = (track, seed, car) => { const tr = D.buildTrack(track, seed); return D.simulateAi(tr, D.carParams(car, track, 0.5), D.aiDriver(seed, 0.8)); };
+
+test('гонки 2.0: условия зашиты в seed, старые seed без погоды и событий', () => {
+  const s = D.makeSeed(2, 4, 12345);
+  assert.ok(s >= D.V2 && s < 2 ** 32);
+  const c = D.conditions('circuit', s);
+  assert.equal(c.layout.id, 'speedway'); assert.equal(c.weather, 'snow');
+  assert.equal(D.conditions('circuit', 4242).v2, false);
+  const old = D.buildTrack('circuit', 4242);
+  assert.equal(old.events, undefined); assert.equal(old.L, 1300);
+  const tr = D.buildTrack('circuit', s);
+  assert.equal(tr.L, 2000); assert.ok(tr.events.some((e) => e.kind === 'tech'));
+});
+
+test('гонки 2.0: на каждой трассе и в любую погоду заезд детерминирован и повторяется по нажатиям', () => {
+  for (const track of ['drag', 'circuit', 'rally']) D.LAYOUTS[track].forEach((_, li) => D.WEATHER_IDS.forEach((__, wi) => {
+    const seed = D.makeSeed(li, wi, 777 + li * 31 + wi);
+    const tr = D.buildTrack(track, seed), cp = D.carParams(SUP, track, 0.5);
+    const ai = D.aiDriver(seed, 0.8), st = D.newState(tr), inputs = [];
+    let last = -1;
+    while (!st.finished && st.tick < tr.maxTicks) { const m = D.aiMask(tr, cp, st, ai); if (m !== last) { inputs.push([st.tick + 1, m]); last = m; } D.step(tr, cp, st, m); }
+    assert.ok(st.finished, `${track}/${li}/${wi} доехал`);
+    assert.equal(D.simulate(D.buildTrack(track, seed), cp, inputs).ms, st.ms, `${track}/${li}/${wi} повтор`);
+  }));
+});
+
+test('гонки 2.0: погода влияет — гололёд медленнее солнца, разница между мощной и слабой машиной на льду меньше', () => {
+  const avg = (wi, car) => { let t = 0; for (let k = 0; k < 6; k++) t += aiMs('drag', D.makeSeed(0, wi, 50 + k), car).ms; return t / 6; };
+  const sunS = avg(0, SUP), iceS = avg(5, SUP), sunH = avg(0, HAT), iceH = avg(5, HAT);
+  assert.ok(iceS > sunS * 1.15, 'суперкар на льду заметно медленнее');
+  assert.ok(iceH - sunH < iceS - sunS, 'слабую машину лёд тормозит меньше');
+  assert.ok(iceS < iceH, 'но быстрая машина всё равно быстрее — не лотерея');
+});
+
+test('гонки 2.0: поломка случается у ненадёжной машины, а у надёжной — нет (один и тот же порог)', () => {
+  for (let k = 0; k < 400; k++) {
+    const tr = D.buildTrack('circuit', D.makeSeed(1, 0, k)), te = tr.events.find((e) => e.kind === 'tech');
+    if (te.u > 0.1 && te.u < 0.3) { // ломается при надёжности ниже ≈ 0,78, держится при 0,95
+      const cpBad = D.carParams({ ...HAT, reliability: 55 }, 'circuit', 0.5), cpGood = D.carParams({ ...HAT, reliability: 95 }, 'circuit', 0.5);
+      const run = (cp) => { const st = D.newState(tr), ai = D.aiDriver(1, 0.8); let tech = false; while (!st.finished && st.tick < tr.maxTicks) { D.step(tr, cp, st, D.aiMask(tr, cp, st, ai)); if (st.ev === 'tech') tech = true; } return tech; };
+      assert.equal(run(cpBad), true); assert.equal(run(cpGood), false);
+      return;
+    }
+  }
+  assert.fail('не нашёлся seed с порогом поломки 0,1…0,3');
+});
+
+test('гонки 2.0: сервер берёт условия из прогноза — тот же тип трассы и погода, что видит игрок', async () => {
+  const uc = await give(2, 8);
+  const f = await R.raceForecast(db);
+  const d = await R.driveStart(db, 2, { mode: 'bot', carId: uc, track: 'rally', stake: 1000, opId: op() });
+  const c = D.conditions('rally', d.seed);
+  assert.ok(c.v2);
+  assert.equal(c.layout.id, f.rally.now.layout); assert.equal(c.weather, f.rally.now.weather);
+  assert.ok(f.rally.next.until > f.rally.now.until);
+  await tick(200);
+  const p = play(d);
+  const r = await R.driveFinish(db, 2, { driveId: d.id, inputs: p.inputs });
+  assert.equal(r.race.host_ms, p.ms);
+  await ok();
+});

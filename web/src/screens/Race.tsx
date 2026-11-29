@@ -6,7 +6,8 @@ import { CarArt, Sheet } from '../components';
 import { AppBar, Li, Nick, Seg, CarPicker, Ic, Empty } from '../ui';
 import { useApp } from '../App';
 import { t } from '../i18n';
-import { Drive, fmtMs, type Side } from '../Drive';
+import { Drive, fmtMs, WICON, type Side } from '../Drive';
+import * as D from '../drive.js';
 import { fx } from '../sound';
 
 const DNF = 999_999;
@@ -17,6 +18,45 @@ const TRACKS: { id: string; name: string; icon: any; how: string; stats: string 
   { id: 'rally', name: 'Ралли', icon: Mountain, how: 'Грунт скользит, объезжай камни', stats: 'управление · надёжность' },
 ];
 const trackName = (id: string) => t(TRACKS.find((x) => x.id === id)?.name ?? id);
+// название заезда с условиями (тип трассы и погода зашиты в seed)
+const condName = (r: any) => { const c = D.conditions(r.track, r.seed ?? 0); return c.v2 ? `${t(c.layout.name)} · ${WICON[c.weather]}` : trackName(r.track); };
+// что даёт трасса и погода — подсказка, какую машину взять
+const LAY_HINT: Record<string, [string, string]> = {
+  strip: ['402 м по прямой', 'разгон · мощность'], city: ['Узкие повороты и плотный трафик', 'управление · тормоза'],
+  ring: ['Средние повороты, есть где обогнать', 'скорость · управление'], speedway: ['Длинные дуги на большой скорости', 'максималка · аэродинамика'],
+  technical: ['Шпильки одна за другой', 'управление · лёгкость'], mountain: ['Подъём и серпантин, камни', 'мощность на тонну · управление'],
+  rough: ['Ямы и грунт', 'надёжность · управление'],
+};
+const W_HINT: Record<string, string> = {
+  sun: 'Сухо — машина раскрывается полностью', rain: 'Сцепление −18 %, тормоза −15 %: важны шины и управляемость',
+  storm: 'Сцепление −30 %, на скорости аквапланирование', fog: 'Видимость 30 %: препятствия видно поздно',
+  snow: 'Сцепление −40 %: лишняя мощность уходит в пробуксовку', ice: 'Сцепление −58 %, тормозной путь вдвое длиннее',
+  wind: 'Порывы сносят высокие и лёгкие кузова, помогает аэродинамика',
+};
+function CondCard({ f, track, car }: { f: any; track: string; car: any }) {
+  const [, setT] = useState(0);
+  useEffect(() => { const i = setInterval(() => setT((x) => x + 1), 15000); return () => clearInterval(i); }, []);
+  const lay = (D.LAYOUTS as any)[track].find((l: any) => l.id === f.now.layout), nx = (D.LAYOUTS as any)[track].find((l: any) => l.id === f.next.layout);
+  const mins = Math.max(1, Math.ceil((f.now.until - Date.now() / 1000) / 60));
+  const aero = car ? D.carAero(car) : null, ice = ['snow', 'ice'].includes(f.now.weather);
+  const tip = car && (
+    f.now.weather === 'wind' && aero! < 0.4 ? t('Высокий кузов — ветер будет сносить') :
+    ice && car.power > 400 ? t('{p} л.с. на скользком не реализовать — важнее управляемость', { p: car.power }) :
+    (f.now.weather === 'rain' || f.now.weather === 'storm') && car.handling < 65 ? t('Слабые шины на мокром — тормози раньше') :
+    f.now.layout === 'rough' && car.reliability < 75 ? t('Ненадёжная машина — ямы и поломки опасны') : null);
+  return (
+    <div className="card cond-card">
+      <div className="row between">
+        <div className="col g2"><span className="xs muted">{t('Сейчас на трассе')}</span><b>{t(lay?.name ?? '')} · {WICON[f.now.weather]} {t(D.WEATHER[f.now.weather].name)}</b></div>
+        <span className="xs muted">{t('ещё {n} мин', { n: mins })}</span>
+      </div>
+      <div className="sm">{t(LAY_HINT[f.now.layout]?.[0] ?? '')}. {t(W_HINT[f.now.weather] ?? '')}</div>
+      <div className="xs muted">{t('решают: {s}', { s: t(LAY_HINT[f.now.layout]?.[1] ?? '') })}</div>
+      {tip && <div className="xs c-gold">⚠️ {tip}</div>}
+      <div className="xs faint">{t('Дальше: {l} · {w}', { l: t(nx?.name ?? ''), w: `${WICON[f.next.weather]} ${t(D.WEATHER[f.next.weather].name)}` })}</div>
+    </div>
+  );
+}
 
 type Play = { drive: any; me: Side; rival: Side | null; params: any };
 
@@ -103,6 +143,8 @@ export function Race() {
               ))}
             </div>
 
+            {d?.forecast?.[track] && <CondCard f={d.forecast[track]} track={track} car={car} />}
+
             <div className="card col g8">
               <div className="row between"><b>{t('Машина')}</b>{car && <span className="xs muted ell">{car.name}</span>}</div>
               <CarPicker value={car?.user_car_id ?? null} onPick={setCar} auto />
@@ -113,6 +155,8 @@ export function Race() {
                   <span><b>{car.power}</b> {t('л.с.')}</span>
                   <span><b>{car.handling}</b> {t('управл.')}</span>
                   <span><b>{car.reliability}</b> {t('надёжн.')}</span>
+                  <span><b>{(D.carMass(car) / 1000).toFixed(2).replace('.', ',')}</b> {t('т')}</span>
+                  <span><b>{Math.round(D.carAero(car) * 100)}</b> {t('аэро')}</span>
                 </div>
               )}
             </div>
@@ -151,7 +195,7 @@ export function Race() {
             <div className="card list">
               {d.open.map((r: any) => (
                 <Li key={r.id} lead={<div style={{ width: 70 }}><CarArt car={r.host_car_info} height={34} /></div>}
-                  title={<span>{trackName(r.track)} · {money(r.stake)}</span>}
+                  title={<span>{condName(r)} · {money(r.stake)}</span>}
                   sub={<span className="row g6"><Nick u={r.host} size={18} /> · <TimerIcon size={13} /> {sec(r.host_ms)}</span>}
                   right={r.host_id === me.user.id
                     ? <button className="btn bad s" onClick={async () => { try { await call('app_race', { action: 'cancel', raceId: r.id }); toast(t('Вызов отменён, ставка вернулась')); reload(); load(); } catch (e) { toast(errorText(e)); } }}><X size={16} /></button>
@@ -170,7 +214,7 @@ export function Race() {
                   const won = r.winner_id === me.user.id;
                   const mine = r.host_id === me.user.id ? r.host_ms : r.guest_ms, their = r.host_id === me.user.id ? r.guest_ms : r.host_ms;
                   return <Li key={r.id} icon={r.status === 'open' ? TimerIcon : won ? Trophy : Flag} tone={r.status === 'open' ? 'gray' : won ? 'green' : 'red'}
-                    title={`${trackName(r.track)} · ${r.status === 'open' ? t('ждёт соперника') : r.status === 'cancelled' ? t('отменён') : won ? t('победа') : t('поражение')}`}
+                    title={`${condName(r)} · ${r.status === 'open' ? t('ждёт соперника') : r.status === 'cancelled' ? t('отменён') : won ? t('победа') : t('поражение')}`}
                     sub={r.status === 'done' ? `${sec(mine)} ${t('против')} ${sec(their)} · ${r.kind === 'bot' ? t('бот') : t('игрок')}` : r.host_ms ? `${t('твоё время')} ${sec(r.host_ms)}` : money(r.stake)}
                     right={r.status === 'done' ? <span className="row g6"><b className={`num ${won ? 'c-green' : 'c-red'}`}>{won ? '+' : '−'}{money(won ? (r.kind === 'bot' ? r.payout : r.payout - r.stake) : r.stake)}</b>{r.held ? <Play size={15} className="muted" /> : null}</span> : null}
                     onClick={r.status === 'done' ? () => (r.held ? openReplay(r) : setOld(r)) : undefined} />;
@@ -184,7 +228,7 @@ export function Race() {
       <Sheet open={!!accept} onClose={() => setAccept(null)} title={t('Принять вызов')}>
         {accept && (
           <>
-            <div className="sm muted">{trackName(accept.track)} · {t('ставка {m}', { m: money(accept.stake) })}</div>
+            <div className="sm muted">{condName(accept)} · {t('ставка {m}', { m: money(accept.stake) })}</div>
             <div className="row g8"><Nick u={accept.host} size={20} /><span className="sm">{accept.host_car_info?.name} · <b>{sec(accept.host_ms)}</b></span></div>
             <div className="xs faint">{t('Поедешь против его «призрака». Обгони — и банк твой.')}</div>
             <CarPicker value={car?.user_car_id ?? null} onPick={setCar} auto />
@@ -221,7 +265,7 @@ export function Race() {
       )}
       {replay && (
         <Drive key={replay.key} track={replay.track} seed={replay.seed} me={replay.me} rival={replay.rival} live={false} onExit={() => setReplay(null)}
-          overlay={<div className="drive-tag">{t('Повтор')} · {trackName(replay.track)}
+          overlay={<div className="drive-tag">{t('Повтор')} · {condName(replay)}
             <button className="btn ghost s" onClick={() => setReplay({ ...replay, key: Date.now() })}><RotateCcw size={14} /></button></div>} />
       )}
     </>
@@ -271,7 +315,7 @@ function OldResult({ r, meId }: { r: any; meId: number }) {
   const my = meHost ? r.host_ms : r.guest_ms, their = meHost ? r.guest_ms : r.host_ms;
   return (
     <div className={`race-result ${won ? 'win' : 'lose'}`}>
-      <div className="h3">{trackName(r.track)}</div>
+      <div className="h3">{condName(r)}</div>
       <div className="result">{won ? t('Победа!') : t('Поражение')}</div>
       <div className="grid2">
         <div><div className="xs muted">{t('Ты')}</div><b className="num">{sec(my)}</b></div>

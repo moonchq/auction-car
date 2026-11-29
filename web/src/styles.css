@@ -823,3 +823,6 @@ body { background-image: none; }
 .up-target .price, .up-side .num { white-space: nowrap; }
 
 .set-head { display: flex; align-items: center; gap: 8px; width: 100%; padding: 12px 14px; text-align: left; }
+
+.drive-cond { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 170px); padding: 4px 10px; border-radius: 999px; background: rgba(10,12,18,.55); color: #fff; font-size: 12px; font-weight: 700; pointer-events: none; white-space: nowrap; }
+.cond-card { display: flex; flex-direction: column; gap: 6px; border-color: rgba(95,208,255,.25); }

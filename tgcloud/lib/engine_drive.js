@@ -74,7 +74,9 @@ export async function driveStart(db, uid, { mode, carId, track, stake, raceId, o
   } else {
     if (!D.DTRACKS[tr]) throw new GameError('BAD_TRACK');
     s = intOf(stake, st.race_min_stake, st.race_max_stake);
-    seed = 1 + Math.floor(Math.random() * 2_000_000_000);
+    // гонки 2.0: тип трассы и погода — из текущего прогноза (видны игроку заранее), события — случайные
+    const f = D.forecast(tr, Math.floor((await now(db)) / D.SLOT_S));
+    seed = D.makeSeed(f.li, f.wi, Math.floor(Math.random() * 0x4000000));
   }
   await closeStale(db, uid, true);
   const react = Math.round(reaction(await skillOf(db, uid)) * 1000);
@@ -127,3 +129,10 @@ export async function raceReplay(db, raceId) {
 }
 
 export async function driveSweep(db, uid) { await closeStale(db, uid, false); }
+
+// прогноз условий на трассах: сейчас и следующий слот (для подготовки машины)
+export async function raceForecast(db) {
+  const slot = Math.floor((await now(db)) / D.SLOT_S);
+  const one = (f) => ({ layout: f.layout, weather: f.weather, until: f.until });
+  return Object.fromEntries(['drag', 'circuit', 'rally'].map((t) => [t, { now: one(D.forecast(t, slot)), next: one(D.forecast(t, slot + 1)) }]));
+}
