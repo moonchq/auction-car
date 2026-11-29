@@ -142,7 +142,7 @@ export async function bpView(db, uid) {
   const levels = await db.all('SELECT * FROM bp_levels WHERE season = :s AND level <= :n ORDER BY level', { ':s': se.id, ':n': se.levels });
   const claims = await db.all('SELECT level, track FROM bp_claims WHERE user_id = :u AND season = :s', { ':u': uid, ':s': se.id });
   const got = new Set(claims.map((c) => `${c.level}:${c.track}`));
-  const containers = Object.fromEntries((await db.all('SELECT id, name, emoji FROM containers')).map((c) => [c.id, c]));
+  const containers = Object.fromEntries((await db.all('SELECT c.id, c.name, c.emoji, c.country, m.flag FROM containers c LEFT JOIN container_meta m ON m.container_id = c.id')).map((c) => [c.id, c]));
   return {
     season: se.id, name: se.name, ends_at: se.ends_at, left_s: Math.max(0, se.ends_at - t), now: t,
     xp: pr.xp, premium: pr.premium === 1, level: Math.min(levels.length, Math.floor(pr.xp / se.xp_level)), per_level: se.xp_level, price: se.price,

@@ -287,7 +287,7 @@ export async function bid(db, uid, roomId, { amount = null, raise = null, opId }
   const a = await db.get(`SELECT * FROM auctions WHERE room_id = :r AND status = 'active'`, { ':r': roomId });
   if (!a) throw new GameError('AUCTION_OVER');
   const st = await settings(db);
-  let value = amount != null ? Math.floor(Number(amount)) : a.current_bid + Math.max(st.bet_step, Math.floor(Number(raise) || st.bet_step));
+  let value = amount != null ? Math.floor(Number(amount)) : Math.max(st.min_bid ?? 0, a.current_bid + Math.max(st.bet_step, Math.floor(Number(raise) || st.bet_step)));
   if (!Number.isSafeInteger(value) || value <= 0) throw new GameError('BAD_AMOUNT');
   if (!opId || String(opId).length > 80) throw new GameError('BAD_INPUT');
   const op = `bid:${uid}:${opId}`;
@@ -298,7 +298,7 @@ export async function bid(db, uid, roomId, { amount = null, raise = null, opId }
   return { auction: await db.get('SELECT * FROM auctions WHERE id = :a', { ':a': a.id }), replay: false };
 }
 
-export function minBid(a, st) { return a.current_bid + st.bet_step; }
+export function minBid(a, st) { return Math.max(st.min_bid ?? 0, a.current_bid + st.bet_step); }
 
 // ---------- гараж ----------
 export async function sellRate(db, uid, userCarId) {

@@ -308,4 +308,8 @@ export const EN: Record<string, string> = {
   'Шанс был {p}. Машины на {m} сгорели.': 'Chance was {p}. Cars worth {m} burned.',
   'Ещё раз': 'Again',
   'Не больше {n} машин': 'At most {n} cars',
+  'Бонус только при балансе меньше {bonus_cap} (VIP — {bonus_cap_vip})': 'The bonus is only for balances under {bonus_cap} (VIP — {bonus_cap_vip})',
+  'Ставка в гонке — от {race_min_stake} до {race_max_stake}': 'Race stake must be {race_min_stake}–{race_max_stake}',
+  'Выберите от 1 до {upgrade_max_items} своих машин': 'Pick 1 to {upgrade_max_items} of your cars',
+  'Ставка — от {min_bid} и выше текущей хотя бы на {bet_step}': 'Bid at least {min_bid} and {bet_step} above the current bid',
 };

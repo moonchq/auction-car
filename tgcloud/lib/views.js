@@ -40,7 +40,7 @@ export async function roomView(db, roomId, uid = null) {
     }
     auction = {
       id: a.id, status: a.status, container: c, initial: a.initial_bid, current: a.current_bid, leader, bids_count: a.bids_count,
-      ends_at: a.ends_at, left: Math.max(0, a.ends_at - t), min_bid: a.current_bid + st.bet_step, bids, car,
+      ends_at: a.ends_at, left: Math.max(0, a.ends_at - t), min_bid: Math.max(st.min_bid ?? 0, a.current_bid + st.bet_step), extend: st.bid_extend_s ?? null, bids, car,
       chances: await chances(db, a.container_id, a.initial_bid),
     };
   }
@@ -66,7 +66,7 @@ export async function garageView(db, uid, { page = 1, size = 30, rarity = null }
   const value = (await db.get(`SELECT COALESCE(sum(c.price), 0) AS v FROM user_cars uc JOIN cars c ON c.id = uc.car_id WHERE uc.user_id = :u AND uc.status = 'owned'`, { ':u': uid })).v;
   const owned = (await db.get(`SELECT count(*) AS n FROM user_cars WHERE user_id = :u AND status = 'owned'`, { ':u': uid })).n;
   const containers = await db.all(
-    `SELECT uc.container_id AS id, uc.qty, c.name, c.emoji, c.price FROM user_containers uc JOIN containers c ON c.id = uc.container_id
+    `SELECT uc.container_id AS id, uc.qty, c.name, c.emoji, c.price, c.country, m.flag FROM user_containers uc JOIN containers c ON c.id = uc.container_id LEFT JOIN container_meta m ON m.container_id = c.id
      WHERE uc.user_id = :u AND uc.qty > 0`, { ':u': uid });
   const offers = await db.all(
     `SELECT o.*, c.name AS car_name, c.rarity, s.username AS seller_username, s.first_name AS seller_name

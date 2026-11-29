@@ -31,7 +31,7 @@ test('регистрация: стартовые $15 000, гараж на 15 м�
   await ok();
 });
 
-test('аукцион: залог, возврат перебитому, таймер сбрасывается, победитель получает машину', async () => {
+test('аукцион: залог, возврат перебитому, поздняя ставка продлевает торги, победитель получает машину', async () => {
   const room = await E.joinRoom(db, 2);
   assert.equal(await E.joinRoom(db, 3), room, 'второй игрок в ту же комнату');
   const a = await active(room);
@@ -45,9 +45,16 @@ test('аукцион: залог, возврат перебитому, тайм�
   assert.equal(await bal(3), 75_000 - a.initial_bid - 7500);
   await E.bid(db, 3, room, { raise: 2500, opId: op() }); // лидер повышает — доплачивает разницу
   assert.equal(await bal(3), 75_000 - a.initial_bid - 10000);
-  await tick(20);
-  assert.equal(await E.tick(db), 0, 'таймер сбросился после ставки: ещё рано');
-  await tick(11);
+  // торги 30 с от старта; ставка за 5 с до конца продлевает их до 10 с (bid_extend_s), раньше — не меняет
+  assert.equal((await active(room)).ends_at, a.ends_at, 'ставки за 10 с до конца и раньше не двигают конец');
+  await tick(5);
+  await E.bid(db, 3, room, { raise: 2500, opId: op() });
+  const ext = (await active(room)).ends_at;
+  assert.equal(ext - (await E.now(db)), 10, 'поздняя ставка — до конца снова 10 с');
+  await assert.rejects(E.bid(db, 2, room, { amount: 900, opId: op() }), { code: 'BID_TOO_LOW' }, 'меньше минимальной ставки');
+  await tick(9);
+  assert.equal(await E.tick(db), 0, 'продлено: ещё рано');
+  await tick(2);
   assert.ok(await E.tick(db) >= 1);
   const done = await db.get('SELECT * FROM auctions WHERE id = :a', { ':a': a.id });
   assert.equal(done.status, 'won');

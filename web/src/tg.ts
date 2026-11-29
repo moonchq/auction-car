@@ -8,13 +8,14 @@ declare global {
 export const tg: any = window.Telegram?.WebApp;
 
 export class ApiError extends Error {
+  vars?: Record<string, string>;
   code: string;
   constructor(code: string, message?: string) { super(message || code); this.code = code; }
 }
 
 const MESSAGES: Record<string, string> = {
   INSUFFICIENT_FUNDS: 'Не хватает денег',
-  BID_TOO_LOW: 'Ставка должна быть выше текущей хотя бы на шаг',
+  BID_TOO_LOW: 'Ставка — от {min_bid} и выше текущей хотя бы на {bet_step}',
   AUCTION_OVER: 'Контейнер уже закрыт — ждём следующий',
   NOT_IN_ROOM: 'Сначала войди в комнату',
   ROOM_BUSY: 'Комнаты переполнены, попробуй ещё раз',
@@ -22,7 +23,7 @@ const MESSAGES: Record<string, string> = {
   USER_BANNED: 'Аккаунт заблокирован',
   CAR_NOT_FOUND: 'Машина не найдена или уже продана',
   CAR_SOLD: 'Машина уже продана',
-  BAD_ITEMS: 'Выберите от 1 до 6 своих машин',
+  BAD_ITEMS: 'Выберите от 1 до {upgrade_max_items} своих машин',
   BAD_TARGET: 'Эту машину нельзя выбрать',
   TARGET_TOO_CHEAP: 'Цель должна быть дороже ставки',
   CHANCE_TOO_LOW: 'Слишком низкий шанс — добавьте машин или выберите цель дешевле',
@@ -37,13 +38,13 @@ const MESSAGES: Record<string, string> = {
   BAD_AMOUNT: 'Неверная сумма',
   BONUS_TAKEN: 'Бонус уже получен',
   BONUS_TOO_EARLY: 'Бонус выдаётся в 00:00 и 12:00 по Москве',
-  BONUS_RICH: 'Бонус только при балансе меньше $100 000 (VIP — $200 000)',
+  BONUS_RICH: 'Бонус только при балансе меньше {bonus_cap} (VIP — {bonus_cap_vip})',
   MARKET_RARITY: 'На рынке продаются только эпические и легендарные машины',
   BP_NO_SEASON: 'Сезон Battle Pass сейчас не идёт',
   BP_LOCKED: 'Этот уровень ещё не открыт',
   BP_NOT_PREMIUM: 'Нужен премиум Battle Pass',
   SKILL_MAX: 'Навык уже максимальный',
-  BAD_STAKE: 'Ставка в гонке — от $100 до $100 000',
+  BAD_STAKE: 'Ставка в гонке — от {race_min_stake} до {race_max_stake}',
   RACE_CLOSED: 'Вызов уже закрыт',
   SELF_RACE: 'Нельзя принять свой вызов',
   HOST_CAR_GONE: 'У соперника больше нет этой машины — вызов отменён',
@@ -93,7 +94,8 @@ const MESSAGES: Record<string, string> = {
 };
 
 export function errorText(e: any): string {
-  if (e && typeof e.code === 'string') return t(MESSAGES[e.code] ?? 'Не получилось, попробуй ещё раз');
+  // числа (лимиты, суммы) приходят с сервера из текущих настроек — те же, что он проверяет
+  if (e && typeof e.code === 'string') return t(MESSAGES[e.code] ?? 'Не получилось, попробуй ещё раз', e.vars ?? undefined);
   return t('Ошибка соединения. Попробуй ещё раз.');
 }
 
@@ -107,12 +109,12 @@ export function call<T = any>(name: string, input: Record<string, unknown> = {})
         .then(async (r) => {
           const j = await r.json().catch(() => ({}));
           if (r.ok && j.ok) resolve(j.result as T);
-          else reject(new ApiError(j.parameters?.code ?? (r.status === 401 ? 'NO_TELEGRAM' : 'ERROR'), j.description));
+          else { const er = new ApiError(j.parameters?.code ?? (r.status === 401 ? 'NO_TELEGRAM' : 'ERROR'), j.description); er.vars = j.parameters?.vars; reject(er); }
         }, () => reject(new ApiError('ERROR')));
       return;
     }
     s.call(name, input, (err: any, result: T) => {
-      if (err) reject(new ApiError(err.parameters?.code ?? err.type ?? 'ERROR', err.message));
+      if (err) { const er = new ApiError(err.parameters?.code ?? err.type ?? 'ERROR', err.message); er.vars = err.parameters?.vars; reject(er); }
       else resolve(result);
     });
   });

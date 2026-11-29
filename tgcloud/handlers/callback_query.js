@@ -7,7 +7,7 @@
 //   oa:/od:<предложение>    купить / отказаться
 //   bonus, vip, buy:<лот>, top:<вид>, st:<товар за звёзды>
 import { api, db, InputFile } from 'sdk';
-import { ensureUser, joinRoom, leaveRoom, bid, sellCar, openContainer, upgradeGarage, answerOffer, claimBonus, buyVip, buyLot, toGameError, getUser } from '../lib/engine.js';
+import { ensureUser, joinRoom, leaveRoom, bid, sellCar, openContainer, upgradeGarage, answerOffer, claimBonus, buyVip, buyLot, toGameError, getUser, settings } from '../lib/engine.js';
 import { sync, sendCar } from '../lib/live.js';
 import { money, carCardText, RARITY } from '../lib/views.js';
 import { errText } from '../lib/texts.js';
@@ -115,7 +115,7 @@ export default async function (q) {
   } catch (e) {
     const ge = toGameError(e);
     if (!ge) { await answer(q, 'Ошибка, попробуй ещё раз', true); throw e; }
-    await answer(q, '⚠️ ' + errText(ge), true);
+    await answer(q, '⚠️ ' + errText(ge, await settings(db)), true);
   }
   void isGroup;
   await sync(db, api, InputFile, { roomId: roomTouched, limit: 3 });

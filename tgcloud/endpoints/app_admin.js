@@ -1,7 +1,7 @@
 // Админ-панель Mini App: настройки, каталог машин и контейнеров с фото, игроки,
 // промокоды, лоты магазина, управление аукционами. Все действия пишутся в admin_log.
 import { endpoint } from '../lib/endpoint.js';
-import { UPGRADE_SETTINGS } from '../lib/ddl12.js';
+import { UPGRADE_SETTINGS, AUCTION_SETTINGS } from '../lib/ddl12.js';
 import { settings, dropSettingsCache, adminAdjust, adminLog, findUser, getUser, GameError, now } from '../lib/engine.js';
 import { SETTINGS } from '../lib/ddl.js';
 import { SETTINGS_3 } from '../lib/ddl3.js';
@@ -22,7 +22,8 @@ const str = (v, max = 64) => {
 };
 const opt = (v, f) => (v === null || v === undefined || v === '' ? null : f(v));
 
-export default endpoint(async (db, uid, input, { user }) => {
+async function handler(db, uid, input, extra) {
+  const { user } = extra;
   const a = String(input.action ?? 'stats');
   const log = (details) => adminLog(db, uid, a, details);
 
@@ -65,20 +66,35 @@ export default endpoint(async (db, uid, input, { user }) => {
   }
 
   // ---------- настройки ----------
-  if (a === 'settings') return { values: await settings(db, { fresh: true }), keys: [...Object.keys(SETTINGS), ...Object.keys(SETTINGS_3).filter((k) => !k.startsWith('bp_')), 'bonus_period_s', 'bonus_tz_s', 'bonus_cap', 'bonus_cap_vip', ...Object.keys(UPGRADE_SETTINGS)] };
+  if (a === 'settings') return { values: await settings(db, { fresh: true }), keys: [...Object.keys(SETTINGS), ...Object.keys(SETTINGS_3).filter((k) => !k.startsWith('bp_')), 'bonus_period_s', 'bonus_tz_s', 'bonus_cap', 'bonus_cap_vip', ...Object.keys(UPGRADE_SETTINGS), ...Object.keys(AUCTION_SETTINGS)] };
   if (a === 'set') {
     const k = String(input.k);
-    if (!(k in SETTINGS) && !(k in SETTINGS_3) && !['bonus_period_s', 'bonus_tz_s', 'bonus_cap', 'bonus_cap_vip'].includes(k) && !(k in UPGRADE_SETTINGS)) throw new GameError('BAD_SETTING');
+    if (!(k in SETTINGS) && !(k in SETTINGS_3) && !['bonus_period_s', 'bonus_tz_s', 'bonus_cap', 'bonus_cap_vip'].includes(k) && !(k in UPGRADE_SETTINGS) && !(k in AUCTION_SETTINGS)) throw new GameError('BAD_SETTING');
     const v = int(input.v, 0, 1e12);
     if (/^chance_/.test(k) && v > 100000) throw new GameError('BAD_INPUT');
     if (/_bps$/.test(k) && v > 10000) throw new GameError('BAD_INPUT');
     if (/^upgrade_(max|min)_ppm$/.test(k) && (v < 1 || v > 1_000_000)) throw new GameError('BAD_INPUT');
     if (k === 'upgrade_max_items' && (v < 1 || v > 20)) throw new GameError('BAD_INPUT');
+    if (k === 'bid_extend_s' && (v < 1 || v > 120)) throw new GameError('BAD_INPUT');
     if (['auction_timer_s', 'max_players', 'bet_step', 'garage_start', 'kick_after'].includes(k) && v < 1) throw new GameError('BAD_INPUT');
+    const old = (await db.get('SELECT v FROM settings WHERE k = :k', { ':k': k }))?.v ?? null;
+    if (old === v) return { ok: true, unchanged: true };
     await db.run('INSERT INTO settings (k, v) VALUES (:k, :v) ON CONFLICT (k) DO UPDATE SET v = excluded.v', { ':k': k, ':v': v });
     dropSettingsCache();
-    await log({ k, v });
+    await log({ k, v, old, revert_of: input.revert_of ?? undefined });
     return { ok: true };
+  }
+  // журнал изменений настроек и откат: старое значение пишется в журнал при каждом изменении
+  if (a === 'settings_history') {
+    const rows = await db.all(`SELECT l.id, l.admin_id, l.details, l.created_at, u.username, u.first_name FROM admin_log l LEFT JOIN users u ON u.id = l.admin_id
+      WHERE l.action = 'set' ORDER BY l.id DESC LIMIT 50`);
+    return { history: rows.map((r) => ({ ...r, ...(JSON.parse(r.details || '{}') ?? {}), details: undefined })) };
+  }
+  if (a === 'settings_revert') {
+    const row = await db.get(`SELECT details FROM admin_log WHERE id = :i AND action = 'set'`, { ':i': int(input.id, 1, 1e12) });
+    const d = row ? JSON.parse(row.details || '{}') : null;
+    if (!d || d.old == null) throw new GameError('BAD_INPUT');
+    return handler(db, uid, { action: 'set', k: d.k, v: d.old, revert_of: Number(input.id) }, extra);
   }
 
   // ---------- каталог ----------
@@ -305,4 +321,5 @@ export default endpoint(async (db, uid, input, { user }) => {
   }
   void user;
   throw new GameError('BAD_INPUT');
-}, { admin: true });
+}
+export default endpoint(handler, { admin: true });

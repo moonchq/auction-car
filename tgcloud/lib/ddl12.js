@@ -2,7 +2,7 @@
 // Игрок ставит от 1 до 6 своих машин и выбирает машину дороже. Шанс = (сумма цен своих / цена цели) × (1 − комиссия),
 // но не больше upgrade_max_ppm и не меньше upgrade_min_ppm (миллионные доли). Выигрыш — цель в гараж, проигрыш — ставка сгорает.
 // Всё делает одна команда INSERT INTO upgrades: проверки — в BEFORE, списание машин и выдача приза — в AFTER.
-import { NOW, S, RATE, giveCar } from './sql.js';
+import { NOW, S, RATE, giveCar, post } from './sql.js';
 
 const ITEMS = 'SELECT value FROM json_each(NEW.items)';
 const N_ITEMS = 'json_array_length(NEW.items)';
@@ -43,5 +43,40 @@ export const MIGRATION_42 = [
      UPDATE sale_offers SET status = 'cancelled', resolved_at = ${NOW} WHERE user_car_id IN (${ITEMS}) AND status = 'pending';
      UPDATE user_cars SET status = 'sold', sold_amount = 0, sold_at = ${NOW} WHERE id IN (${ITEMS});
      ${giveCar("'upgrade:' || NEW.id", 'NEW.user_id', 'NEW.target_car_id', 'upgrade', 'NEW.id', { when: 'NEW.won = 1' })}
+   END`,
+];
+
+// 43: аукцион — минимальная ставка (min_bid, по умолчанию $1 000) проверяется в базе; таймер больше не сбрасывается
+// на полный: ставка продлевает торги до bid_extend_s секунд, если до конца осталось меньше (защита от снайпинга).
+// Длительность торгов фиксируется при старте контейнера (auction_timer_s), продление берётся из настроек в момент ставки.
+export const AUCTION_SETTINGS = { min_bid: 1000, bid_extend_s: 10 };
+export const MIGRATION_43 = [
+  ...Object.entries(AUCTION_SETTINGS).map(([k, v]) => `INSERT INTO settings (k, v) VALUES ('${k}', ${v}) ON CONFLICT (k) DO NOTHING`),
+  'DROP TRIGGER IF EXISTS bids_bi',
+  `CREATE TRIGGER bids_bi BEFORE INSERT ON bids BEGIN
+     SELECT RAISE(ABORT, 'AUCTION_OVER') WHERE NOT EXISTS (
+       SELECT 1 FROM auctions WHERE id = NEW.auction_id AND status = 'active' AND ends_at > ${NOW});
+     SELECT RAISE(ABORT, 'NOT_IN_ROOM') WHERE NOT EXISTS (
+       SELECT 1 FROM room_members m JOIN auctions a ON a.room_id = m.room_id
+       WHERE a.id = NEW.auction_id AND m.user_id = NEW.user_id AND m.left_at IS NULL);
+     SELECT RAISE(ABORT, 'USER_BANNED') WHERE (SELECT is_banned FROM users WHERE id = NEW.user_id) = 1;
+     SELECT RAISE(ABORT, 'BID_TOO_LOW') WHERE NEW.amount < COALESCE(${S('min_bid')}, 0)
+       OR NEW.amount < (SELECT current_bid FROM auctions WHERE id = NEW.auction_id) + ${S('bet_step')};
+     SELECT RAISE(ABORT, 'BAD_BID') WHERE NEW.created_at <> ${NOW};
+   END`,
+  'DROP TRIGGER IF EXISTS bids_ai',
+  `CREATE TRIGGER bids_ai AFTER INSERT ON bids BEGIN
+     ${post("'bid:' || NEW.id", 'NEW.user_id', 'bid',
+      `-(NEW.amount - CASE WHEN (SELECT leader_id FROM auctions WHERE id = NEW.auction_id) = NEW.user_id
+                         THEN (SELECT current_bid FROM auctions WHERE id = NEW.auction_id) ELSE 0 END)`, 'NEW.auction_id')}
+     ${post("'bid:' || NEW.id", '(SELECT leader_id FROM auctions WHERE id = NEW.auction_id)', 'bid_refund',
+      `CASE WHEN (SELECT leader_id FROM auctions WHERE id = NEW.auction_id) IS NOT NEW.user_id
+            THEN (SELECT current_bid FROM auctions WHERE id = NEW.auction_id) ELSE 0 END`, 'NEW.auction_id')}
+     UPDATE auctions SET current_bid = NEW.amount, leader_id = NEW.user_id, bids_count = bids_count + 1,
+       ends_at = MAX(ends_at, ${NOW} + COALESCE(${S('bid_extend_s')}, ${S('auction_timer_s')})) WHERE id = NEW.auction_id;
+     UPDATE room_members SET missed = 0 WHERE user_id = NEW.user_id
+       AND room_id = (SELECT room_id FROM auctions WHERE id = NEW.auction_id);
+     UPDATE users SET bids_made = bids_made + 1 WHERE id = NEW.user_id;
+     UPDATE rooms SET rev = rev + 1 WHERE id = (SELECT room_id FROM auctions WHERE id = NEW.auction_id);
    END`,
 ];

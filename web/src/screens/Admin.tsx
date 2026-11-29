@@ -6,6 +6,7 @@ import { AppBar } from '../ui';
 import { useApp } from '../App';
 
 const LABELS: Record<string, string> = {
+  min_bid: 'Аукцион: минимальная ставка', bid_extend_s: 'Аукцион: продление при поздней ставке, с',
   upgrade_edge_bps: 'Апгрейдер: комиссия, б.п. (1000 = 10 %)', upgrade_edge_vip_bps: '…для VIP', upgrade_max_ppm: 'Апгрейдер: макс. шанс, из 1 000 000', upgrade_min_ppm: 'Апгрейдер: мин. шанс, из 1 000 000', upgrade_max_items: 'Апгрейдер: машин в ставке',
   start_balance: 'Стартовый баланс', bet_step: 'Шаг ставки', auction_timer_s: 'Таймер контейнера, с', next_delay_s: 'Пауза между контейнерами, с',
   kick_after: 'Кик после N пропусков', max_players: 'Игроков в комнате', quick_sell_window_s: 'Окно быстрой продажи, с',
@@ -79,23 +80,62 @@ function Stats() {
   );
 }
 
+// Группы настроек: одна таблица settings на сервере — её читают и бот, и Mini App, и триггеры базы.
+const GROUPS: [string, RegExp][] = [
+  ['Аукционы', /^(bet_step|min_bid|bid_extend_s|auction_timer_s|next_delay_s|kick_after|max_players)$/],
+  ['Контейнеры', /^(chance_|price_)/],
+  ['Экономика', /^(start_balance|comm_|quick_sell|vip_|sale_offer|min_transfer|shop_enabled)/],
+  ['Бонусы и рефералы', /^(daily_bonus|bonus_|ref_)/],
+  ['Гараж', /^garage_/],
+  ['Гонки', /^race_/],
+  ['Апгрейдер', /^upgrade_/],
+  ['Battle Pass', /^bp_/],
+];
+const groupOf = (k: string) => GROUPS.find(([, re]) => re.test(k))?.[0] ?? 'Прочее';
+
 function Settings() {
   const [s, setS] = useState<any>(null);
   const [edit, setEdit] = useState<Record<string, string>>({});
-  useEffect(() => { adm({ action: 'settings' }).then(setS, (e) => toast(errorText(e))); }, []);
+  const [hist, setHist] = useState<any[] | null>(null);
+  const [open, setOpen] = useState<string>('Аукционы');
+  const load = () => adm({ action: 'settings' }).then(setS, (e) => toast(errorText(e)));
+  const loadHist = () => adm({ action: 'settings_history' }).then((r: any) => setHist(r.history), () => {});
+  useEffect(() => { load(); loadHist(); }, []);
   if (!s) return <div className="hint">Загрузка…</div>;
+  const save = async (k: string) => {
+    const v = Number(edit[k]), old = Number(s.values[k] ?? 0);
+    // крупное изменение (в 3+ раза или до нуля) — переспросить
+    if ((v === 0 && old !== 0) || (old > 0 && (v / old >= 3 || v / old <= 1 / 3))) {
+      if (!window.confirm(`${LABELS[k] ?? k}: ${old} → ${v}. Это сильное изменение, применить для всей игры?`)) return;
+    }
+    if (await doAdm({ action: 'set', k, v })) { s.values[k] = v; const e2 = { ...edit }; delete e2[k]; setEdit(e2); toast('Сохранено — действует в боте и Mini App'); loadHist(); }
+  };
+  const groups = [...GROUPS.map(([g]) => g), 'Прочее'].map((g) => [g, s.keys.filter((k: string) => groupOf(k) === g)] as [string, string[]]).filter(([, l]) => l.length);
   return (
-    <div className="glass list">
-      <div className="hint small">1 б.п. = 0,01%: 1000 б.п. = 10%. Шансы — относительные веса.</div>
-      {s.keys.map((k: string) => (
-        <div key={k} className="set-row">
-          <span className="grow small">{LABELS[k] ?? k}</span>
-          <input className="field mini" inputMode="numeric" value={edit[k] ?? String(s.values[k] ?? '')} onChange={(e) => setEdit({ ...edit, [k]: e.target.value.replace(/\D/g, '') })} />
-          {edit[k] != null && edit[k] !== String(s.values[k]) && (
-            <button className="btn small primary" onClick={async () => { if (await doAdm({ action: 'set', k, v: Number(edit[k]) })) { s.values[k] = Number(edit[k]); const e2 = { ...edit }; delete e2[k]; setEdit(e2); } }}>✓</button>
-          )}
+    <div className="col g12">
+      <div className="hint small">Настройки общие для бота, Mini App и сервера: новое значение применяется сразу (в течение 5 с). Длительность уже идущего контейнера не меняется — продление и шаг берутся на момент ставки. 1 б.п. = 0,01%.</div>
+      {groups.map(([g, keys]) => (
+        <div key={g} className="glass list">
+          <button className="set-head" onClick={() => setOpen(open === g ? '' : g)}><b className="grow">{g}</b><span className="small muted">{keys.length} · {open === g ? '▲' : '▼'}</span></button>
+          {open === g && keys.map((k: string) => (
+            <div key={k} className="set-row">
+              <span className="grow small">{LABELS[k] ?? k}</span>
+              <input className="field mini" inputMode="numeric" value={edit[k] ?? String(s.values[k] ?? '')} onChange={(e) => setEdit({ ...edit, [k]: e.target.value.replace(/\D/g, '') })} />
+              {edit[k] != null && edit[k] !== String(s.values[k]) && <button className="btn small primary" onClick={() => save(k)}>✓</button>}
+            </div>
+          ))}
         </div>
       ))}
+      <div className="glass list">
+        <div className="set-head"><b className="grow">Журнал изменений</b></div>
+        {!hist?.length && <div className="hint small">Пока ничего не меняли</div>}
+        {hist?.map((h) => (
+          <div key={h.id} className="set-row">
+            <span className="grow small">{LABELS[h.k] ?? h.k}: {h.old ?? '—'} → <b>{h.v}</b><br /><span className="muted">{who(h)} · {ago(h.created_at)}{h.revert_of ? ' · откат' : ''}</span></span>
+            {h.old != null && <button className="btn small" onClick={async () => { if (!window.confirm(`Вернуть ${LABELS[h.k] ?? h.k} = ${h.old}?`)) return; if (await doAdm({ action: 'settings_revert', id: h.id })) { toast('Откатили'); load(); loadHist(); } }}>Откатить</button>}
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

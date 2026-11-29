@@ -1,7 +1,8 @@
 // lib/endpoint.js — общая обёртка для endpoints Mini App: регистрация игрока,
 // синхронизация времени и сообщений бота, перевод ошибок в коды.
 import { db, api, InputFile, EndpointError } from 'sdk';
-import { ensureUser, getUser, toGameError, GameError } from './engine.js';
+import { ensureUser, getUser, toGameError, GameError, settings } from './engine.js';
+import { errorVars } from './texts.js';
 import { sync } from './live.js';
 import { ADMIN_IDS } from './config.js';
 
@@ -22,7 +23,7 @@ export function endpoint(fn, { admin = false } = {}) {
       return res;
     } catch (e) {
       const ge = toGameError(e);
-      if (ge) throw new EndpointError(ge.code, { code: ge.code });
+      if (ge) throw new EndpointError(ge.code, { code: ge.code, vars: errorVars(ge.code, await settings(db).catch(() => null)) });
       throw e;
     }
   };

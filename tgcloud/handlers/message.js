@@ -1,6 +1,6 @@
 // handlers/message.js — личка: меню, команды; группы: своя комната аукциона.
 import { api, db, InputFile } from 'sdk';
-import { ensureUser, joinRoom, leaveRoom, myRoom, bid, claimBonus, transfer, redeemPromo, toGameError, getUser } from '../lib/engine.js';
+import { ensureUser, joinRoom, leaveRoom, myRoom, bid, claimBonus, transfer, redeemPromo, toGameError, getUser, settings } from '../lib/engine.js';
 import { sync, postRoom } from '../lib/live.js';
 import { money, esc } from '../lib/views.js';
 import { errText } from '../lib/texts.js';
@@ -120,7 +120,7 @@ export default async function (m) {
   } catch (e) {
     const ge = toGameError(e);
     if (!ge) throw e;
-    await reply(m, '⚠️ ' + errText(ge));
+    await reply(m, '⚠️ ' + errText(ge, await settings(db)));
   }
   await sync(db, api, InputFile, { roomId: roomTouched, limit: 3 });
 }

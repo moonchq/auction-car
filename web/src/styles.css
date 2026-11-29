@@ -821,3 +821,5 @@ body { background-image: none; }
 .up-target .car-pic, .up-target .car-art, .up-target .car-photo { width: 46%; object-fit: contain; }
 .up-check { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: #2fd17a; color: #062; }
 .up-target .price, .up-side .num { white-space: nowrap; }
+
+.set-head { display: flex; align-items: center; gap: 8px; width: 100%; padding: 12px 14px; text-align: left; }

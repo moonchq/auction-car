@@ -1,7 +1,7 @@
 // lib/texts.js — тексты ошибок для бота (Mini App держит такие же у себя).
 export const ERRORS = {
   INSUFFICIENT_FUNDS: 'Не хватает денег',
-  BID_TOO_LOW: 'Ставка должна быть выше текущей хотя бы на шаг',
+  BID_TOO_LOW: 'Ставка — от {min_bid} и выше текущей хотя бы на {bet_step}',
   AUCTION_OVER: 'Контейнер уже закрыт — дождись следующего',
   NOT_IN_ROOM: 'Сначала войди в комнату: «🎮 Играть»',
   ROOM_BUSY: 'Комнаты переполнены, попробуй ещё раз',
@@ -9,7 +9,7 @@ export const ERRORS = {
   USER_BANNED: 'Аккаунт заблокирован',
   CAR_NOT_FOUND: 'Машина не найдена или уже продана',
   CAR_SOLD: 'Машина уже продана',
-  BAD_ITEMS: 'Выберите от 1 до 6 своих машин',
+  BAD_ITEMS: 'Выберите от 1 до {upgrade_max_items} своих машин',
   BAD_TARGET: 'Эту машину нельзя выбрать',
   TARGET_TOO_CHEAP: 'Цель должна быть дороже ставки',
   CHANCE_TOO_LOW: 'Слишком низкий шанс — добавьте машин или выберите цель дешевле',
@@ -23,8 +23,9 @@ export const ERRORS = {
   SELF_TRANSFER: 'Нельзя переводить самому себе',
   BAD_AMOUNT: 'Неверная сумма',
   BONUS_TAKEN: 'Бонус уже получен',
+  BAD_STAKE: 'Ставка в гонке — от {race_min_stake} до {race_max_stake}',
   BONUS_TOO_EARLY: 'Бонус выдаётся в 00:00 и 12:00 по Москве',
-  BONUS_RICH: 'Бонус только при балансе меньше $100 000 (VIP — $200 000)',
+  BONUS_RICH: 'Бонус только при балансе меньше {bonus_cap} (VIP — {bonus_cap_vip})',
   MARKET_RARITY: 'На рынке продаются только эпические и легендарные машины',
   BP_NO_SEASON: 'Сезон Battle Pass сейчас не идёт',
   ALREADY_VIP: 'VIP у тебя уже есть',
@@ -55,4 +56,14 @@ export const ERRORS = {
   SHOP_CLOSED: 'Магазин закрыт',
   NOT_ADMIN: 'Нужны права администратора',
 };
-export const errText = (e) => ERRORS[e?.code] ?? 'Не получилось, попробуй ещё раз';
+// Числа в текстах ошибок — из текущих настроек игры (единый источник: таблица settings),
+// чтобы бот и Mini App показывали то же, что проверяет сервер. Деньги — с $ и пробелами.
+export const ERROR_VARS = {
+  BONUS_RICH: ['bonus_cap', 'bonus_cap_vip'], BAD_STAKE: ['race_min_stake', 'race_max_stake'], BAD_ITEMS: ['upgrade_max_items'],
+  BID_TOO_LOW: ['min_bid', 'bet_step'],
+};
+const MONEY_KEYS = new Set(['bonus_cap', 'bonus_cap_vip', 'race_min_stake', 'race_max_stake', 'min_bid', 'bet_step']);
+const fmt = (k, v) => (MONEY_KEYS.has(k) ? '$' + Math.round(Number(v) || 0).toLocaleString('ru-RU').replace(/\u00a0/g, ' ') : String(v));
+export const errorVars = (code, st) => Object.fromEntries((ERROR_VARS[code] ?? []).filter((k) => st?.[k] != null).map((k) => [k, fmt(k, st[k])]));
+export const fill = (s, vars = {}) => s.replace(/\{(\w+)\}/g, (m, k) => vars[k] ?? m);
+export const errText = (e, st) => fill(ERRORS[e?.code] ?? 'Не получилось, попробуй ещё раз', errorVars(e?.code, st));

@@ -159,6 +159,8 @@ export function carSvg(car, { studio = false, w = 400, h = 180 } = {}) {
 // «настоящих» координатах (борт 600×260, двери 244×259) и переносится на грань матрицей,
 // поэтому флаг, гофра и надписи ложатся ровно, без перекосов.
 const FLAG_MAIN = { us: '#1f3a8a', ru: '#d52b1e', jp: '#efefef', cn: '#de2910', de: '#2a2a2a', fr: '#0055a4', it: '#009246', uk: '#012169', world: '#17324f' };
+const FLAG_BY_EMOJI = { '🇺🇸': 'us', '🇷🇺': 'ru', '🇯🇵': 'jp', '🇨🇳': 'cn', '🇩🇪': 'de', '🇫🇷': 'fr', '🇮🇹': 'it', '🇬🇧': 'uk' };
+const flagOf = (c) => c?.flag || FLAG_BY_COUNTRY[c?.country] || FLAG_BY_EMOJI[c?.emoji] || 'world';
 const FLAG_BY_COUNTRY = { 'США': 'us', 'Россия': 'ru', 'Япония': 'jp', 'Китай': 'cn', 'Германия': 'de', 'Франция': 'fr', 'Италия': 'it', 'Великобритания': 'uk' };
 
 function star(cx, cy, r, fill, rot = -90) {
@@ -183,11 +185,11 @@ function flagArt(f) {
       for (let r = 0; r < 5; r++) for (let c = 0; c < 6; c++) s += star(22 + c * 39 + (r % 2) * 18, 18 + r * 26, 7, '#fff');
       return s;
     }
-    case 'uk': return `<rect width="${W}" height="${H}" fill="#012169"/>
+    case 'uk': return `<defs><clipPath id="ukc${W}x${H}"><rect width="${W}" height="${H}"/></clipPath></defs><g clip-path="url(#ukc${W}x${H})"><rect width="${W}" height="${H}" fill="#012169"/>
       <path d="M0 0 L${W} ${H} M${W} 0 L0 ${H}" stroke="#fff" stroke-width="52"/>
       <path d="M0 0 L${W} ${H} M${W} 0 L0 ${H}" stroke="#c8102e" stroke-width="18"/>
       <path d="M${W / 2} 0 V${H} M0 ${H / 2} H${W}" stroke="#fff" stroke-width="86"/>
-      <path d="M${W / 2} 0 V${H} M0 ${H / 2} H${W}" stroke="#c8102e" stroke-width="52"/>`;
+      <path d="M${W / 2} 0 V${H} M0 ${H / 2} H${W}" stroke="#c8102e" stroke-width="52"/></g>`;
     case 'ru': return hb(['#ffffff', '#0039a6', '#d52b1e']);
     case 'de': return hb(['#1b1b1b', '#dd0000', '#ffce00']);
     case 'fr': return vb(['#0055a4', '#ffffff', '#ef4135']);
@@ -210,7 +212,7 @@ function sideStencil() {
 
 export function containerSvg(c, { studio = false, w = 300, h = 170 } = {}) {
   const id = String(c?.id ?? 'x');
-  const flag = c?.flag || FLAG_BY_COUNTRY[c?.country] || 'world';
+  const flag = flagOf(c);
   const main = FLAG_MAIN[flag] ?? '#17324f';
   const code = `CARU ${String(100000 + ((Number(c?.id) || 1) * 48271) % 900000)} ${(Number(c?.id) || 1) % 10}`;
   // грани: борт (0..600 × 0..260), двери (0..244 × 0..259), крыша (0..600 × 0..244)
@@ -284,7 +286,7 @@ export function containerSvg(c, { studio = false, w = 300, h = 170 } = {}) {
 
 // Плоский борт контейнера (600×260) — грань 3D-коробки при открытии.
 export function containerSideSvg(c) {
-  const flag = c?.flag || FLAG_BY_COUNTRY[c?.country] || 'world';
+  const flag = flagOf(c);
   let ribs = '';
   for (let x = 12; x < 600; x += 24) ribs += `<rect x="${x}" y="0" width="10" height="260" fill="#000" opacity=".13"/><rect x="${x + 10}" y="0" width="2.5" height="260" fill="#fff" opacity=".16"/>`;
   const corner = (x, y) => `<rect x="${x - 6}" y="${y - 6}" width="12" height="12" rx="1.5" fill="#24272c"/><rect x="${x - 3}" y="${y - 2}" width="6" height="4" rx="1" fill="#0d0f12"/>`;
@@ -298,7 +300,7 @@ export function containerSideSvg(c) {
 }
 // Крыша (600×244): цвет контейнера, рёбра.
 export function containerTopSvg(c) {
-  const flag = c?.flag || FLAG_BY_COUNTRY[c?.country] || 'world';
+  const flag = flagOf(c);
   const main = FLAG_MAIN[flag] ?? '#17324f';
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 244" width="600" height="244">
   <rect width="600" height="244" fill="${main}"/><rect width="600" height="244" fill="#fff" opacity=".22"/>
@@ -309,7 +311,7 @@ export function containerTopSvg(c) {
 
 // Торец контейнера с дверями (вид прямо): side — 'l' / 'r' (одна створка) или 'both'.
 export function containerDoorSvg(c, side = 'both') {
-  const flag = c?.flag || FLAG_BY_COUNTRY[c?.country] || 'world';
+  const flag = flagOf(c);
   const main = FLAG_MAIN[flag] ?? '#17324f';
   const code = `CARU ${String(100000 + ((Number(c?.id) || 1) * 48271) % 900000)} ${(Number(c?.id) || 1) % 10}`;
   let ribs = '';
