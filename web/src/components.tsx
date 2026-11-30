@@ -4,6 +4,7 @@ import { call } from './tg';
 import { RARITY, money, who, carNo } from './format';
 import { t } from './i18n';
 import { carSvg, containerSvg, svgUrl } from './art.js';
+import { Framed, ProfileBg } from './cosmetics';
 
 // ---------- картинки из админки (с кэшем по версиям) ----------
 let versions: Record<string, number> | null = null;
@@ -96,8 +97,8 @@ export function Avatar({ u, size = 32 }: { u: any; size?: number }) {
       {u?.photo_url && !bad ? <img src={u.photo_url} alt="" onError={() => setBad(true)} /> : letter}
     </span>
   );
-  // рамка из магазина оформления
-  return u?.profile_frame ? <span className={`fr f-${u.profile_frame}`} style={{ ['--fw' as any]: `${Math.max(2, Math.round(size * 0.07))}px` }}>{ava}</span> : ava;
+  // рамка из магазина оформления — векторный узор с анимацией (cosmetics.tsx)
+  return u?.profile_frame ? <Framed frame={u.profile_frame} size={size}>{ava}</Framed> : ava;
 }
 
 export function Sheet({ open, onClose, children, title }: { open: boolean; onClose: () => void; children: ReactNode; title?: ReactNode }) {
@@ -176,10 +177,8 @@ export function CarCard({ car, onClick, ribbon }: { car: any; onClick?: () => vo
   );
 }
 
-// Фон профиля из магазина оформления (кладётся первым ребёнком карточки .phead).
-export function ProfileBg({ id }: { id?: string | null }) {
-  return id ? <div className={`pbg bg-${id}`}><i /></div> : null;
-}
+// Фон профиля из магазина оформления — cosmetics.tsx (кладётся первым ребёнком карточки .phead).
+export { ProfileBg };
 
 // Карточка машины: картинка, редкость, номер, страна, цена и характеристики. children — кнопки под ней.
 export function CarInfo({ car, priceLabel, children }: { car: any; priceLabel?: string; children?: ReactNode }) {

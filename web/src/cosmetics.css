@@ -1,0 +1,125 @@
+/* cosmetics.css — рамки аватара и фоны профиля (разметка — cosmetics.tsx). Все анимации отключаются
+   при «уменьшить движение» в системе. */
+
+/* ---------- рамки ---------- */
+.frm { position: relative; display: inline-grid; place-items: center; flex: none; isolation: isolate; }
+.frm > .ava { position: relative; z-index: 1; }
+.frm-art { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 2; overflow: visible; pointer-events: none; }
+.frm-art * { transform-box: view-box; }
+/* маленький аватар в списках — только кольцо цвета рамки */
+.frm-ring { display: inline-grid; place-items: center; border-radius: 50%; padding: 2px; flex: none; }
+.frm-ring.fr-chrome { background: linear-gradient(135deg, #fff, #8b939e 40%, #f4f6f8 60%, #5d646e); }
+.frm-ring.fr-fire { background: conic-gradient(#ff3d00, #ffb300, #ff6a00, #ffe066, #ff3d00); }
+.frm-ring.fr-pulse { background: #2fd3ff; box-shadow: 0 0 6px #2fd3ff; }
+.frm-ring.fr-rainbow { background: conic-gradient(#ff3b3b, #ffb13b, #f7ff3b, #3bff6a, #3bd8ff, #5b3bff, #e13bff, #ff3b3b); }
+.frm-ring.fr-gold { background: linear-gradient(135deg, #7a5200, #ffd76a 40%, #fff3c4 50%, #ffd76a 60%, #7a5200); }
+.frm-ring.fr-legend { background: conic-gradient(#b46bff, #ffd34d, #ff4fd8, #6b8bff, #b46bff); box-shadow: 0 0 8px rgba(199, 125, 255, .6); }
+
+.cz-spin, .cz-spin-fast, .cz-spin-slow, .cz-spin-rev { transform-origin: 60px 60px; animation: czSpin 6s linear infinite; }
+.cz-spin-fast { animation-duration: 2.6s; } .cz-spin-slow { animation-duration: 9s; } .cz-spin-rev { animation-duration: 14s; animation-direction: reverse; }
+@keyframes czSpin { to { transform: rotate(360deg); } }
+/* огонь: язык пламени вытягивается от кольца и опадает */
+.cz-flame { transform-origin: 60px 17px; animation: czFlame .6s ease-in-out infinite alternate; }
+@keyframes czFlame { 0% { transform: scaleY(.65) scaleX(1.05); opacity: .85; } 100% { transform: scaleY(1.15) scaleX(.92); opacity: 1; } }
+.cz-ember { animation: czEmber 2s ease-out infinite; }
+@keyframes czEmber { 0% { transform: translateY(0); opacity: 0; } 15% { opacity: 1; } 100% { transform: translateY(-16px); opacity: 0; } }
+/* неон: волны от кольца наружу */
+.cz-wave { transform-origin: 60px 60px; animation: czWave 2s ease-out infinite; }
+@keyframes czWave { 0% { transform: scale(1); opacity: .9; } 100% { transform: scale(1.32); opacity: 0; } }
+.cz-twinkle { animation: czTwinkle 1.8s ease-in-out infinite; }
+@keyframes czTwinkle { 0%, 100% { transform: scale(.3); opacity: .2; } 50% { transform: scale(1); opacity: 1; } }
+.cz-breathe { transform-origin: 60px 60px; animation: czBreathe 2.4s ease-in-out infinite; }
+@keyframes czBreathe { 50% { opacity: .9; transform: scale(1.05); } }
+.cz-bob { animation: czBob 2.4s ease-in-out infinite; }
+@keyframes czBob { 50% { transform: translateY(-1.6px); } }
+
+/* ---------- фоны профиля ---------- */
+.phead { position: relative; overflow: hidden; }
+.phead > *:not(.pb) { position: relative; z-index: 1; }
+.pb { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; border-radius: inherit; }
+.pb::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(8, 8, 10, .05), rgba(8, 8, 10, .6)); }
+.pb i, .pb b, .pb s { position: absolute; display: block; }
+
+/* карбон: плетение, гоночная полоса, бегущий блик */
+.pb-carbon { background: #121214; }
+.pb-carbon .weave { inset: 0; background:
+  linear-gradient(27deg, #0e0e10 5px, transparent 5px) 0 5px, linear-gradient(207deg, #0e0e10 5px, transparent 5px) 10px 0,
+  linear-gradient(27deg, #232327 5px, transparent 5px) 0 10px, linear-gradient(207deg, #232327 5px, transparent 5px) 10px 5px,
+  linear-gradient(90deg, #19191c 10px, transparent 10px), linear-gradient(#1b1b1f 25%, #161618 25% 50%, transparent 50% 75%, #26262b 75%);
+  background-color: #141416; background-size: 20px 20px; }
+.pb-carbon .stripe { top: -20%; bottom: -20%; right: 18%; width: 34px; transform: skewX(-18deg); background: linear-gradient(90deg, #ff6a2b 0 40%, transparent 40% 60%, #ff6a2b 60%); opacity: .75; }
+.pb-carbon .sheen, .pb-checker .sheen, .pb-goldrush .sheen { inset: 0; background: linear-gradient(110deg, transparent 35%, rgba(255, 255, 255, .16) 47%, rgba(255, 255, 255, .02) 53%, transparent 62%); background-size: 260% 100%; animation: pbSheen 4.5s ease-in-out infinite; }
+@keyframes pbSheen { 0% { background-position: 130% 0; } 60%, 100% { background-position: -130% 0; } }
+
+/* финишный флаг: клетка колышется волной, тени по складкам */
+.pb-checker { background: #0c0c0e; }
+.pb-checker .flag { inset: -30%; background: conic-gradient(#ececef 25%, #111 0 50%, #ececef 0 75%, #111 0) 0 0 / 30px 30px; opacity: .55; transform: rotate(-10deg) skewY(4deg); animation: pbFlag 2.6s ease-in-out infinite alternate; }
+.pb-checker .shade { inset: 0; background: repeating-linear-gradient(100deg, rgba(0, 0, 0, .5) 0 30px, rgba(255, 255, 255, .06) 60px, rgba(0, 0, 0, .5) 110px); background-size: 220px 100%; animation: pbFolds 2.6s linear infinite; }
+@keyframes pbFlag { to { transform: rotate(-7deg) skewY(-3deg) translateX(-15px); } }
+@keyframes pbFolds { to { background-position: 220px 0; } }
+
+/* неоновая трасса: закат-ретровейв — полосатое солнце, горы, бегущая сетка, звёзды */
+.pb-neon { background: linear-gradient(180deg, #0d0221 0%, #2a0845 48%, #6a0f6b 62%, #12002b 62.5%); }
+.pb-neon .sky { inset: 0; background: radial-gradient(60% 40% at 70% 55%, rgba(255, 60, 172, .35), transparent 70%); }
+.pb-neon .sun { right: 10%; top: 12%; width: 96px; height: 96px; border-radius: 50%; background: linear-gradient(180deg, #ffe66b, #ff8a3d 45%, #ff2fb2);
+  -webkit-mask: linear-gradient(#000 0 52%, transparent 52% 58%, #000 58% 66%, transparent 66% 71%, #000 71% 78%, transparent 78% 82%, #000 82%);
+  mask: linear-gradient(#000 0 52%, transparent 52% 58%, #000 58% 66%, transparent 66% 71%, #000 71% 78%, transparent 78% 82%, #000 82%);
+  filter: drop-shadow(0 0 14px rgba(255, 80, 160, .8)); animation: pbSun 4s ease-in-out infinite alternate; }
+@keyframes pbSun { to { transform: translateY(5px); filter: drop-shadow(0 0 22px rgba(255, 120, 60, .9)); } }
+.pb-neon .mtn { left: 0; right: 0; top: 40%; height: 23%; background: #1a0633; clip-path: polygon(0 100%, 0 60%, 12% 30%, 22% 55%, 36% 10%, 48% 50%, 58% 28%, 70% 62%, 82% 20%, 100% 58%, 100% 100%);
+  border-top: 2px solid #ff2fb2; filter: drop-shadow(0 -2px 6px rgba(255, 47, 178, .7)); }
+.pb-neon .grid { left: -20%; right: -20%; top: 62%; bottom: 0; background:
+  linear-gradient(90deg, rgba(255, 47, 178, .85) 2px, transparent 2px) 0 0 / 34px 100%,
+  linear-gradient(0deg, rgba(0, 229, 255, .9) 2px, transparent 2px) 0 0 / 100% 18px;
+  transform: perspective(120px) rotateX(58deg); transform-origin: top; animation: pbGrid .9s linear infinite; }
+@keyframes pbGrid { to { background-position: 0 0, 0 18px; } }
+
+/* пламя: языки огня снизу, жар и летящие искры */
+.pb-flames { background: radial-gradient(120% 80% at 50% 120%, #5a0d00, #1a0400 60%, #0b0200); }
+.pb-flames .heat { inset: 0; background: radial-gradient(90% 60% at 50% 110%, rgba(255, 120, 0, .55), transparent 70%); animation: pbHeat 1.4s ease-in-out infinite alternate; }
+@keyframes pbHeat { to { opacity: .6; } }
+.pb-flames .flame { bottom: -18%; width: 26%; height: calc(85% * var(--h)); border-radius: 50% 50% 35% 35% / 65% 65% 35% 35%;
+  background: radial-gradient(50% 60% at 50% 75%, #fff3b0, #ffb300 30%, #ff5a00 60%, rgba(255, 40, 0, 0) 75%);
+  filter: blur(3px); transform-origin: 50% 100%; animation: pbFlame 1.1s ease-in-out infinite alternate; mix-blend-mode: screen; }
+@keyframes pbFlame { 0% { transform: scaleY(.85) scaleX(1.05) skewX(-4deg); } 50% { transform: scaleY(1.08) scaleX(.95) skewX(3deg); } 100% { transform: scaleY(.95) scaleX(1) skewX(-2deg); } }
+.pb-flames .ember { width: calc(3px * var(--s)); height: calc(3px * var(--s)); border-radius: 50%; background: #ffd166; box-shadow: 0 0 6px #ff8a00; top: auto !important; bottom: -6px;
+  animation: pbEmber calc(2.4s / var(--s)) linear infinite; }
+@keyframes pbEmber { 0% { transform: translate(0, 0); opacity: 0; } 10% { opacity: 1; } 100% { transform: translate(14px, -170px); opacity: 0; } }
+
+/* галактика: две туманности, мерцающие звёзды, падающая звезда */
+.pb-galaxy { background: #05040f; }
+.pb-galaxy .neb { inset: -30%; background: radial-gradient(40% 35% at 30% 45%, rgba(120, 60, 255, .55), transparent 70%), radial-gradient(35% 30% at 75% 60%, rgba(0, 170, 255, .45), transparent 70%); animation: czSpin 40s linear infinite; }
+.pb-galaxy .neb2 { inset: -20%; background: radial-gradient(30% 25% at 60% 30%, rgba(255, 80, 200, .35), transparent 70%); animation: pbDrift 9s ease-in-out infinite alternate; }
+@keyframes pbDrift { to { transform: translate(-6%, 4%) scale(1.1); } }
+.pb .star { width: calc(2px * var(--s)); height: calc(2px * var(--s)); border-radius: 50%; background: #fff; box-shadow: 0 0 4px rgba(255, 255, 255, .8); animation: pbTwinkle calc(2.6s * var(--s)) ease-in-out infinite; }
+@keyframes pbTwinkle { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+.pb-galaxy .shoot { top: 18%; left: 105%; width: 90px; height: 2px; background: linear-gradient(90deg, #fff, transparent); border-radius: 2px; transform: rotate(-20deg); animation: pbShoot 5s ease-in infinite; }
+@keyframes pbShoot { 0%, 70% { left: 105%; top: 10%; opacity: 0; } 72% { opacity: 1; } 90% { left: -30%; top: 50%; opacity: 0; } 100% { opacity: 0; } }
+
+/* северное сияние: ленты света колышутся над горами */
+.pb-aurora { background: linear-gradient(180deg, #020a12, #04121a 60%, #061a20); }
+.pb-aurora .rib { left: -20%; right: -20%; height: 60%; border-radius: 50%; filter: blur(18px); mix-blend-mode: screen; transform-origin: 50% 50%; }
+.pb-aurora .r1 { top: -10%; background: linear-gradient(90deg, transparent, rgba(0, 255, 170, .75), rgba(0, 200, 255, .5), transparent); animation: pbRib 7s ease-in-out infinite alternate; }
+.pb-aurora .r2 { top: 5%; background: linear-gradient(90deg, transparent, rgba(140, 80, 255, .6), rgba(0, 255, 170, .45), transparent); animation: pbRib 9s ease-in-out -3s infinite alternate-reverse; }
+.pb-aurora .r3 { top: 18%; height: 40%; background: linear-gradient(90deg, transparent, rgba(0, 255, 200, .4), transparent); animation: pbRib 6s ease-in-out -1s infinite alternate; }
+@keyframes pbRib { 0% { transform: translateX(-8%) skewY(-6deg) scaleY(.8); } 100% { transform: translateX(8%) skewY(6deg) scaleY(1.1); } }
+.pb-aurora .mtn { left: 0; right: 0; bottom: 0; height: 30%; background: #02070b; clip-path: polygon(0 100%, 0 55%, 10% 35%, 18% 50%, 30% 15%, 42% 45%, 55% 25%, 66% 50%, 78% 20%, 90% 45%, 100% 30%, 100% 100%); }
+
+/* золотая лихорадка: переливающееся золото, падающие монеты, искры */
+.pb-goldrush { background: #2e1d00; }
+.pb-goldrush .gold { inset: 0; background: linear-gradient(135deg, #3b2500, #a8740a 30%, #ffd76a 48%, #fff3c4 52%, #ffd76a 56%, #a8740a 72%, #2e1d00); background-size: 240% 240%; animation: pbGold 5s ease-in-out infinite alternate; }
+@keyframes pbGold { to { background-position: 100% 100%; } }
+.pb-goldrush .coin { width: calc(14px * var(--s)); height: calc(14px * var(--s)); border-radius: 50%; top: -20px !important;
+  background: radial-gradient(circle at 35% 30%, #fff8d0, #ffd34d 40%, #c98a00 75%); border: 1px solid #8a5a00; box-shadow: 0 2px 4px rgba(0, 0, 0, .35);
+  animation: pbCoin calc(3s / var(--s)) linear infinite; }
+@keyframes pbCoin { 0% { transform: translateY(0) rotateY(0); } 100% { transform: translateY(220px) rotateY(720deg); } }
+.pb-goldrush .spark { width: 6px; height: 6px; background: #fff; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); animation: czTwinkle calc(1.6s * var(--s)) ease-in-out infinite; }
+
+/* превью в магазине и полоса примеров */
+.style-item .sw { overflow: visible; }
+.style-item .sw .pb { border-radius: 0; }
+.cos-strip > span { position: relative; overflow: hidden; }
+
+@media (prefers-reduced-motion: reduce) {
+  .frm-art *, .pb * { animation: none !important; }
+}

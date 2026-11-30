@@ -10,5 +10,6 @@ import '@fontsource/inter/latin-700.css';
 import '@fontsource/inter/cyrillic-700.css';
 import './styles.css';
 import './theme.css';
+import './cosmetics.css';
 
 createRoot(document.getElementById('root')!).render(<App />);
