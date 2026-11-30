@@ -66,8 +66,9 @@ export default async function (input, ctx) {
         { command: 'help', description: 'Как играть' },
       ] });
       await api.setChatMenuButton({ menu_button: { type: 'web_app', text: 'Играть', web_app: { url: MINI_APP_URL } } });
-      await api.setMyDescription({ description: `${APP_NAME} — аукцион контейнеров с машинами. Торгуйся за контейнеры с машинами, собирай и тюнингуй гараж, гоняй в любую погоду. Бот и приложение — одна игра.` });
-      await api.setMyShortDescription({ short_description: 'Аукцион контейнеров с машинами: ставки, гараж, VIP' });
+      await api.setMyName({ name: APP_NAME });
+      await api.setMyDescription({ description: `${APP_NAME} — машины из контейнеров. Торгуйся на аукционе за контейнеры с машинами, собирай и тюнингуй гараж, выигрывай гонки. Бот и приложение — одна игра.` });
+      await api.setMyShortDescription({ short_description: `${APP_NAME} — машины из контейнеров: аукцион, гараж, тюнинг и гонки` });
       return { ok: true };
     // Переезд с Bina Play на этом же боте: резервная копия и удаление старых таблиц.
     // Запускается только явно (confirm) и только пока таблиц аукциона ещё нет.

@@ -35,7 +35,7 @@ export function Home() {
 
   return (
     <>
-      <AppBar title="Car Auction" />
+      <AppBar title="Cargoo" />
       <div className="page">
         {b.available && (
           <div className="card" style={{ flexDirection: 'row', alignItems: 'center' }}>

@@ -6,6 +6,7 @@ import { GameError, getUser, settings } from './engine.js';
 import { currentSeason } from './engine3.js';
 import { money } from './views.js';
 import { DELUXE_LEVELS } from './ddl6.js';
+import { APP_NAME } from './config.js';
 
 async function bpState(db, uid) {
   const se = await currentSeason(db);
@@ -72,7 +73,7 @@ export function productTitle(p, se) {
   return `Премиум Battle Pass${se ? ' · ' + se.name : ''}`;
 }
 function productDescription(p, st, car) {
-  if (p.kind === 'money') return `Игровая валюта Car Auction: ${money(p.money)} сразу на баланс.`;
+  if (p.kind === 'money') return `Игровая валюта ${APP_NAME}: ${money(p.money)} сразу на баланс.`;
   if (p.kind === 'vip') return `${car ? `${car.name} в подарок. ` : ''}Навсегда: +${st.garage_vip_bonus} мест в гараже, бонус ${money(st.daily_bonus_vip)} в 00:00 и 12:00, комиссии ниже (переводы ${st.comm_transfer_vip_bps / 100}%, рынок ${st.comm_player_vip_bps / 100}%, быстрая продажа ${st.comm_quick_vip_bps / 100}% в течение ${(st.quick_sell_window_vip_s ?? 7200) / 3600} ч).`;
   if (p.kind === 'bpdx') return `${car ? `Легендарная ${car.name} сразу в гараж + ` : ''}${DELUXE_LEVELS} уровней Battle Pass. Только для владельцев премиума.`;
   if (p.kind === 'bplvl') return 'Сразу открывает следующий уровень Battle Pass.';

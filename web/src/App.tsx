@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { Home as HomeIcon, Flag, Gavel, CarFront, UserRound, Loader2 } from 'lucide-react';
+import { Home as HomeIcon, Flag, Gavel, CarFront, UserRound } from 'lucide-react';
 import { call, tg } from './tg';
 import { Toasts } from './components';
 import { Home } from './screens/Home';
@@ -69,8 +69,8 @@ export function App() {
   const pop = useCallback(() => setStack((s) => s.slice(0, -1)), []);
   const open = useCallback((id: number) => push({ name: 'player', id }), [push]);
 
-  if (err && !me) return <div className="loader"><div className="card center" style={{ margin: 16 }}>{err}</div></div>;
-  if (!me) return <div className="loader"><Loader2 size={36} className="spin" /></div>;
+  if (err && !me) return <Splash error={err} />;
+  if (!me) return <Splash />;
 
   const top = stack[stack.length - 1];
   return (
@@ -89,6 +89,16 @@ export function App() {
         <Toasts />
       </div>
     </AppCtx.Provider>
+  );
+}
+
+// Экран загрузки: логотип Cargoo — две «о» как колёса. Тот же, что в index.html (виден до загрузки скриптов).
+function Splash({ error }: { error?: string }) {
+  return (
+    <div className="splash">
+      <div className="splash-logo">carg<span className="w" /><span className="w" /></div>
+      {error ? <div className="splash-err">{error}</div> : <><div className="splash-tag">{t('машины из контейнеров')}</div><div className="splash-road"><i /></div></>}
+    </div>
   );
 }
 
