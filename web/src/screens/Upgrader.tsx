@@ -1,12 +1,13 @@
 // Апгрейдер: ставишь свои машины (1–6) и, если хочешь, доплачиваешь деньгами — колесо решает,
 // получишь ли машину дороже. Цель выбирается ползунком шанса или множителем, зелёный сектор на колесе —
 // шанс выигрыша. Число бросает сервер, колесо только показывает, где оно остановилось.
+// Всё на одном экране без прокрутки; машины для ставки и цель выбираются в шторках.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, CarFront, Check, Sparkles, Target } from 'lucide-react';
 import { call, clientId, errorText, haptic, toast } from '../tg';
 import { money, short } from '../format';
-import { CarArt, CarCard, Sheet } from '../components';
-import { AppBar, Sect, Empty } from '../ui';
+import { CarArt, Sheet } from '../components';
+import { AppBar, Empty } from '../ui';
 import { useApp } from '../App';
 import { CarFilterBar, applyCarFilter, F0, type CarF } from '../carfilter';
 import { fx } from '../sound';
@@ -25,6 +26,8 @@ export function Upgrader() {
   const [tg, setTg] = useState<any>(null);
   const [target, setTarget] = useState<any>(null);
   const [pick, setPick] = useState(false);
+  const [mine, setMine] = useState(false);
+  const [histOpen, setHistOpen] = useState(false);
   const [f, setF] = useState<CarF>(F0);
   const [tf, setTf] = useState<CarF>({ ...F0, sort: 'cheap' });
   const [angle, setAngle] = useState(0);
@@ -68,7 +71,6 @@ export function Upgrader() {
   const spin = async () => {
     if (!target || spinning) return;
     setSpinning(true); setRes(null);
-    window.scrollTo({ top: 0, behavior: 'smooth' }); // колесо должно быть видно, пока крутится
     let r: any;
     try { r = await call('app_garage', { action: 'up_spin', items: sel, target: target.id, cash, clientId: clientId() }); }
     catch (e) { haptic('error'); toast(errorText(e)); setSpinning(false); return; }
@@ -98,24 +100,25 @@ export function Upgrader() {
         <p>{t('Доплата деньгами добавляется к ставке и поднимает шанс. Проиграешь — машины и доплата сгорят.')}</p>
         <p>{t('Тюнинг поставленных машин теряется.')}</p>
       </>} />
-      <div className="page">
-        <div className={`up2${res ? (res.won ? ' won' : ' lost') : ''}`}>
-          <div className="up2-pair">
-            <div className="up2-side">
-              <span className="xs muted">{t('Ставишь')}</span>
-              <div className="up2-stack">{selCars.length ? selCars.slice(0, 3).map((c: any) => <CarArt key={c.user_car_id} car={c} height={36} />) : <CarFront size={28} className="faint" />}</div>
-              <b className="num">{money(tg?.value ?? carsValue)}</b>
-              <span className="xs muted">{sel.length ? t('{n} машин', { n: sel.length }) + (cash ? ` + ${short(cash)}` : '') : t('выбери машины ниже')}</span>
-            </div>
-            <ArrowRight size={20} className="faint" />
-            <button className="up2-side press" disabled={!sel.length || spinning} onClick={() => setPick(true)}>
-              <span className="xs muted">{res?.won ? t('Выиграл') : t('Получишь')}</span>
-              <div className="up2-stack">{showCar ? <CarArt car={showCar} height={36} /> : <Target size={28} className="faint" />}</div>
-              <b className="num">{showCar ? money(showCar.price) : '—'}</b>
-              <span className="xs muted ell" style={{ maxWidth: '100%' }}>{showCar ? showCar.name : t('цель не выбрана')}</span>
-            </button>
-          </div>
+      {/* один экран без прокрутки: ставка и цель сверху, колесо, управление, кнопка */}
+      <div className={`up3${res ? (res.won ? ' won' : ' lost') : ''}`}>
+        <div className="up2-pair">
+          <button className="up2-side press" disabled={spinning} onClick={() => cars.length ? setMine(true) : setTab('auction')}>
+            <span className="xs muted">{t('Ставишь')}</span>
+            <div className="up2-stack">{selCars.length ? selCars.slice(0, 3).map((c: any) => <CarArt key={c.user_car_id} car={c} height={36} />) : <CarFront size={26} className="faint" />}</div>
+            <b className="num sm">{sel.length ? money(tg?.value ?? carsValue) : t('Выбрать машины')}</b>
+            <span className="xs muted">{sel.length ? t('машин: {n}', { n: sel.length }) + (cash ? ` + ${short(cash)}` : '') : t('из гаража')}</span>
+          </button>
+          <ArrowRight size={18} className="faint" />
+          <button className="up2-side press" disabled={!sel.length || spinning} onClick={() => setPick(true)}>
+            <span className="xs muted">{res?.won ? t('Выиграл') : t('Получишь')}</span>
+            <div className="up2-stack">{showCar ? <CarArt car={showCar} height={36} /> : <Target size={26} className="faint" />}</div>
+            <b className="num sm">{showCar ? money(showCar.price) : t('Выбрать цель')}</b>
+            <span className="xs muted ell" style={{ maxWidth: '100%' }}>{showCar ? showCar.name : sel.length ? t('машина дороже') : t('сначала ставка')}</span>
+          </button>
+        </div>
 
+        <div className="up3-wheel">
           <div className="up2-wheel">
             <i className="up2-arrow" />
             <svg viewBox="0 0 240 240" style={{ transform: `rotate(${angle}deg)`, transition: spinning ? `transform ${SPIN_MS}ms cubic-bezier(.12,.7,.08,1)` : 'none' }}>
@@ -125,76 +128,75 @@ export function Upgrader() {
             </svg>
             <div className="up2-center">
               {res ? <><div className={`up2-res ${res.won ? 'c-green' : 'c-red'}`}>{res.won ? t('АПГРЕЙД!') : t('МИМО')}</div><div className="xs muted">{t('шанс был {p}', { p: pct(res.chance_ppm) })}</div></>
-                : target ? <><div className="up2-pct">{pct(chance)}</div><div className="xs muted">{t('шанс')}</div></>
-                : <div className="sm muted center" style={{ maxWidth: 120 }}>{sel.length ? t('Выбери цель') : t('Поставь машины')}</div>}
+                : target ? <><div className="up2-pct">{pct(chance)}</div><div className="xs muted">×{(target.price / (tg?.value || 1)).toFixed(2).replace('.', ',')}</div></>
+                : <div className="sm muted center" style={{ maxWidth: 110 }}>{sel.length ? t('Выбери цель') : t('Поставь машины')}</div>}
             </div>
           </div>
+          {hist.length > 0 && <button className="up3-hist" onClick={() => setHistOpen(true)}>{hist.slice(0, 5).map((h) => <i key={h.id} className={`up2-dot ${h.won ? 'won' : 'lost'}`} />)}</button>}
         </div>
 
-        {sel.length > 0 && tg && (
-          <div className="card col g12">
-            {tg.targets.length > 1 && (
-              <div className="col g8">
-                <div className="row between"><span className="sb">{t('Шанс')}</span><span className="sm muted">{target ? `×${(target.price / (tg.value || 1)).toFixed(2).replace('.', ',')}` : ''}</span></div>
-                <input type="range" className="up2-range" min={lo} max={hi} step={1000} value={chance || lo} disabled={spinning} onChange={(e) => byChance(Number(e.target.value))} />
-                <div className="row wrap g6">{MULTS.map((m) => <button key={m} className="chip" disabled={spinning} onClick={() => byMult(m)}>×{String(m).replace('.', ',')}</button>)}</div>
-              </div>
-            )}
-            {!tg.targets.length && <div className="sm muted">{t('Нет машин дороже с шансом от {p}', { p: pct(tg.min_ppm ?? 10_000) })}</div>}
-            <div className="col g8">
-              <span className="sb">{t('Доплата')}</span>
-              <div className="row wrap g6">
-                {CASH.map((k) => <button key={k} className={`chip${cashK === k ? ' on' : ''}`} disabled={spinning || (k > 0 && me.balance < 100)} onClick={() => { fx.tap(); setCashK(k); setRes(null); }}>
-                  {k ? `+${Math.round(k * 100)}% · ${short(Math.min(me.balance, Math.round((carsValue * k) / 100) * 100))}` : t('Без доплаты')}</button>)}
-              </div>
-            </div>
-            <button className="btn go xl w" disabled={!target || spinning} onClick={spin}>
-              <Sparkles size={18} /> {spinning ? t('Крутим…') : target ? t('Апгрейд · {p}', { p: pct(chance) }) : t('Выбери цель')}
-            </button>
+        <div className="up3-ctl">
+          <input type="range" className="up2-range" min={lo} max={hi || 1} step={1000} value={chance || lo} disabled={spinning || !tg?.targets?.length || tg.targets.length < 2} onChange={(e) => byChance(Number(e.target.value))} />
+          <div className="up3-chips">
+            {MULTS.map((m) => <button key={m} className="chip" disabled={spinning || !tg?.targets?.length} onClick={() => byMult(m)}>×{String(m).replace('.', ',')}</button>)}
           </div>
-        )}
-
-        <Sect>{t('Твои машины')}</Sect>
-        {cars.length ? (
-          <>
-            <CarFilterBar list={cars} f={f} onChange={setF} compact />
-            <div className="grid2">
-              {shown.map((c: any) => (
-                <CarCard key={c.user_car_id} car={c} onClick={() => toggle(c.user_car_id)}
-                  ribbon={sel.includes(c.user_car_id) ? <span className="up-check"><Check size={14} /></span> : undefined} />
-              ))}
-            </div>
-          </>
-        ) : <Empty icon={CarFront} title={t('Гараж пуст')} text={t('Выиграй контейнер на аукционе — внутри будет машина.')} action={t('К аукциону')} onAction={() => setTab('auction')} />}
-
-        {hist.length > 0 && (
-          <>
-            <Sect>{t('Последние апгрейды')}</Sect>
-            <div className="card list">
-              {hist.slice(0, 5).map((h) => (
-                <div key={h.id} className="li">
-                  <span className={`up2-dot ${h.won ? 'won' : 'lost'}`} />
-                  <span className="grow" style={{ minWidth: 0 }}><span className="sb ell" style={{ display: 'block' }}>{h.name}</span><span className="xs muted">{money(h.in_value)} → {money(h.target_value)} · {pct(h.chance_ppm)}</span></span>
-                  <b className={`sm ${h.won ? 'c-green' : 'c-red'}`}>{h.won ? t('Выигрыш') : t('Мимо')}</b>
-                </div>
-              ))}
-            </div>
-          </>
-        )}
+          <div className="up3-chips">
+            {CASH.map((k) => <button key={k} className={`chip${cashK === k ? ' on' : ''}`} disabled={spinning || !sel.length || (k > 0 && me.balance < 100)} onClick={() => { fx.tap(); setCashK(k); setRes(null); }}>
+              {k ? (carsValue ? `+${short(Math.min(me.balance, Math.round((carsValue * k) / 100) * 100))}` : `+${Math.round(k * 100)}%`) : t('Без доплаты')}</button>)}
+          </div>
+          <button className="btn go xl w" disabled={!target || spinning} onClick={spin}>
+            <Sparkles size={18} /> {spinning ? t('Крутим…') : target ? t('Апгрейд · {p}', { p: pct(chance) }) : sel.length ? t('Выбери цель') : t('Выбери машины')}
+          </button>
+        </div>
       </div>
+
+      <Sheet open={mine} onClose={() => setMine(false)} title={t('Твои машины · {a} из {b}', { a: sel.length, b: max })}>
+        <div className="col g12">
+          <CarFilterBar list={cars} f={f} onChange={setF} compact />
+          <div className="grid3 up3-grid">
+            {shown.map((c: any) => (
+              <button key={c.user_car_id} className={`up3-car press r-${c.rarity}${sel.includes(c.user_car_id) ? ' on' : ''}`} onClick={() => toggle(c.user_car_id)}>
+                {sel.includes(c.user_car_id) && <span className="up-check"><Check size={13} /></span>}
+                <CarArt car={c} height={44} />
+                <span className="xs sb ell" style={{ maxWidth: '100%' }}>{c.name}</span>
+                <span className="xs muted">{short(c.price)}</span>
+              </button>
+            ))}
+          </div>
+          {!cars.length && <Empty icon={CarFront} title={t('Гараж пуст')} />}
+          <div className="sheet-actions"><button className="btn go w" onClick={() => setMine(false)}>{sel.length ? t('Готово · {m}', { m: money(carsValue) }) : t('Закрыть')}</button></div>
+        </div>
+      </Sheet>
 
       <Sheet open={pick} onClose={() => setPick(false)} title={t('Цель апгрейда')}>
         <div className="col g12">
           {tg?.targets?.length ? (
             <>
               <CarFilterBar list={tg.targets} f={tf} onChange={setTf} compact />
-              <div className="grid2">
+              <div className="grid3 up3-grid">
                 {applyCarFilter(tg.targets, tf).map((c: any) => (
-                  <CarCard key={c.id} car={c} ribbon={pct(c.chance_ppm)} onClick={() => { fx.tap(); setTarget(c); setRes(null); setPick(false); }} />
+                  <button key={c.id} className={`up3-car press r-${c.rarity}${target?.id === c.id ? ' on' : ''}`} onClick={() => { fx.tap(); setTarget(c); setRes(null); setPick(false); }}>
+                    <span className="up3-ch">{pct(c.chance_ppm)}</span>
+                    <CarArt car={c} height={44} />
+                    <span className="xs sb ell" style={{ maxWidth: '100%' }}>{c.name}</span>
+                    <span className="xs muted">{short(c.price)}</span>
+                  </button>
                 ))}
               </div>
             </>
           ) : <Empty icon={Target} title={t('Нет подходящих машин')} />}
+        </div>
+      </Sheet>
+
+      <Sheet open={histOpen} onClose={() => setHistOpen(false)} title={t('Последние апгрейды')}>
+        <div className="card list">
+          {hist.map((h) => (
+            <div key={h.id} className="li">
+              <span className={`up2-dot ${h.won ? 'won' : 'lost'}`} />
+              <span className="grow" style={{ minWidth: 0 }}><span className="sb ell" style={{ display: 'block' }}>{h.name}</span><span className="xs muted">{money(h.in_value)} → {money(h.target_value)} · {pct(h.chance_ppm)}</span></span>
+              <b className={`sm ${h.won ? 'c-green' : 'c-red'}`}>{h.won ? t('Выигрыш') : t('Мимо')}</b>
+            </div>
+          ))}
         </div>
       </Sheet>
     </>
