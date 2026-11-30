@@ -105,7 +105,7 @@ export function ShopPage() {
         <Sect action={t('Все')} onAction={() => push({ name: 'style' })}>{t('Оформление профиля')}</Sect>
         <button className="card press" style={{ padding: 12 }} onClick={() => push({ name: 'style' })}>
           <div className="cos-strip">{['neon', 'flames', 'aurora', 'goldrush'].map((id) => <span key={id}><ProfileBg id={id} /></span>)}</div>
-          <div className="row between"><div className="col"><b>{t('Фоны и рамки профиля')}</b><span className="xs muted">{t('Анимации, узоры и эффекты — видят все игроки')}</span></div><span className="btn go s">{t('Смотреть')}</span></div>
+          <div className="row between"><div className="col"><b>{t('Фоны и рамки профиля')}</b><span className="xs muted">{t('За Telegram Stars · анимации и узоры, видят все игроки')}</span></div><span className="btn go s">{t('Смотреть')}</span></div>
         </button>
 
         <Sect>{t('Игровая валюта')}</Sect>

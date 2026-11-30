@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Check, Lock } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { call, errorText, haptic, toast } from '../tg';
-import { money } from '../format';
 import { t } from '../i18n';
 import { Avatar, Money, ProfileBg } from '../components';
 import { AppBar, Seg } from '../ui';
+import { useStarsBuy } from './Shop';
 import { useApp } from '../App';
 
 // Оформление профиля: фоны карточки и рамки аватара. Нажатие — примерка, покупка — сразу надевает.
@@ -16,6 +16,8 @@ export function StylePage() {
   const [busy, setBusy] = useState(false);
   const load = useCallback(() => call('app_player', { action: 'cosmetics' }).then(setD, (e) => toast(errorText(e))), []);
   useEffect(() => { load(); }, [load]);
+  // оформление продаётся только за Telegram Stars: после оплаты бот выдаёт и сразу надевает его
+  const stars = useStarsBuy(() => { load(); reload(); setPick(null); });
 
   const act = async (input: any, ok: string) => {
     if (busy) return;
@@ -29,7 +31,10 @@ export function StylePage() {
 
   return (
     <>
-      <AppBar title={t('Оформление профиля')} back={pop} />
+      <AppBar title={t('Оформление профиля')} back={pop} help={<>
+        <p>{t('Фоны и рамки покупаются за Telegram Stars — навсегда, сразу надеваются и видны всем игрокам.')}</p>
+        <p>{t('Нажми на оформление, чтобы примерить. Купленное можно снимать и надевать сколько угодно.')}</p>
+      </>} />
       <div className="page">
         <div className="card phead" style={{ minHeight: 120 }}>
           <ProfileBg id={bg} />
@@ -54,8 +59,7 @@ export function StylePage() {
               </div>
               <div className="nm ell">{t(c.name)}</div>
               <div className="ft">
-                {c.owned ? <span className="xs c-green b">{t('куплено')}</span> : <span className="sm b num">{money(c.price)}</span>}
-                {!c.owned && me.balance < c.price && <Lock size={14} className="muted" />}
+                {c.owned ? <span className="xs c-green b">{t('куплено')}</span> : <span className="sm b num">⭐ {c.stars}</span>}
               </div>
             </button>
           ))}
@@ -63,10 +67,10 @@ export function StylePage() {
 
         {pick && (
           <div className="card" style={{ position: 'sticky', bottom: 86, zIndex: 5 }}>
-            <div className="row between"><b>{t(pick.name)}</b>{!pick.owned && <span className="num b">{money(pick.price)}</span>}</div>
+            <div className="row between"><b>{t(pick.name)}</b>{!pick.owned && <span className="num b">⭐ {pick.stars}</span>}</div>
             {!pick.owned ? (
-              <button className="btn go xl w" disabled={busy || me.balance < pick.price} onClick={() => act({ action: 'buy_cosmetic', id: pick.id }, t('Куплено и надето')).then(() => setPick(null))}>
-                {me.balance < pick.price ? t('Не хватает {m}', { m: money(pick.price - me.balance) }) : t('Купить за {m}', { m: money(pick.price) })}
+              <button className="btn go xl w" disabled={stars.busy || !pick.product} onClick={() => stars.buy(pick.product)}>
+                {t('Купить за ⭐ {n}', { n: pick.stars })}
               </button>
             ) : pick.id === (pick.kind === 'bg' ? d?.bg : d?.frame) ? (
               <button className="btn ghost w" disabled={busy} onClick={() => act({ action: 'equip', id: null, kind: pick.kind }, t('Снято')).then(() => setPick(null))}>{t('Снять')}</button>

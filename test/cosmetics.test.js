@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { makeDb } from './db-shim.js';
 import * as E from '../tgcloud/lib/engine.js';
 import * as C from '../tgcloud/lib/cosmetics.js';
+import * as S from '../tgcloud/lib/stars.js';
 
 let db;
 beforeEach(async () => {
@@ -12,21 +13,36 @@ beforeEach(async () => {
   await E.ensureUser(db, { id: 1, username: 'adm' }, { admin: true });
 });
 
-test('нельзя купить без денег', async () => {
-  await assert.rejects(C.buyCosmetic(db, 2, 'goldrush'), { code: 'INSUFFICIENT_FUNDS' });
+test('оформление — только за звёзды: за деньги и напрямую в базу не купить', async () => {
+  await E.adminAdjust(db, 1, 2, 2_500_000, 'test', 'a1');
+  await assert.rejects(C.buyCosmetic(db, 2, 'neon'), { code: 'STARS_ONLY' });
+  await assert.rejects(db.run(`INSERT INTO user_cosmetics (user_id, cosmetic_id, price, created_at) VALUES (2, 'neon', 0, (SELECT now FROM v_now))`), /STARS_ONLY/);
   const v = await C.cosmeticsView(db, 2);
   assert.ok(v.items.filter((i) => i.kind === 'bg').length >= 6 && v.items.filter((i) => i.kind === 'frame').length >= 6);
+  for (const i of v.items) { assert.ok(i.stars > 0, `${i.id}: цена в звёздах`); assert.equal(i.product, 'cos_' + i.id); }
   assert.equal(v.bg, null);
+  assert.ok(!(await S.starProducts(db, 2)).some((p) => p.kind === 'cosmetic'), 'в общем магазине оформления нет');
 });
 
-test('покупка и надевание', async () => {
+test('оплата звёздами выдаёт и надевает; повторная покупка — отказ до оплаты и возврат после', async () => {
   await E.adminAdjust(db, 1, 2, 2_500_000, 'test', 'a1');
   const b0 = (await E.getUser(db, 2)).balance;
-  let v = await C.buyCosmetic(db, 2, 'neon');
-  assert.equal(v.bg, 'neon');
-  assert.equal(v.balance, b0 - 375_000);
-  await assert.rejects(C.buyCosmetic(db, 2, 'neon'), { code: 'ALREADY_OWNED' });
-  v = await C.buyCosmetic(db, 2, 'fire');
+  const inv = await S.invoiceParams(db, 2, 'cos_neon');
+  assert.equal(inv.currency, 'XTR');
+  const stars = inv.prices[0].amount;
+  assert.deepEqual(await S.precheck(db, { invoice_payload: inv.payload, from: { id: 2 }, currency: 'XTR', total_amount: stars }), { ok: true });
+  const r = await S.deliver(db, 2, { invoice_payload: inv.payload, telegram_payment_charge_id: 'ch1', total_amount: stars });
+  assert.equal(r.kind, 'cosmetic');
+  let v = await C.cosmeticsView(db, 2);
+  assert.equal(v.bg, 'neon', 'сразу надет');
+  assert.equal(v.balance, b0, 'игровые деньги не списаны');
+  await assert.rejects(S.invoiceParams(db, 2, 'cos_neon'), { code: 'ALREADY_OWNED' });
+  assert.equal((await S.precheck(db, { invoice_payload: inv.payload, from: { id: 2 }, currency: 'XTR', total_amount: stars })).ok, false);
+  const again = await S.deliver(db, 2, { invoice_payload: inv.payload, telegram_payment_charge_id: 'ch2', total_amount: stars });
+  assert.equal(again.refund, true, 'оплата уже купленного — возврат звёзд');
+  const f = await S.invoiceParams(db, 2, 'cos_fire');
+  await S.deliver(db, 2, { invoice_payload: f.payload, telegram_payment_charge_id: 'ch3', total_amount: f.prices[0].amount });
+  v = await C.cosmeticsView(db, 2);
   assert.equal(v.frame, 'fire');
   await assert.rejects(C.equipCosmetic(db, 2, 'gold'), { code: 'NOT_OWNED' });
   v = await C.equipCosmetic(db, 2, null, 'bg');

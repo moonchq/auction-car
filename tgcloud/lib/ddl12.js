@@ -182,3 +182,34 @@ export const MIGRATION_48 = [
   'CREATE INDEX IF NOT EXISTS idx_ledger_ref ON ledger (ref, user_id, kind)',
   'CREATE INDEX IF NOT EXISTS idx_ledger_kind ON ledger (kind, ref, user_id)',
 ];
+
+// 49: оформление профиля (фоны и рамки) — только за Telegram Stars.
+// У каждого оформления свой товар «cos_<id>» в star_products. Оплата (star_payments, kind 'cosmetic')
+// выдаёт оформление триггером star_pay_cos и сразу надевает его. Получить оформление можно только так:
+// cos_buy_bi требует оплаченный звёздами товар, а игровые деньги больше не списываются (price = 0).
+// Уже купленное за деньги остаётся у игроков.
+export const COSMETIC_STARS = { carbon: 25, checker: 35, neon: 50, flames: 75, galaxy: 100, aurora: 150, goldrush: 250,
+  chrome: 25, fire: 50, pulse: 75, rainbow: 100, gold: 150, legend: 250 };
+export const MIGRATION_49 = [
+  `CREATE TABLE IF NOT EXISTS star_products_v3 (
+     id TEXT PRIMARY KEY, kind TEXT NOT NULL CHECK (kind IN ('money', 'vip', 'bp', 'bpdx', 'bplvl', 'cosmetic')),
+     stars INTEGER NOT NULL CHECK (stars > 0), money INTEGER NOT NULL DEFAULT 0 CHECK (money >= 0),
+     badge TEXT, sort INTEGER NOT NULL DEFAULT 0, is_active INTEGER NOT NULL DEFAULT 1, was_stars INTEGER
+   )`,
+  'INSERT INTO star_products_v3 (id, kind, stars, money, badge, sort, is_active, was_stars) SELECT id, kind, stars, money, badge, sort, is_active, was_stars FROM star_products',
+  'DROP TABLE star_products',
+  'ALTER TABLE star_products_v3 RENAME TO star_products',
+  ...Object.entries(COSMETIC_STARS).map(([id, stars], i) => `INSERT INTO star_products (id, kind, stars, money, sort)
+     SELECT 'cos_${id}', 'cosmetic', ${stars}, 0, ${100 + i} WHERE EXISTS (SELECT 1 FROM cosmetics WHERE id = '${id}') ON CONFLICT (id) DO NOTHING`),
+  'DROP TRIGGER IF EXISTS cos_buy_bi',
+  `CREATE TRIGGER cos_buy_bi BEFORE INSERT ON user_cosmetics BEGIN
+     SELECT RAISE(ABORT, 'ITEM_UNAVAILABLE') WHERE NOT EXISTS (SELECT 1 FROM cosmetics WHERE id = NEW.cosmetic_id);
+     SELECT RAISE(ABORT, 'STARS_ONLY') WHERE NOT EXISTS (SELECT 1 FROM star_payments WHERE user_id = NEW.user_id AND kind = 'cosmetic' AND product = 'cos_' || NEW.cosmetic_id);
+     SELECT RAISE(ABORT, 'BAD_PURCHASE') WHERE NEW.price <> 0 OR NEW.created_at <> ${NOW};
+   END`,
+  `CREATE TRIGGER IF NOT EXISTS star_pay_cos AFTER INSERT ON star_payments WHEN NEW.kind = 'cosmetic' BEGIN
+     INSERT INTO user_cosmetics (user_id, cosmetic_id, price, created_at)
+       SELECT NEW.user_id, substr(NEW.product, 5), 0, ${NOW}
+       WHERE NOT EXISTS (SELECT 1 FROM user_cosmetics WHERE user_id = NEW.user_id AND cosmetic_id = substr(NEW.product, 5));
+   END`,
+];

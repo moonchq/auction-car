@@ -16,9 +16,15 @@ async function bpState(db, uid) {
   return { se, premium: pr.premium === 1, deluxe: pr.deluxe === 1, level, max: se.levels };
 }
 
-// Почему товар сейчас нельзя купить (null — можно).
-function blocker(p, u, b) {
+const SEASONAL = ['bp', 'bpdx', 'bplvl'];
+const cosId = (p) => (p?.kind === 'cosmetic' ? String(p.id).slice(4) : null);
+// оформление, которое уже есть у игрока (для проверки покупки за звёзды)
+const ownedCos = async (db, uid) => new Set((await db.all('SELECT cosmetic_id FROM user_cosmetics WHERE user_id = :u', { ':u': uid })).map((r) => r.cosmetic_id));
+
+// Почему товар сейчас нельзя купить (null — можно). own — оформление, которое уже есть у игрока.
+function blocker(p, u, b, own = new Set()) {
   if (!p || !p.is_active) return 'ITEM_UNAVAILABLE';
+  if (p.kind === 'cosmetic' && own.has(cosId(p))) return 'ALREADY_OWNED';
   if (p.kind === 'vip' && u.is_vip === 1) return 'ALREADY_VIP';
   if (['bp', 'bpdx', 'bplvl'].includes(p.kind) && !b.se) return 'BP_NO_SEASON';
   if (p.kind === 'bp' && b.premium) return 'BP_ALREADY';
@@ -28,8 +34,9 @@ function blocker(p, u, b) {
   return null;
 }
 
+// товары магазина; оформление продаётся на своей странице (cosmetics.js), поэтому здесь без него
 export async function starProducts(db, uid) {
-  const list = await db.all('SELECT * FROM star_products WHERE is_active = 1 ORDER BY sort, id');
+  const list = await db.all(`SELECT * FROM star_products WHERE is_active = 1 AND kind <> 'cosmetic' ORDER BY sort, id`);
   const u = await getUser(db, uid);
   const b = await bpState(db, uid);
   const carOf = (id) => (id ? db.get('SELECT * FROM cars WHERE id = :c', { ':c': id }) : null);
@@ -65,14 +72,16 @@ export function vipPerks(st, car = null) {
   ];
 }
 
-export function productTitle(p, se) {
+export function productTitle(p, se, cos = null) {
+  if (p.kind === 'cosmetic') return `${cos?.kind === 'frame' ? 'Рамка' : 'Фон'} «${cos?.name ?? ''}»`;
   if (p.kind === 'money') return `${money(p.money)} на баланс`;
   if (p.kind === 'vip') return 'VIP навсегда';
   if (p.kind === 'bpdx') return 'Battle Pass Делюкс';
   if (p.kind === 'bplvl') return 'Уровень Battle Pass';
   return `Премиум Battle Pass${se ? ' · ' + se.name : ''}`;
 }
-function productDescription(p, st, car) {
+function productDescription(p, st, car, cos = null) {
+  if (p.kind === 'cosmetic') return `${cos?.kind === 'frame' ? 'Анимированная рамка аватара' : 'Анимированный фон профиля'} «${cos?.name ?? ''}» навсегда. Сразу надевается, видно всем игрокам.`;
   if (p.kind === 'money') return `Игровая валюта ${APP_NAME}: ${money(p.money)} сразу на баланс.`;
   if (p.kind === 'vip') return `${car ? `${car.name} в подарок. ` : ''}Навсегда: +${st.garage_vip_bonus} мест в гараже, бонус ${money(st.daily_bonus_vip)} в 00:00 и 12:00, комиссии ниже (переводы ${st.comm_transfer_vip_bps / 100}%, рынок ${st.comm_player_vip_bps / 100}%, быстрая продажа ${st.comm_quick_vip_bps / 100}% в течение ${(st.quick_sell_window_vip_s ?? 7200) / 3600} ч).`;
   if (p.kind === 'bpdx') return `${car ? `Легендарная ${car.name} сразу в гараж + ` : ''}${DELUXE_LEVELS} уровней Battle Pass. Только для владельцев премиума.`;
@@ -84,17 +93,18 @@ function productDescription(p, st, car) {
 export async function invoiceParams(db, uid, productId) {
   const p = await db.get('SELECT * FROM star_products WHERE id = :p', { ':p': String(productId ?? '') });
   const b = await bpState(db, uid);
-  const why = blocker(p, await getUser(db, uid), b);
+  const why = blocker(p, await getUser(db, uid), b, await ownedCos(db, uid));
   if (why) throw new GameError(why);
   const st = await settings(db);
+  const cos = p.kind === 'cosmetic' ? await db.get('SELECT * FROM cosmetics WHERE id = :i', { ':i': cosId(p) }) : null;
   const carId = p.kind === 'bp' ? b.se?.prem_car_id : p.kind === 'bpdx' ? b.se?.dx_car_id : p.kind === 'vip' ? st.vip_car_id : null;
   const car = carId ? await db.get('SELECT name FROM cars WHERE id = :c', { ':c': carId }) : null;
   return {
-    title: productTitle(p, b.se).slice(0, 32),
-    description: productDescription(p, st, car).slice(0, 255),
+    title: productTitle(p, b.se, cos).slice(0, 32),
+    description: productDescription(p, st, car, cos).slice(0, 255),
     payload: `st:${p.id}:${uid}:${b.se?.id ?? 0}`,
     currency: 'XTR',
-    prices: [{ label: productTitle(p, b.se).slice(0, 32), amount: p.stars }],
+    prices: [{ label: productTitle(p, b.se, cos).slice(0, 32), amount: p.stars }],
   };
 }
 
@@ -105,7 +115,7 @@ function parsePayload(s) {
 
 const WHY = {
   ALREADY_VIP: 'VIP у тебя уже есть.', BP_ALREADY: 'Премиум этого сезона у тебя уже есть.', BP_NO_SEASON: 'Сезон Battle Pass сейчас не идёт.',
-  BP_NEED_PREMIUM: 'Делюкс доступен только после покупки премиума.', BP_DELUXE_ALREADY: 'Делюкс уже куплен.', BP_MAX_LEVEL: 'Все уровни уже открыты.',
+  ALREADY_OWNED: 'Это оформление у тебя уже есть.', BP_NEED_PREMIUM: 'Делюкс доступен только после покупки премиума.', BP_DELUXE_ALREADY: 'Делюкс уже куплен.', BP_MAX_LEVEL: 'Все уровни уже открыты.',
 };
 
 // pre_checkout_query: последний шанс отказать до списания звёзд.
@@ -115,7 +125,7 @@ export async function precheck(db, q) {
   const p = await db.get('SELECT * FROM star_products WHERE id = :p', { ':p': pl.product });
   if (!p || p.stars !== Number(q.total_amount)) return { ok: false, error: 'Цена изменилась — открой магазин заново.' };
   const b = await bpState(db, pl.uid);
-  const why = blocker(p, await getUser(db, pl.uid), b);
+  const why = blocker(p, await getUser(db, pl.uid), b, await ownedCos(db, pl.uid));
   if (why) return { ok: false, error: WHY[why] ?? 'Товар сейчас недоступен.' };
   if (['bp', 'bpdx', 'bplvl'].includes(p.kind) && b.se.id !== pl.season) return { ok: false, error: 'Сезон Battle Pass сменился — открой магазин заново.' };
   return { ok: true };
@@ -134,9 +144,9 @@ export async function deliver(db, uid, sp) {
   let kind = p?.kind ?? 'refund', amount = p?.kind === 'money' ? p.money : 0, season = null;
   if (p && p.kind !== 'money') {
     const b = await bpState(db, uid);
-    const why = blocker({ ...p, is_active: 1 }, await getUser(db, uid), b);
-    if (why || (p.kind !== 'vip' && b.se.id !== pl.season)) kind = 'refund';
-    else if (p.kind !== 'vip') season = b.se.id;
+    const why = blocker({ ...p, is_active: 1 }, await getUser(db, uid), b, await ownedCos(db, uid));
+    if (why || (SEASONAL.includes(p.kind) && b.se.id !== pl.season)) kind = 'refund';
+    else if (SEASONAL.includes(p.kind)) season = b.se.id;
   }
   await db.run(`INSERT INTO star_payments (charge_id, user_id, product, kind, stars, money, season, created_at)
     VALUES (:c, :u, :p, :k, :s, :m, :se, ${NOW}) ON CONFLICT (charge_id) DO NOTHING`,
@@ -144,7 +154,8 @@ export async function deliver(db, uid, sp) {
   const col = kind === 'bp' ? 'prem_car_id' : kind === 'bpdx' ? 'dx_car_id' : null;
   const car = col ? await db.get(`SELECT c.* FROM bp_seasons s JOIN cars c ON c.id = s.${col} WHERE s.id = :s`, { ':s': season })
     : kind === 'vip' ? await db.get(`SELECT c.* FROM cars c WHERE c.id = (SELECT v FROM settings WHERE k = 'vip_car_id')`) : null;
-  return { product: p?.id, kind, money: kind === 'money' ? amount : 0, stars, refund: kind === 'refund', charge, car };
+  const cos = kind === 'cosmetic' ? await db.get('SELECT * FROM cosmetics WHERE id = :i', { ':i': cosId(p) }) : null;
+  return { product: p?.id, kind, money: kind === 'money' ? amount : 0, stars, refund: kind === 'refund', charge, car, cosmetic: cos };
 }
 
 export function deliveredText(r) {
@@ -154,6 +165,7 @@ export function deliveredText(r) {
   if (r.kind === 'bp') return `🏆 <b>Премиум Battle Pass открыт!</b>${r.car ? ` Машина <b>${r.car.name}</b> уже в гараже.` : ''} Забирай премиум-награды в разделе Battle Pass.`;
   if (r.kind === 'bpdx') return `💎 <b>Делюкс открыт:</b> +${DELUXE_LEVELS} уровней Battle Pass!${r.car ? ` Легендарная <b>${r.car.name}</b> уже в гараже.` : ''}`;
   if (r.kind === 'bplvl') return '⬆️ <b>Уровень Battle Pass открыт!</b> Забери награду.';
+  if (r.kind === 'cosmetic') return `✨ <b>${r.cosmetic?.kind === 'frame' ? 'Рамка' : 'Фон'} «${r.cosmetic?.name ?? ''}»</b> твой и уже надет — его видят все игроки.`;
   return `💰 <b>+${money(r.money)}</b> на баланс. Спасибо за покупку!`;
 }
 
