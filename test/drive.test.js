@@ -83,7 +83,7 @@ test('брошенный заезд: ставка сгорает, новый с�
 test('вызов: автор едет первым, соперник — против его времени; банк победителю; занятый вызов возвращает залог', async () => {
   const uc = await give(2, 8), uc3 = await give(3, 16), uc4 = await give(4, 16);
   const h = await R.driveStart(db, 2, { mode: 'host', carId: uc, track: 'rally', stake: 2000, opId: op() });
-  await tick(60);
+  await tick(200); // запас: трасса из прогноза может быть длинной, а финиш раньше времени заезда отклоняется (TOO_FAST)
   const hf = await R.driveFinish(db, 2, { driveId: h.id, inputs: play(h).inputs });
   assert.equal(hf.race.status, 'open');
   assert.equal(await bal(2), 73_000);
@@ -93,7 +93,7 @@ test('вызов: автор едет первым, соперник — про�
   assert.equal(g.rival.inputs.length, play(h).inputs.length, 'призрак автора');
   const g4 = await R.driveStart(db, 4, { mode: 'guest', carId: uc4, raceId: hf.race.id, opId: op() });
   await assert.rejects(R.driveStart(db, 2, { mode: 'guest', carId: uc, raceId: hf.race.id, opId: op() }), { code: 'SELF_RACE' });
-  await tick(60);
+  await tick(200); // запас: трасса из прогноза может быть длинной, а финиш раньше времени заезда отклоняется (TOO_FAST)
   const gf = await R.driveFinish(db, 3, { driveId: g.id, inputs: play(g, 0.6).inputs });
   assert.equal(gf.race.status, 'done');
   const w = gf.race.winner_id;
@@ -102,7 +102,7 @@ test('вызов: автор едет первым, соперник — про�
   assert.equal(f4.race, null);
   assert.equal(await bal(4), 75_000, 'вызов уже принят — залог вернулся');
   const c = await R.driveStart(db, 2, { mode: 'host', carId: uc, track: 'drag', stake: 500, opId: op() });
-  await tick(60);
+  await tick(200); // запас: трасса из прогноза может быть длинной, а финиш раньше времени заезда отклоняется (TOO_FAST)
   const cf = await R.driveFinish(db, 2, { driveId: c.id, inputs: play(c).inputs });
   const b2 = await bal(2);
   await G.raceCancel(db, 2, cf.race.id);
