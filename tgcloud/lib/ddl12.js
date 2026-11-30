@@ -220,3 +220,9 @@ export const MIGRATION_50 = [
   'DROP TRIGGER IF EXISTS tuning_buys_bi',
   TUNE_BI(LEVEL_PCT, MIN_STEP),
 ];
+
+// 51: индекс машин игроков по модели — «сколько выдано» (эксклюзивы, каталог в админке) и «есть ли у игрока
+// эта модель» (коллекция в прогрессе) читают несколько строк, а не все машины всех игроков.
+export const MIGRATION_51 = [
+  'CREATE INDEX IF NOT EXISTS idx_uc_car ON user_cars (car_id, user_id)',
+];

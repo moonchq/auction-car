@@ -102,7 +102,9 @@ async function handler(db, uid, input, extra) {
   // ---------- каталог ----------
   if (a === 'catalog') {
     return {
-      cars: await db.all('SELECT c.*, (SELECT count(*) FROM user_cars u WHERE u.car_id = c.id) AS issued FROM cars c ORDER BY c.price DESC'),
+      // выдано экземпляров — одной группировкой, а не подзапросом на каждую машину (лимит прочитанных строк платформы)
+      cars: await db.all(`SELECT c.*, COALESCE(u.n, 0) AS issued FROM cars c
+        LEFT JOIN (SELECT car_id, count(*) AS n FROM user_cars GROUP BY car_id) u ON u.car_id = c.id ORDER BY c.price DESC`),
       containers: await db.all('SELECT c.*, m.flag, m.base_price FROM containers c LEFT JOIN container_meta m ON m.container_id = c.id ORDER BY c.id'),
       pools: await db.all('SELECT * FROM container_cars'),
       images: await db.all('SELECT kind, ref_id, v FROM images'),

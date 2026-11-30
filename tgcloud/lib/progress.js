@@ -72,10 +72,18 @@ export async function progressView(db, uid, { full = true } = {}) {
   const lv = levelOf(xpOf(s));
   if (!full) return { ...lv };
   const total = (await db.get('SELECT count(*) AS n FROM cars WHERE is_active = 1')).n;
-  const byContainer = await db.all(`SELECT ct.id, ct.name, ct.emoji, count(DISTINCT cc.car_id) AS total,
-      count(DISTINCT CASE WHEN EXISTS (SELECT 1 FROM user_cars uc WHERE uc.user_id = :u AND uc.car_id = cc.car_id) THEN cc.car_id END) AS got
-    FROM containers ct JOIN container_cars cc ON cc.container_id = ct.id JOIN cars c ON c.id = cc.car_id AND c.is_active = 1
-    WHERE ct.is_enabled = 1 GROUP BY ct.id ORDER BY ct.id`, { ':u': uid });
+  // коллекция по контейнерам: два простых списка и подсчёт здесь — соединение таблиц друг с другом
+  // упиралось в лимит прочитанных строк платформы
+  const mine = new Set((await db.all('SELECT DISTINCT car_id FROM user_cars WHERE user_id = :u', { ':u': uid })).map((r) => r.car_id));
+  const pool = await db.all(`SELECT ct.id, ct.name, ct.emoji, cc.car_id FROM containers ct
+    JOIN container_cars cc ON cc.container_id = ct.id JOIN cars c ON c.id = cc.car_id
+    WHERE ct.is_enabled = 1 AND c.is_active = 1 ORDER BY ct.id`);
+  const byId = new Map();
+  for (const r of pool) {
+    const x = byId.get(r.id) ?? { id: r.id, name: r.name, emoji: r.emoji, cars: new Set() };
+    x.cars.add(r.car_id); byId.set(r.id, x);
+  }
+  const byContainer = [...byId.values()].map(({ cars, ...x }) => ({ ...x, total: cars.size, got: [...cars].filter((c) => mine.has(c)).length }));
   const auctions = await db.all(`SELECT a.id, a.current_bid, a.ended_at, c.name AS car, c.rarity, ct.name AS container FROM auctions a
     LEFT JOIN cars c ON c.id = a.car_id LEFT JOIN containers ct ON ct.id = a.container_id
     WHERE a.leader_id = :u AND a.status = 'won' ORDER BY a.id DESC LIMIT 10`, { ':u': uid });
