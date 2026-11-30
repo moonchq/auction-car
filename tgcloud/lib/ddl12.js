@@ -139,7 +139,7 @@ export const MIGRATION_45 = catalogSync({ band: true });
 // 5/8/12/18/27 % стоимости машины, не меньше $1 000. Уже купленные уровни сохраняются.
 export const MIGRATION_46 = [
   'DROP TRIGGER IF EXISTS tuning_buys_bi',
-  TUNE_BI(LEVEL_PCT, MIN_STEP),
+  TUNE_BI([5, 8, 12, 18, 27], 1000),
 ];
 
 // 47: апгрейдер 2.0 — к машинам можно доплатить деньгами (cash), чтобы поднять шанс.
@@ -212,4 +212,11 @@ export const MIGRATION_49 = [
        SELECT NEW.user_id, substr(NEW.product, 5), 0, ${NOW}
        WHERE NOT EXISTS (SELECT 1 FROM user_cosmetics WHERE user_id = NEW.user_id AND cosmetic_id = substr(NEW.product, 5));
    END`,
+];
+
+// 50: тюнинг в 2 раза дешевле — 2,5/4/6/9/13,5 % цены машины за ступень, не меньше $500 (lib/tune.js).
+// Уже купленные ступени не меняются, деньги за них не пересчитываются.
+export const MIGRATION_50 = [
+  'DROP TRIGGER IF EXISTS tuning_buys_bi',
+  TUNE_BI(LEVEL_PCT, MIN_STEP),
 ];
