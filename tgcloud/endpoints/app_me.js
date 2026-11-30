@@ -21,6 +21,10 @@ export default endpoint(async (db, uid, input) => {
       `SELECT u.id, u.username, u.first_name, u.photo_url, r.created_at FROM referrals r JOIN users u ON u.id = r.invited_id
        WHERE r.inviter_id = :u ORDER BY r.created_at DESC LIMIT 100`, { ':u': uid });
     return { list, link: `https://t.me/${BOT_USERNAME}?start=ref_${uid}`, app_link: `https://t.me/${BOT_USERNAME}?startapp=ref_${uid}` };
+  } else if (a === 'balance') {
+    // лёгкий запрос для шапки Mini App: баланс меняется и без действий игрока (возврат перебитой ставки, итог вызова, перевод)
+    const u = await db.get('SELECT balance FROM users WHERE id = :u', { ':u': uid });
+    return { balance: u?.balance ?? 0 };
   } else if (a === 'progress') {
     return progressView(db, uid);
   } else if (a !== 'get') throw new GameError('BAD_INPUT');

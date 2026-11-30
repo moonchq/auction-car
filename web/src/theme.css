@@ -415,3 +415,10 @@ body { font: 15px/1.45 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sa
 .up3.won .up4-go:not(:disabled) { animation: none; }
 @media (prefers-reduced-motion: reduce) { .up4-rays, .up4-sparks i, .up3.lost .up4-wheel, .up2-arrow.kick { animation: none !important; } }
 .up4-car { width: 54%; border-radius: 12px; overflow: hidden; }
+/* апгрейдер: высота экрана для старых WebView без dvh, точки истории — под колесом */
+.up3 { height: calc(100vh - 150px - env(safe-area-inset-bottom)); }
+@supports (height: 100dvh) { .up3 { height: calc(100dvh - 150px - env(safe-area-inset-bottom)); } }
+.up3-wheel { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
+.up4-wheel { width: min(58vw, 30vh, 230px); }
+@supports (height: 100dvh) { .up4-wheel { width: min(58vw, 30dvh, 230px); } }
+.up3-hist { position: static; padding: 6px 10px; }

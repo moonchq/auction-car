@@ -64,6 +64,23 @@ export function App() {
     reload();
   }, [reload]);
 
+  // Баланс в шапке всегда свежий: после каждого действия с деньгами, при возврате в приложение
+  // и раз в 5 секунд, пока приложение открыто (возвраты ставок, итоги вызовов, переводы от друзей).
+  useEffect(() => {
+    let busy = false, timer: any = 0;
+    const pull = async () => {
+      if (busy || document.visibilityState !== 'visible') return;
+      busy = true;
+      try { const r = await call('app_me', { action: 'balance' }); setMe((m: any) => (m && m.balance !== r.balance ? { ...m, balance: r.balance } : m)); } catch { /* сеть */ }
+      busy = false;
+    };
+    const soon = () => { clearTimeout(timer); timer = setTimeout(pull, 350); };
+    const iv = setInterval(pull, 5000);
+    window.addEventListener('money-changed', soon);
+    document.addEventListener('visibilitychange', soon);
+    return () => { clearInterval(iv); clearTimeout(timer); window.removeEventListener('money-changed', soon); document.removeEventListener('visibilitychange', soon); };
+  }, []);
+
   const setTab = useCallback((x: Tab) => { setStack([]); setTabState(x); window.scrollTo({ top: 0 }); select(); }, []);
   const push = useCallback((r: Route) => { setStack((s) => [...s, r]); window.scrollTo({ top: 0 }); }, []);
   const pop = useCallback(() => setStack((s) => s.slice(0, -1)), []);

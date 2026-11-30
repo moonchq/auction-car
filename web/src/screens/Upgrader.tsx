@@ -16,7 +16,6 @@ import { t } from '../i18n';
 const pct = (ppm: number) => (ppm / 10_000).toFixed(ppm >= 100_000 ? 1 : 2).replace('.', ',') + '%';
 const MULTS = [1.5, 2, 3, 5, 10];
 const CASH = [0, 0.25, 0.5, 1];
-const SPIN_MS = 6200;
 
 export function Upgrader() {
   const { me, reload, setTab, pop } = useApp();
@@ -28,6 +27,7 @@ export function Upgrader() {
   const [pick, setPick] = useState(false);
   const [mine, setMine] = useState(false);
   const [histOpen, setHistOpen] = useState(false);
+  const [slide, setSlide] = useState<number | null>(null); // значение ползунка, пока его тянут
   const [f, setF] = useState<CarF>(F0);
   const [tf, setTf] = useState<CarF>({ ...F0, sort: 'cheap' });
   const [angle, setAngle] = useState(0);
@@ -51,7 +51,9 @@ export function Upgrader() {
     const h = setTimeout(() => call('app_garage', { action: 'up_targets', items: sel, cash }).then((r: any) => {
       if (!live) return;
       setTg(r);
-      setTarget((cur: any) => (cur && r.targets.find((c: any) => c.id === cur.id)) || null);
+      // выбранная цель остаётся; если она стала дешевле ставки (добавили доплату) — ближайшая по шансу
+      setTarget((cur: any) => !cur ? null : r.targets.find((c: any) => c.id === cur.id)
+        ?? (r.targets.length ? r.targets.reduce((a: any, c: any) => (Math.abs(c.chance_ppm - cur.chance_ppm) < Math.abs(a.chance_ppm - cur.chance_ppm) ? c : a)) : null));
     }, (e) => toast(errorText(e))), 150);
     return () => { live = false; clearTimeout(h); };
   }, [sel, cash]);
@@ -75,30 +77,53 @@ export function Upgrader() {
   const spin = async () => {
     if (!target || spinning) return;
     setSpinning(true); setRes(null);
-    let r: any;
-    try { r = await call('app_garage', { action: 'up_spin', items: sel, target: target.id, cash, clientId: clientId() }); }
-    catch (e) { haptic('error'); toast(errorText(e)); setSpinning(false); return; }
-    const a0 = angle, a1 = Math.ceil(a0 / 360) * 360 + 360 * 7 - (r.roll / 1_000_000) * 360;
-    const t0 = performance.now();
-    let lastTick = Math.floor(a0 / 9), lastSound = 0;
     fx.engine();
-    const ease = (x: number) => 1 - Math.pow(1 - x, 4.2);
-    const frame = (now: number) => {
-      const k = Math.min(1, (now - t0) / SPIN_MS), a = a0 + (a1 - a0) * ease(k);
-      if (wheel.current) wheel.current.style.transform = `rotate(${a}deg)`;
+    // разгон сразу по нажатию: колесо крутится с постоянной скоростью, пока сервер бросает число
+    const V = 0.75; // градусов в миллисекунду
+    let a = angle, last = performance.now(), lastTick = Math.floor(a / 9), lastSound = 0, stop: null | { a0: number; a1: number; t0: number; T: number } = null, r: any = null;
+    const P = 3.2; // торможение: 1 − (1 − k)^P, начальная скорость совпадает с V — без рывка
+    const ease = (x: number) => 1 - Math.pow(1 - x, P);
+    const tickAt = (now: number, slow: boolean) => {
       const tk = Math.floor(a / 9);
-      if (tk !== lastTick) {
-        lastTick = tk;
-        if (arrow.current) { arrow.current.classList.remove('kick'); void arrow.current.offsetWidth; arrow.current.classList.add('kick'); }
-        if (now - lastSound > 45) { lastSound = now; fx.tick(); if (k > 0.55) select(); }
+      if (tk === lastTick) return;
+      lastTick = tk;
+      if (arrow.current) { arrow.current.classList.remove('kick'); void arrow.current.offsetWidth; arrow.current.classList.add('kick'); }
+      if (now - lastSound > 45) { lastSound = now; fx.tick(); if (slow) select(); }
+    };
+    const frame = (now: number) => {
+      if (!stop) a += V * (now - last);
+      else {
+        const k = Math.min(1, (now - stop.t0) / stop.T);
+        a = stop.a0 + (stop.a1 - stop.a0) * ease(k);
+        if (k >= 1) {
+          if (wheel.current) wheel.current.style.transform = `rotate(${stop.a1}deg)`;
+          setAngle(stop.a1); setSpinning(false);
+          if (!r) return; // ошибка сервера — колесо просто остановилось, ставка не списана
+          setRes(r);
+          if (r.won) { haptic('success'); fx.reveal(r.car.rarity); } else { haptic('error'); fx.error(); }
+          setSel([]); setTarget(null); setCashK(0); load(); loadHist(); reload();
+          return;
+        }
       }
-      if (k < 1) { requestAnimationFrame(frame); return; }
-      setAngle(a1);
-      setSpinning(false); setRes(r);
-      if (r.won) { haptic('success'); fx.reveal(r.car.rarity); } else { haptic('error'); fx.error(); }
-      setSel([]); setTarget(null); setCashK(0); load(); loadHist(); reload();
+      last = now;
+      if (wheel.current) wheel.current.style.transform = `rotate(${a}deg)`;
+      tickAt(now, !!stop && (now - stop.t0) / stop.T > 0.5);
+      requestAnimationFrame(frame);
     };
     requestAnimationFrame(frame);
+    try { r = await call('app_garage', { action: 'up_spin', items: sel, target: target.id, cash, clientId: clientId() }); }
+    catch (e) {
+      // ошибка — колесо мягко останавливается на месте, ставка не списана
+      haptic('error'); toast(errorText(e));
+      r = null;
+      stop = { a0: a, a1: a + 120, t0: performance.now(), T: (P * 120) / V };
+      return;
+    }
+    // остановка: не меньше 4 оборотов от текущего положения, выпавшее число — под стрелкой (сверху)
+    const want = -(r.roll / 1_000_000) * 360;
+    let a1 = Math.ceil((a + 360 * 4 - want) / 360) * 360 + want;
+    if (a1 - a < 360 * 4) a1 += 360;
+    stop = { a0: a, a1, t0: performance.now(), T: (P * (a1 - a)) / V };
   };
 
   if (!g) return <><AppBar title={t('Апгрейдер')} back={pop} /><div className="page" /></>;
@@ -153,7 +178,8 @@ export function Upgrader() {
               <div className="up4-txt"><span className="xs muted">{t('Получишь')}</span><b className="sm num ell">{target ? money(target.price) : t('Выбрать')}</b><span className="xs faint ell">{target ? target.name : t('машина дороже')}</span></div>
             </button>
           </div>
-          <input type="range" className="up2-range" min={lo} max={hi || 1} step={1000} value={chance || lo} disabled={spinning || !tg?.targets?.length || tg.targets.length < 2} onChange={(e) => byChance(Number(e.target.value))} />
+          <input type="range" className="up2-range" min={lo} max={hi || 1} step={1} value={slide ?? (target?.chance_ppm ?? lo)} disabled={spinning || !tg?.targets?.length || tg.targets.length < 2}
+            onChange={(e) => { const v = Number(e.target.value); setSlide(v); byChance(v); }} onPointerUp={() => setSlide(null)} onTouchEnd={() => setSlide(null)} onBlur={() => setSlide(null)} />
           <div className="up3-chips">
             {MULTS.map((m) => <button key={m} className="chip" disabled={spinning || !tg?.targets?.length} onClick={() => byMult(m)}>×{String(m).replace('.', ',')}</button>)}
           </div>

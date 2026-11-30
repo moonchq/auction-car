@@ -101,7 +101,15 @@ export function errorText(e: any): string {
   return t('Ошибка соединения. Попробуй ещё раз.');
 }
 
+// после любого действия, которое может изменить деньги, шапка перечитывает баланс (App.tsx слушает событие)
+const READ_ONLY = new Set(['list', 'get', 'state', 'catalog', 'top', 'history', 'progress', 'balance', 'tune', 'car', 'up_targets', 'up_history', 'replay', 'referrals', 'friends']);
 export function call<T = any>(name: string, input: Record<string, unknown> = {}): Promise<T> {
+  const p = rawCall<T>(name, input);
+  const act = String(input.action ?? 'get');
+  if (!READ_ONLY.has(act)) p.then(() => window.dispatchEvent(new Event('money-changed')), () => {});
+  return p;
+}
+function rawCall<T = any>(name: string, input: Record<string, unknown> = {}): Promise<T> {
   return new Promise((resolve, reject) => {
     const s = tg?.Serverless;
     // свой сервер: тот же вызов — POST /api/<имя>, initData в заголовке (сервер проверяет подпись бота)
