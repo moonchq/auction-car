@@ -3,6 +3,7 @@
 import { db, api, EndpointError } from 'sdk';
 import { migrate, audit } from '../lib/engine.js';
 import { OPERATOR_ID, MINI_APP_URL, APP_NAME } from '../lib/config.js';
+import { resetPlayers } from '../lib/reset.js';
 
 // JSON → base64 (без Buffer и btoa: в среде платформы их может не быть)
 function b64json(v) {
@@ -99,6 +100,12 @@ export default async function (input, ctx) {
       for (const o of objs.filter((x) => x.type === 'view')) await db.run(`DROP VIEW IF EXISTS "${o.name}"`);
       for (const o of objs.filter((x) => x.type === 'table')) await db.run(`DROP TABLE IF EXISTS "${o.name}"`);
       return { dropped: objs.length, applied: await migrate(db) };
+    }
+    // сброс игры: данные игроков удаляются, каталог и настройки остаются (lib/reset.js).
+    // keep — id машин игроков (user_cars), которые остаются с тюнингом; drop — id аккаунтов, которые удаляются целиком.
+    case 'reset_players': {
+      if (input.confirm !== 'RESET_PLAYERS') throw new EndpointError('Confirm required', { code: 'CONFIRM' });
+      return resetPlayers(db, { keep: Array.isArray(input.keep) ? input.keep : [], dropUsers: Array.isArray(input.drop) ? input.drop : [] });
     }
     case 'stats':
       return {

@@ -90,10 +90,12 @@ export async function ensureUser(db, tg, { admin = false, ref = null } = {}) {
        VALUES (:id, :u, :f, :p, :a, ${NOW}, ${NOW}, (SELECT id FROM users WHERE id = :r AND id > 0 AND id <> :id))
        ON CONFLICT (id) DO NOTHING`,
       { ':id': id, ':u': username, ':f': first, ':p': photo, ':a': admin ? 1 : 0, ':r': Number.isSafeInteger(r) ? r : null });
-  } else if (u.username !== username || u.first_name !== first || (photo && u.photo_url !== photo) || (admin && !u.is_admin)) {
+  } else if (((username || first) && (u.username !== username || u.first_name !== first)) || (photo && u.photo_url !== photo) || (admin && !u.is_admin)) {
+    // имя от Telegram приходит всегда; запрос без ника и имени (служебный) сохранённые не затирает
     await db.run(
-      `UPDATE users SET username = :u, first_name = :f, photo_url = COALESCE(:p, photo_url), is_admin = MAX(is_admin, :a), last_seen = ${NOW} WHERE id = :id`,
-      { ':id': id, ':u': username, ':f': first, ':p': photo, ':a': admin ? 1 : 0 });
+      `UPDATE users SET username = CASE WHEN :keep THEN username ELSE :u END, first_name = CASE WHEN :keep THEN first_name ELSE :f END,
+         photo_url = COALESCE(:p, photo_url), is_admin = MAX(is_admin, :a), last_seen = ${NOW} WHERE id = :id`,
+      { ':id': id, ':u': username, ':f': first, ':p': photo, ':a': admin ? 1 : 0, ':keep': username || first ? 0 : 1 });
   } else {
     await db.run(`UPDATE users SET last_seen = ${NOW} WHERE id = :id AND last_seen < ${NOW} - 60`, { ':id': id });
   }
