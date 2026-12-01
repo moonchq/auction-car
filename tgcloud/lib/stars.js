@@ -61,7 +61,7 @@ export function vipPerks(st, car = null) {
   const pct = (bps) => `${bps / 100}%`;
   const hours = (s) => (s >= 3600 ? `${s / 3600} ч` : `${Math.round(s / 60)} мин`);
   return [
-    ...(car ? [['car', `${car.name} в подарок`, 'эпическая машина сразу в гараж']] : []),
+    ...(car ? [['car', `${car.name} в подарок`, `${({ mystic: 'мистическая', mythic: 'легендарная', epic: 'эпическая', rare: 'редкая' })[car.rarity] ?? ''} машина${car.exclusive ? ', эксклюзив — только за VIP' : ''}, сразу в гараж`]] : []),
     ['garage', `+${st.garage_vip_bonus} мест в гараже`, `до ${st.garage_max + st.garage_vip_bonus} машин вместо ${st.garage_max}`],
     ['bonus', `Бонус ${money(st.daily_bonus_vip)} вместо ${money(st.daily_bonus)}`, `в 00:00 и 12:00 (МСК), пока на балансе меньше ${money(st.bonus_cap_vip)} (без VIP — ${money(st.bonus_cap)})`],
     ['quick', `Быстрая продажа — ${pct(st.comm_quick_vip_bps)} вместо ${pct(st.comm_quick_bps)}`, `${hours(st.quick_sell_window_vip_s ?? st.quick_sell_window_s)} после выигрыша вместо ${hours(st.quick_sell_window_s)}`],

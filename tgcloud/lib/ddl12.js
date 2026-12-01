@@ -226,3 +226,21 @@ export const MIGRATION_50 = [
 export const MIGRATION_51 = [
   'CREATE INDEX IF NOT EXISTS idx_uc_car ON user_cars (car_id, user_id)',
 ];
+
+// 52: подарок за VIP — эксклюзивная легендарная BMV M5 F90 Competition (id 990, №990), только за VIP:
+// её нет ни в одном контейнере (каталог держит такие машины неактивными — не выпадает и не берётся в апгрейдере).
+// Заводские характеристики F90 Competition: 625 л.с., 0–100 за 3,3 с, 305 км/ч. Цена — в коридоре легендарных.
+// Игроки с VIP, у которых её ещё нет, получают её сразу. Обычная BMV M5 (id 14) остаётся в контейнере.
+export const VIP_CAR_990 = { id: 990, code: 990, name: 'BMV M5 F90 Competition', power: 625, accel_x100: 330, max_speed: 305, handling: 74, reliability: 86, price: 220_000, color: '#1d4f91' };
+export const MIGRATION_52 = [
+  `INSERT INTO cars (id, name, country, rarity, max_speed, accel_x100, power, handling, reliability, price, color, body, is_active, code, factory, exclusive, edition)
+     SELECT ${VIP_CAR_990.id}, '${VIP_CAR_990.name}', COALESCE((SELECT country FROM cars WHERE id = 14), 'Германия'), 'mythic',
+       ${VIP_CAR_990.max_speed}, ${VIP_CAR_990.accel_x100}, ${VIP_CAR_990.power}, ${VIP_CAR_990.handling}, ${VIP_CAR_990.reliability}, ${VIP_CAR_990.price},
+       '${VIP_CAR_990.color}', 'sedan', 0, ${VIP_CAR_990.code}, (SELECT factory FROM cars WHERE id = 14), 1, NULL
+     WHERE NOT EXISTS (SELECT 1 FROM cars WHERE id = ${VIP_CAR_990.id})`,
+  `UPDATE settings SET v = ${VIP_CAR_990.id} WHERE k = 'vip_car_id'`,
+  `INSERT INTO car_grants (op_id, user_id, car_id, source, created_at)
+     SELECT 'vipcar990:' || id, id, ${VIP_CAR_990.id}, 'shop', ${NOW} FROM users
+     WHERE is_vip = 1 AND NOT EXISTS (SELECT 1 FROM user_cars WHERE user_id = users.id AND car_id = ${VIP_CAR_990.id})
+       AND NOT EXISTS (SELECT 1 FROM car_grants WHERE op_id = 'vipcar990:' || users.id)`,
+];
