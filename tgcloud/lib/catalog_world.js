@@ -9,7 +9,7 @@ const BRAND = {
   Ford: 'Forde', Chevrolet: 'Chevrolay', Dodge: 'Dodje', Jeep: 'Jip', RAM: 'RAMM', GMC: 'GMS', Tesla: 'Tezla', Chrysler: 'Chrisler', Buick: 'Buik',
   Cadillac: 'Kadillac', Lincoln: 'Linkoln', Shelby: 'Shelbi', Hennessey: 'Henessi',
   Fiat: 'Fiatt', 'Alfa Romeo': 'Alpha Romio', Lancia: 'Lanchia', Abarth: 'Abart', Maserati: 'Mazerati', Ferrari: 'Ferari', Lamborghini: 'Lamborgini', Pagani: 'Pagany',
-  Lada: 'Lado', UAZ: 'UAS', GAZ: 'GAS', Moskvich: 'Moskvych', Aurus: 'Aurous', Marussia: 'Marusya', ZIL: 'Zill', VAZ: 'VAS', ZIS: 'ZYS', Kamaz: 'Kamas', ZAZ: 'ZAS',
+  Lada: 'Lado', Austin: 'Ostin', UAZ: 'UAS', GAZ: 'GAS', Moskvich: 'Moskvych', Aurus: 'Aurous', Marussia: 'Marusya', ZIL: 'Zill', VAZ: 'VAS', ZIS: 'ZYS', Kamaz: 'Kamas', ZAZ: 'ZAS',
   BYD: 'BYDD', Geely: 'Jeely', Chery: 'Cherri', Jetour: 'Jetur', Haval: 'Havall', 'Great Wall': 'Grate Wall', Changan: 'Changann', Omoda: 'Omodo', Exeed: 'Exid',
   MG: 'EM-G', Wuling: 'Wulin', Tank: 'Tanc', 'Li Auto': 'Li Avto', NIO: 'Neo', Xpeng: 'Xpen', Hongqi: 'Hongchi', Zeekr: 'Zeekar', Xiaomi: 'Xiaomy',
   Denza: 'Denzza', Yangwang: 'Yanvang',
@@ -47,6 +47,9 @@ export const WORLD = {
     ['Mitsubishi Lancer Evolution X', 'rare', 291, 'sedan', 34995], ['Subaru BRZ', 'rare', 228, 'coupe', 30195], ['Lexus LC 500', 'epic', 471, 'coupe', 99350, 6],
     ['Nissan GT-R', 'epic', 565, 'super', 121090], ['Honda NSX', 'epic', 600, 'super', 171495], ['Toyota Century', 'epic', 406, 'suv', 170000],
     ['Lexus LFA', 'mythic', 553, 'super', 375000, 7], ['Nissan GT-R Nismo', 'mythic', 600, 'super', 221090, 8],
+    // добавлены (миграция 56)
+    ['Toyota Supra A80', 'rare', 320, 'coupe', 120000, 250], ['Nissan Skyline GT-R R34', 'epic', 280, 'coupe', 300000, 251], ['Mazda RX-7', 'rare', 280, 'coupe', 70000, 252],
+    ['Honda S2000', 'common', 240, 'roadster', 50000, 253],
   ] },
   2: { flag: 'de', country: 'Германия', base: 101, cars: [
     ['Volkswagen Golf', 'common', 150, 'hatch', 28000, 9], ['Volkswagen Polo', 'common', 95, 'hatch', 22000, 10], ['Volkswagen Tiguan', 'common', 150, 'suv', 30000, 11],
@@ -66,6 +69,9 @@ export const WORLD = {
     ['Porsche Macan', 'rare', 261, 'suv', 63000], ['Porsche Cayenne', 'rare', 348, 'suv', 85000], ['BMW M5', 'epic', 717, 'sedan', 120000, 14],
     ['Porsche 911 Turbo S', 'epic', 640, 'coupe', 230000, 15], ['Audi R8', 'epic', 602, 'super', 160000], ['Mercedes-Maybach S-Class', 'epic', 621, 'sedan', 230000],
     ['Mercedes-AMG One', 'mythic', 1063, 'super', 2700000, 16], ['Porsche 918 Spyder', 'mythic', 887, 'super', 845000],
+    // добавлены (миграция 56)
+    ['Porsche 911 GT3 RS', 'epic', 525, 'super', 241300, 151], ['BMW M3 E30', 'rare', 238, 'coupe', 90000, 152], ['Volkswagen Beetle', 'common', 40, 'hatch', 15000, 153],
+    ['Porsche Taycan Turbo S', 'rare', 761, 'sedan', 194900, 154],
   ] },
   3: { flag: 'us', country: 'США', base: 300, cars: [
     ['Tesla Model 3', 'common', 283, 'sedan', 38990, 17], ['Tesla Model Y', 'common', 299, 'suv', 44990, 18], ['Ford Explorer', 'common', 300, 'suv', 40000, 19],
@@ -85,6 +91,9 @@ export const WORLD = {
     ['Dodge Viper', 'rare', 645, 'super', 91990], ['Jeep Wrangler Rubicon 392', 'rare', 470, 'suv', 91000], ['Chevrolet Corvette Z06', 'epic', 670, 'super', 112700, 22],
     ['Ford GT', 'epic', 660, 'super', 500000, 23], ['Chevrolet Corvette ZR1', 'epic', 1064, 'super', 175000], ['Saleen S7', 'epic', 750, 'super', 585000],
     ['Hennessey Venom F5', 'mythic', 1817, 'super', 2100000, 24], ['SSC Tuatara', 'mythic', 1750, 'super', 1900000],
+    // добавлены (миграция 56)
+    ['Ford F-150 Raptor', 'rare', 450, 'suv', 78000, 350], ['Dodge Charger 1969', 'rare', 375, 'coupe', 150000, 351], ['Chevrolet Impala 1967', 'common', 275, 'sedan', 60000, 352],
+    ['Tesla Cybertruck', 'rare', 845, 'suv', 100000, 353],
   ] },
   4: { flag: 'it', country: 'Италия', base: 400, cars: [
     ['Fiat 500', 'common', 70, 'hatch', 19000, 25], ['Fiat Idea', 'common', 95, 'van', 17000, 26], ['Alfa Romeo Tonale', 'common', 268, 'suv', 42000, 27],
@@ -104,12 +113,15 @@ export const WORLD = {
     ['Lamborghini Gallardo', 'rare', 552, 'super', 200000], ['Ferrari 458 Italia', 'rare', 562, 'super', 240000], ['Ferrari SF90 Stradale', 'epic', 986, 'super', 524000, 30],
     ['Lamborghini Revuelto', 'epic', 1001, 'super', 608000, 31], ['Ferrari 812 Superfast', 'epic', 789, 'super', 366000], ['Lamborghini Aventador SVJ', 'epic', 759, 'super', 517000],
     ['Ferrari LaFerrari', 'mythic', 950, 'super', 1420000, 32], ['Pagani Huayra', 'mythic', 791, 'super', 2800000],
+    // добавлены (миграция 56)
+    ['Ferrari F40', 'mythic', 478, 'super', 2500000, 450], ['Lamborghini Countach', 'epic', 455, 'super', 500000, 451], ['Fiat Multipla', 'common', 103, 'van', 20000, 452],
+    ['Alfa Romeo Stelvio Quadrifoglio', 'rare', 510, 'suv', 90000, 453],
   ] },
   5: { flag: 'ru', country: 'Россия', base: 500, cars: [
     // только российские и советские марки; id закреплены (часть машин убрана из контейнера, их id не переиспользуются)
     ['Lada Granta', 'common', 90, 'sedan', 9500, 33], ['Lada Vesta', 'common', 106, 'sedan', 14000, 34], ['Lada Niva Legend', 'common', 83, 'suv', 11000, 35],
     ['Moskvich 6', 'common', 150, 'sedan', 26000, 501], ['UAZ Patriot', 'common', 150, 'suv', 21000, 503], ['UAZ Hunter', 'common', 135, 'suv', 15500, 504],
-    ['Solaris HS', 'common', 123, 'sedan', 16500, 507], ['Lada Priora', 'common', 106, 'sedan', 8500, 508], ['Lada 2104', 'common', 72, 'wagon', 5500, 509],
+    ['Solaris HS', 'common', 123, 'sedan', 16500, 507], ['Lada Priora', 'common', 106, 'sedan', 8500, 508], ['VAZ 2101', 'common', 64, 'sedan', 5000, 509],
     ['Lada 2110', 'common', 81, 'sedan', 7000, 510], ['Lada 2115', 'common', 81, 'sedan', 7000, 511], ['Lada 4x4 Urban', 'common', 83, 'suv', 11500, 512],
     ['Lada 2107', 'common', 75, 'sedan', 6000, 513], ['Lada 2106', 'common', 75, 'sedan', 6000, 514], ['Lada 2108', 'common', 75, 'hatch', 6000, 515],
     ['Lada 2112', 'common', 90, 'hatch', 7000, 516], ['Moskvich 2141', 'common', 72, 'hatch', 5000, 517], ['VAZ 2109', 'common', 75, 'hatch', 6000, 519],
@@ -119,11 +131,13 @@ export const WORLD = {
     ['VAZ 2102', 'rare', 64, 'wagon', 5000, 536], ['GAZ M20 Pobeda', 'rare', 52, 'sedan', 35000, 538], ['GAZ 13 Chaika', 'epic', 195, 'sedan', 150000, 38],
     ['ZIS 101', 'epic', 110, 'sedan', 120000, 39], ['Marussia B1', 'epic', 300, 'super', 130000, 539], ['ZIL 111', 'epic', 200, 'sedan', 250000, 540],
     ['Aurus Senat', 'mythic', 598, 'sedan', 330000, 40], ['Marussia B2', 'mythic', 420, 'super', 180000, 541],
+    // добавлены (миграция 56)
+    ['GAZ 21 Volga', 'common', 75, 'sedan', 30000, 543],
   ] },
   6: { flag: 'cn', country: 'Китай', base: 600, cars: [
     // id закреплены: перенесённые и убранные машины остаются у владельцев, их id не переиспользуются
     ['BYD Seagull', 'common', 101, 'hatch', 10000, 41], ['BYD Dolphin', 'common', 201, 'hatch', 17000, 42], ['BYD Atto 3', 'common', 201, 'suv', 21000, 43],
-    ['BYD Seal', 'common', 308, 'sedan', 26000, 600], ['BYD Han', 'common', 241, 'sedan', 30000, 601], ['Geely Emgrand', 'common', 122, 'sedan', 11000, 602],
+    ['BYD Seal', 'common', 308, 'sedan', 26000, 600], ['BYD Han', 'common', 241, 'sedan', 30000, 601], ['BYD Song Plus', 'common', 197, 'suv', 25000, 602],
     ['Chery Tiggo 7 Pro', 'common', 147, 'suv', 18000, 603], ['Chery Tiggo 4', 'common', 147, 'suv', 14000, 604], ['Chery Tiggo 9', 'common', 254, 'suv', 30000, 605],
     ['Haval H6', 'common', 201, 'suv', 19000, 606], ['Changan CS55 Plus', 'common', 188, 'suv', 16000, 607], ['Changan CS75 Plus', 'common', 233, 'suv', 19000, 608],
     ['Changan UNI-K', 'common', 233, 'suv', 25000, 609], ['Changan UNI-V', 'common', 188, 'sedan', 17000, 610], ['Chery Jaecoo J7', 'common', 147, 'suv', 22000, 611],
@@ -138,6 +152,9 @@ export const WORLD = {
     ['MG Cyberster', 'rare', 536, 'roadster', 45000, 635], ['Voyah Courage', 'rare', 435, 'suv', 35000, 637], ['Wuling Hongguang S', 'rare', 99, 'van', 8000, 638],
     ['Xiaomi SU7 Ultra', 'epic', 1548, 'sedan', 74000, 46], ['BYD Yangwang U8', 'epic', 1180, 'suv', 150000, 47], ['GAC Aion Hyper SSR', 'epic', 1225, 'super', 175000, 639],
     ['Hongqi S9', 'epic', 1400, 'super', 1400000, 640], ['BYD Yangwang U9', 'mythic', 1287, 'super', 230000, 48], ['NIO EP9', 'mythic', 1341, 'super', 1480000, 641],
+    // добавлены (миграция 56)
+    ['Li Auto L9', 'common', 449, 'suv', 60000, 648], ['NIO ET7', 'common', 653, 'sedan', 65000, 649], ['Haval Jolion', 'common', 150, 'suv', 20000, 650],
+    ['Geely Monjaro', 'common', 238, 'suv', 35000, 651],
   ] },
   7: { flag: 'fr', country: 'Франция', base: 700, cars: [
     // id закреплены: убранные из контейнера машины остаются у владельцев, их id не переиспользуются
@@ -157,6 +174,9 @@ export const WORLD = {
     ['Citroen SM', 'rare', 170, 'coupe', 70000, 736], ['Peugeot e-208', 'rare', 136, 'hatch', 34000, 737], ['Peugeot 205 GTI', 'rare', 130, 'hatch', 30000, 738],
     ['Bugatti Chiron Pur Sport', 'epic', 1500, 'super', 3600000, 54], ['Bugatti Veyron', 'epic', 1001, 'super', 1700000, 55], ['Bugatti Divo', 'epic', 1500, 'super', 5800000, 739],
     ['Bugatti EB110', 'epic', 553, 'super', 2000000, 740], ['Bugatti Chiron', 'mythic', 1500, 'super', 3000000, 56], ['Bugatti Tourbillon', 'mythic', 1800, 'super', 4000000, 741],
+    // добавлены (миграция 56)
+    ['Citroen 2CV', 'common', 29, 'hatch', 12000, 748], ['Citroen DS 19', 'rare', 75, 'sedan', 80000, 749], ['Peugeot 3008', 'common', 130, 'suv', 35000, 750],
+    ['Renault 4', 'common', 34, 'hatch', 10000, 751],
   ] },
   8: { flag: 'world', country: 'Другие страны', base: 800, cars: [
     // id закреплены: перенесённые и убранные машины остаются у владельцев, их id не переиспользуются
@@ -171,6 +191,9 @@ export const WORLD = {
     ['Kia Seltos', 'common', 147, 'suv', 24690, 825], ['Hyundai i20', 'common', 100, 'hatch', 20000, 826], ['Kia Stinger', 'rare', 368, 'sedan', 51000, 828],
     ['Hyundai Ioniq 5 N', 'rare', 641, 'suv', 66100, 829], ['Kia EV9', 'rare', 379, 'suv', 54900, 830], ['Genesis GV80', 'rare', 375, 'suv', 58000, 831],
     ['Genesis G90', 'rare', 409, 'sedan', 90000, 832], ['Hyundai i30 N', 'rare', 280, 'hatch', 36000, 838], ['Koenigsegg Jesko', 'mythic', 1600, 'super', 3000000, 64],
+    // добавлены (миграция 56)
+    ['Koenigsegg Agera RS', 'mythic', 1360, 'super', 2500000, 842], ['Hyundai Veloster N', 'common', 275, 'hatch', 33000, 843], ['Volvo XC40 Recharge', 'common', 408, 'suv', 55000, 844],
+    ['Skoda Fabia', 'common', 95, 'hatch', 20000, 845],
   ] },
   9: { flag: 'uk', country: 'Великобритания', base: 900, cars: [
     // id закреплены: перенесённые и убранные машины остаются у владельцев, их id не переиспользуются
@@ -187,6 +210,9 @@ export const WORLD = {
     ['Range Rover Velar', 'common', 247, 'suv', 62000, 907], ['MG HS', 'common', 162, 'suv', 28000, 908], ['McLaren GT', 'epic', 612, 'super', 203000, 909],
     ['Aston Martin Valkyrie', 'mythic', 1160, 'super', 3500000, 910], ['Jaguar XJ', 'common', 290, 'sedan', 70000, 911], ['MG 5', 'common', 115, 'sedan', 17000, 912],
     ['Lotus Evora', 'rare', 410, 'coupe', 100000, 913],
+    // добавлены (миграция 56)
+    ['Jaguar E-Type', 'rare', 265, 'coupe', 200000, 914], ['Lotus Elise', 'common', 217, 'roadster', 60000, 915], ['Austin Mini Cooper', 'common', 76, 'hatch', 30000, 916],
+    ['Aston Martin DB5', 'mythic', 282, 'coupe', 1000000, 917],
   ] },
 };
 

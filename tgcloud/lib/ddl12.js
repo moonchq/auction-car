@@ -134,6 +134,7 @@ export const MIGRATION_44 = [
 // 45: Car Auction 2.0 — единая шкала цен (игровая = заводская × 0,36, редкость по цене) и честные контейнеры
 // (вилка цены = средняя машина из контейнера, шансы ниже). Балансы и машины игроков не меняются.
 import { catalogSync } from './ddl8.js';
+import { CAR_CODES } from './car_codes.js';
 export const MIGRATION_45 = catalogSync({ band: true });
 
 // 46: тюнинг 2.0 — реальные доработки и потолок прироста (lib/tune.js), ступени дороже:
@@ -285,3 +286,11 @@ export const MIGRATION_54 = [
 // Chery Arrizo 5 → Chery Arrizo 6 Pro (id 613); у остальных (Stratos, Velar, UNI-V, Emgrand, 2104) — новые картинки.
 // id машин не меняются; синхронизация каталога обновляет название, характеристики, цену и редкость.
 export const MIGRATION_55 = catalogSync({ specs: true, band: true });
+
+// 56: новые машины во всех контейнерах (по 4, в России 1 — она выпадает в «Неизвестном»), замена битых моделей:
+// Geely Emgrand → BYD Song Plus (id 602), Lada 2104 → VAZ 2101 (id 509). Новым машинам — постоянные номера из car_codes.js.
+export const NEW_CARS_56 = [250, 251, 252, 253, 151, 152, 153, 154, 350, 351, 352, 353, 450, 451, 452, 453, 543, 648, 649, 650, 651, 748, 749, 750, 751, 842, 843, 844, 845, 914, 915, 916, 917];
+export const MIGRATION_56 = [
+  ...catalogSync({ specs: true, band: true }),
+  ...NEW_CARS_56.map((id) => `UPDATE cars SET code = ${CAR_CODES[id]} WHERE id = ${id} AND code IS NOT ${CAR_CODES[id]}`),
+];

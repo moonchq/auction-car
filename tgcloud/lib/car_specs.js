@@ -117,4 +117,14 @@ export const SPECS = {
   'McLaren GT': [612, 326, 3.2], 'Aston Martin Valkyrie': [1160, 350, 2.5], 'Jaguar XJ': [290, 250, 6.9], 'MG 5': [115, 180, 11.0], 'Lotus Evora': [410, 300, 4.2],
   'Lancia 037': [205, 220, 7.0], 'Renault 5 Alpine': [93, 175, 10.5], 'Renault Megane E-Tech': [220, 160, 7.4], 'Renault Clio Williams': [150, 215, 7.8],
   'Polestar 1': [609, 250, 4.2], 'Peugeot 307': [110, 190, 11.0],
+  // миграция 56: новые машины во всех контейнерах
+  'VAZ 2101': [64, 142, 20.0], 'BYD Song Plus': [197, 180, 8.5], 'Toyota Supra A80': [320, 250, 4.6], 'Nissan Skyline GT-R R34': [280, 250, 4.9],
+  'Mazda RX-7': [280, 250, 5.3], 'Honda S2000': [240, 240, 6.2], 'Porsche 911 GT3 RS': [525, 296, 3.2], 'BMW M3 E30': [238, 241, 6.7],
+  'Volkswagen Beetle': [40, 115, 27.0], 'Porsche Taycan Turbo S': [761, 260, 2.8], 'Ford F-150 Raptor': [450, 172, 5.1], 'Dodge Charger 1969': [375, 220, 6.0],
+  'Chevrolet Impala 1967': [275, 190, 8.5], 'Tesla Cybertruck': [845, 209, 2.7], 'Ferrari F40': [478, 324, 4.1], 'Lamborghini Countach': [455, 295, 4.9],
+  'Fiat Multipla': [103, 170, 12.6], 'Alfa Romeo Stelvio Quadrifoglio': [510, 283, 3.8], 'GAZ 21 Volga': [75, 130, 30.0],
+  'Li Auto L9': [449, 180, 5.3], 'NIO ET7': [653, 200, 3.8], 'Haval Jolion': [150, 185, 9.8], 'Geely Monjaro': [238, 215, 7.7],
+  'Citroen 2CV': [29, 115, 30.0], 'Citroen DS 19': [75, 140, 23.0], 'Peugeot 3008': [130, 188, 10.4], 'Renault 4': [34, 120, 25.0],
+  'Koenigsegg Agera RS': [1360, 447, 2.8], 'Hyundai Veloster N': [275, 250, 5.6], 'Volvo XC40 Recharge': [408, 180, 4.9], 'Skoda Fabia': [95, 187, 10.6],
+  'Jaguar E-Type': [265, 241, 7.0], 'Lotus Elise': [217, 234, 4.5], 'Austin Mini Cooper': [76, 160, 11.2], 'Aston Martin DB5': [282, 233, 7.1],
 };

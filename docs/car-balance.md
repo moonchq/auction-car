@@ -408,3 +408,16 @@
 - №404 Lancia Stratos, №923 Range Rover Velar, №613 Changan UNI-V, №508 Lada 2104 — новые модели и картинки.
 - №605 Geely Emgrand и №508 Lada 2104 — номерной знак на картинке закрыт пустой табличкой.
 - Номера и id машин не менялись; у игроков машины остаются с новым названием и характеристиками каталога.
+
+## Новые машины (миграция 56)
+
+- Замены: №605 (id 602) Geely Emgrand → BYD Song Plus, №508 (id 509) Lada 2104 → VAZ 2101.
+- Япония: Toyota Supra A80, Nissan Skyline GT-R R34, Mazda RX-7, Honda S2000 (№150–153).
+- Германия: Porsche 911 GT3 RS, BMW M3 E30, Volkswagen Beetle, Porsche Taycan Turbo S (№250–253).
+- США: Ford F-150 Raptor, Dodge Charger 1969, Chevrolet Impala 1967, Tesla Cybertruck (№350–353).
+- Италия: Ferrari F40, Lamborghini Countach, Fiat Multipla, Alfa Romeo Stelvio Quadrifoglio (№450–453).
+- Россия (выпадает в «Неизвестном»): GAZ 21 Volga (№535).
+- Китай: Li Auto L9, NIO ET7, Haval Jolion, Geely Monjaro (№650–653).
+- Франция: Citroen 2CV, Citroen DS 19, Peugeot 3008, Renault 4 (№748–751).
+- Другие страны: Koenigsegg Agera RS, Hyundai Veloster N, Volvo XC40 Recharge, Skoda Fabia (№850–853).
+- Великобритания: Jaguar E-Type, Lotus Elise, Austin Mini Cooper, Aston Martin DB5 (№950–953).

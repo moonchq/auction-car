@@ -25,7 +25,7 @@ beforeEach(async () => {
 test('9 контейнеров (с британским), у каждого флаг; цена от заводской, редкость по цене', async () => {
   assert.equal((await db.get('SELECT count(*) AS n FROM containers')).n, 9);
   // 64 старых + новые; убранные машины не создаются (кроме старых id 36, 37 — они остаются у владельцев)
-  assert.equal((await db.get('SELECT count(*) AS n FROM cars')).n, 64 + 42 * 6 + 29 + 40 + 13 + 1); // +13 новых британских (миграция 41), +1 VIP-машина (миграция 52)
+  assert.equal((await db.get('SELECT count(*) AS n FROM cars')).n, 64 + 42 * 6 + 29 + 40 + 13 + 1 + 33); // +13 новых британских (миграция 41), +1 VIP-машина (миграция 52), +33 новые (миграция 56)
   assert.equal((await db.get('SELECT count(*) AS n FROM cars WHERE is_active = 1 AND id IN (36, 37)')).n, 0, 'вне контейнеров — не выпадают');
   // Car Auction 2.0: цена = заводская цена × 0,36 (машина дороже в реальности — дороже и в игре),
   // редкость — по цене: обычная до $25 000, редкая до $75 000, эпическая до $200 000, легендарная до $600 000, мистическая от $1 млн
@@ -43,14 +43,14 @@ test('9 контейнеров (с британским), у каждого фл
   assert.equal(cars.filter((c) => c.price > 600_000 && c.price < 1_000_000).length, 0, 'цен между $600 000 и $1 000 000 нет');
   const flags = (await db.all('SELECT flag FROM container_meta ORDER BY container_id')).map((r) => r.flag);
   assert.deepEqual(flags, ['jp', 'de', 'us', 'it', 'ru', 'cn', 'fr', 'world', 'uk']);
-  const size = { 5: 35, 6: 48, 7: 48, 8: 68, 9: 32 };
+  const size = { 1: 54, 2: 54, 3: 54, 4: 54, 5: 36, 6: 52, 7: 52, 8: 73, 9: 36 }; // +4 новые в каждом (в России +1, она и в «Неизвестном»)
   for (let c = 1; c <= 9; c++) assert.equal((await db.get('SELECT count(*) AS n FROM container_cars WHERE container_id = :c', { ':c': c })).n, size[c] ?? 50, `контейнер ${c}`);
   // российский контейнер убран с аукциона, его машины — в «Неизвестном»; британские машины — в своём контейнере
   assert.equal((await db.get('SELECT is_enabled FROM containers WHERE id = 5')).is_enabled, 0);
   assert.equal((await db.get('SELECT name FROM containers WHERE id = 8')).name, 'Контейнер «Неизвестный»');
-  assert.equal((await db.get("SELECT count(*) AS n FROM container_cars cc JOIN cars c ON c.id = cc.car_id WHERE cc.container_id = 8 AND c.country = 'Россия'")).n, 35);
+  assert.equal((await db.get("SELECT count(*) AS n FROM container_cars cc JOIN cars c ON c.id = cc.car_id WHERE cc.container_id = 8 AND c.country = 'Россия'")).n, 36);
   assert.equal((await db.get("SELECT count(*) AS n FROM container_cars cc JOIN cars c ON c.id = cc.car_id WHERE cc.container_id = 8 AND c.country = 'Великобритания'")).n, 0);
-  assert.equal((await db.get("SELECT count(*) AS n FROM container_cars cc JOIN cars c ON c.id = cc.car_id WHERE cc.container_id = 9 AND c.country = 'Великобритания'")).n, 32);
+  assert.equal((await db.get("SELECT count(*) AS n FROM container_cars cc JOIN cars c ON c.id = cc.car_id WHERE cc.container_id = 9 AND c.country = 'Великобритания'")).n, 36);
 });
 
 test('динамическая цена: торги с соперниками поднимают (до +15 %), без ставок — снижают; всегда внутри вилки', async () => {
