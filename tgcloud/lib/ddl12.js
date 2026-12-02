@@ -280,3 +280,8 @@ export const MIGRATION_54 = [
   'ALTER TABLE room_members ADD COLUMN app_seen INTEGER',
   'ALTER TABLE room_members ADD COLUMN app_away INTEGER',
 ];
+
+// 55: замена машин с битыми моделями: Bentley Flying Spur → Rolls-Royce Wraith (id 903),
+// Chery Arrizo 5 → Chery Arrizo 6 Pro (id 613); у остальных (Stratos, Velar, UNI-V, Emgrand, 2104) — новые картинки.
+// id машин не меняются; синхронизация каталога обновляет название, характеристики, цену и редкость.
+export const MIGRATION_55 = catalogSync({ specs: true, band: true });

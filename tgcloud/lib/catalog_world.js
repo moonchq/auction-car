@@ -127,7 +127,7 @@ export const WORLD = {
     ['Chery Tiggo 7 Pro', 'common', 147, 'suv', 18000, 603], ['Chery Tiggo 4', 'common', 147, 'suv', 14000, 604], ['Chery Tiggo 9', 'common', 254, 'suv', 30000, 605],
     ['Haval H6', 'common', 201, 'suv', 19000, 606], ['Changan CS55 Plus', 'common', 188, 'suv', 16000, 607], ['Changan CS75 Plus', 'common', 233, 'suv', 19000, 608],
     ['Changan UNI-K', 'common', 233, 'suv', 25000, 609], ['Changan UNI-V', 'common', 188, 'sedan', 17000, 610], ['Chery Jaecoo J7', 'common', 147, 'suv', 22000, 611],
-    ['MG4', 'common', 201, 'hatch', 20000, 612], ['Chery Arrizo 5', 'common', 116, 'sedan', 9000, 613], ['Wuling Hongguang Mini EV', 'common', 40, 'hatch', 5000, 614],
+    ['MG4', 'common', 201, 'hatch', 20000, 612], ['Chery Arrizo 6 Pro', 'common', 197, 'sedan', 12000, 613], ['Wuling Hongguang Mini EV', 'common', 40, 'hatch', 5000, 614],
     ['Hongqi H5', 'common', 169, 'sedan', 22000, 615], ['Hongqi HS5', 'common', 224, 'suv', 27000, 616], ['Neta V', 'common', 94, 'suv', 11000, 617],
     ['GAC Trumpchi GS4', 'common', 151, 'suv', 15000, 618], ['Chery QQ', 'common', 68, 'hatch', 6000, 619], ['Geely Binyue', 'common', 177, 'suv', 13000, 620],
     ['Geely Galaxy', 'common', 218, 'suv', 18000, 621], ['BYD Seal U', 'common', 218, 'suv', 26000, 622], ['Haval H9', 'common', 218, 'suv', 30000, 623],
@@ -182,7 +182,7 @@ export const WORLD = {
     ['McLaren 720S', 'epic', 710, 'super', 310000, 840], ['McLaren P1', 'mythic', 903, 'super', 1150000, 841], ['Lotus Eletre', 'rare', 603, 'suv', 110000, 633],
     ['Lotus Emeya', 'rare', 905, 'sedan', 105000, 636],
     // добавлены: в каждом контейнере не меньше 30 машин
-    ['Aston Martin DB11', 'epic', 630, 'coupe', 205000, 901], ['Aston Martin DBX', 'rare', 542, 'suv', 190000, 902], ['Bentley Flying Spur', 'epic', 626, 'sedan', 215000, 903],
+    ['Aston Martin DB11', 'epic', 630, 'coupe', 205000, 901], ['Aston Martin DBX', 'rare', 542, 'suv', 190000, 902], ['Rolls-Royce Wraith', 'epic', 624, 'coupe', 340000, 903],
     ['Rolls-Royce Spectre', 'epic', 577, 'coupe', 420000, 904], ['McLaren Artura', 'epic', 671, 'super', 238000, 905], ['McLaren Senna', 'mythic', 789, 'super', 1000000, 906],
     ['Range Rover Velar', 'common', 247, 'suv', 62000, 907], ['MG HS', 'common', 162, 'suv', 28000, 908], ['McLaren GT', 'epic', 612, 'super', 203000, 909],
     ['Aston Martin Valkyrie', 'mythic', 1160, 'super', 3500000, 910], ['Jaguar XJ', 'common', 290, 'sedan', 70000, 911], ['MG 5', 'common', 115, 'sedan', 17000, 912],
