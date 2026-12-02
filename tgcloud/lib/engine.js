@@ -80,24 +80,52 @@ export async function notify(db, chatId, kind, ref) {
 export async function ensureUser(db, tg, { admin = false, ref = null } = {}) {
   const id = Number(tg?.id);
   if (!Number.isSafeInteger(id) || id <= 0) throw new GameError('BAD_USER');
-  const u = await db.get('SELECT username, first_name, photo_url, is_admin FROM users WHERE id = :id', { ':id': id });
+  // tg_lang появился в миграции 60; на базе старее (тесты старых миграций) — регистрация без него
+  if (!(await hasTgLang(db))) return ensureUserOld(db, tg, { admin, ref, id });
+  const u = await db.get('SELECT username, first_name, photo_url, is_admin, tg_lang, tg_premium FROM users WHERE id = :id', { ':id': id });
   const username = tg.username ?? null, first = tg.first_name ?? null;
+  // язык Telegram (language_code, напр. «ru», «pt-br») и Premium — для статистики языков
+  const tgLang = typeof tg.language_code === 'string' && /^[a-z]{2,3}(-[a-z0-9]{2,8})?$/i.test(tg.language_code) ? tg.language_code.toLowerCase() : null;
+  const premium = tg.is_premium ? 1 : 0;
   const photo = typeof tg.photo_url === 'string' && /^https:\/\//.test(tg.photo_url) ? tg.photo_url.slice(0, 500) : null;
   if (!u) {
     const r = Number(ref);
     await db.run(
-      `INSERT INTO users (id, username, first_name, photo_url, is_admin, created_at, last_seen, referred_by)
-       VALUES (:id, :u, :f, :p, :a, ${NOW}, ${NOW}, (SELECT id FROM users WHERE id = :r AND id > 0 AND id <> :id))
+      `INSERT INTO users (id, username, first_name, photo_url, is_admin, created_at, last_seen, referred_by, tg_lang, tg_premium)
+       VALUES (:id, :u, :f, :p, :a, ${NOW}, ${NOW}, (SELECT id FROM users WHERE id = :r AND id > 0 AND id <> :id), :l, :pr)
        ON CONFLICT (id) DO NOTHING`,
-      { ':id': id, ':u': username, ':f': first, ':p': photo, ':a': admin ? 1 : 0, ':r': Number.isSafeInteger(r) ? r : null });
-  } else if (((username || first) && (u.username !== username || u.first_name !== first)) || (photo && u.photo_url !== photo) || (admin && !u.is_admin)) {
+      { ':id': id, ':u': username, ':f': first, ':p': photo, ':a': admin ? 1 : 0, ':r': Number.isSafeInteger(r) ? r : null, ':l': tgLang, ':pr': premium });
+  } else if (((username || first) && (u.username !== username || u.first_name !== first)) || (photo && u.photo_url !== photo) || (admin && !u.is_admin)
+    || (tgLang && (u.tg_lang !== tgLang || u.tg_premium !== premium))) {
     // имя от Telegram приходит всегда; запрос без ника и имени (служебный) сохранённые не затирает
     await db.run(
       `UPDATE users SET username = CASE WHEN :keep THEN username ELSE :u END, first_name = CASE WHEN :keep THEN first_name ELSE :f END,
-         photo_url = COALESCE(:p, photo_url), is_admin = MAX(is_admin, :a), last_seen = ${NOW} WHERE id = :id`,
-      { ':id': id, ':u': username, ':f': first, ':p': photo, ':a': admin ? 1 : 0, ':keep': username || first ? 0 : 1 });
+         photo_url = COALESCE(:p, photo_url), is_admin = MAX(is_admin, :a), last_seen = ${NOW},
+         tg_lang = COALESCE(:l, tg_lang), tg_premium = CASE WHEN :l IS NULL THEN tg_premium ELSE :pr END WHERE id = :id`,
+      { ':id': id, ':u': username, ':f': first, ':p': photo, ':a': admin ? 1 : 0, ':keep': username || first ? 0 : 1, ':l': tgLang, ':pr': premium });
   } else {
     await db.run(`UPDATE users SET last_seen = ${NOW} WHERE id = :id AND last_seen < ${NOW} - 60`, { ':id': id });
+  }
+  return id;
+}
+
+// регистрация на схеме до миграции 60 (без языка Telegram) — только для старых баз
+const TG_LANG = new WeakMap();
+async function hasTgLang(db) {
+  if (TG_LANG.get(db)) return true;
+  const ok = !!(await db.get("SELECT 1 AS x FROM pragma_table_info('users') WHERE name = 'tg_lang'").catch(() => ({ x: 1 })));
+  if (ok) TG_LANG.set(db, true);
+  return ok;
+}
+async function ensureUserOld(db, tg, { admin, ref, id }) {
+  const username = tg.username ?? null, first = tg.first_name ?? null;
+  const u = await db.get('SELECT username, first_name FROM users WHERE id = :id', { ':id': id });
+  if (!u) {
+    await db.run(`INSERT INTO users (id, username, first_name, is_admin, created_at, last_seen, referred_by)
+      VALUES (:id, :u, :f, :a, ${NOW}, ${NOW}, (SELECT id FROM users WHERE id = :r AND id > 0 AND id <> :id)) ON CONFLICT (id) DO NOTHING`,
+    { ':id': id, ':u': username, ':f': first, ':a': admin ? 1 : 0, ':r': Number.isSafeInteger(Number(ref)) ? Number(ref) : null });
+  } else if ((username || first) && (u.username !== username || u.first_name !== first)) {
+    await db.run(`UPDATE users SET username = :u, first_name = :f, is_admin = MAX(is_admin, :a), last_seen = ${NOW} WHERE id = :id`, { ':id': id, ':u': username, ':f': first, ':a': admin ? 1 : 0 });
   }
   return id;
 }

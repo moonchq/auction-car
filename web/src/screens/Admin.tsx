@@ -63,6 +63,11 @@ async function doAdm(input: any, ok = 'Сохранено') {
   try { const r = await adm(input); haptic('success'); toast(ok); return r; } catch (e) { haptic('error'); toast(errorText(e)); return null; }
 }
 
+const LANG_NAME: Record<string, string> = { ru: 'Русский', en: 'Английский', uk: 'Украинский', be: 'Белорусский', kk: 'Казахский', uz: 'Узбекский', tr: 'Турецкий', es: 'Испанский',
+  pt: 'Португальский', de: 'Немецкий', fr: 'Французский', it: 'Итальянский', pl: 'Польский', ar: 'Арабский', fa: 'Персидский', hi: 'Хинди', id: 'Индонезийский',
+  ms: 'Малайский', vi: 'Вьетнамский', zh: 'Китайский', ja: 'Японский', ko: 'Корейский', az: 'Азербайджанский', hy: 'Армянский', ka: 'Грузинский', ky: 'Киргизский',
+  tg: 'Таджикский', ro: 'Румынский', nl: 'Нидерландский', cs: 'Чешский', he: 'Иврит', th: 'Тайский', '?': 'Неизвестно' };
+
 function Stats() {
   const [s, setS] = useState<any>(null);
   useEffect(() => { adm({ action: 'stats' }).then(setS, (e) => toast(errorText(e))); }, []);
@@ -74,6 +79,13 @@ function Stats() {
           ['Открытых комнат', s.rooms_open], ['Контейнеров за сутки', s.auctions_day], ['Продано за сутки', `${s.won_day.n} · ${money(s.won_day.sum)}`]]
           .map(([l, v]) => <div key={String(l)} className="glass tile"><div className="hint small">{l}</div><b>{v}</b></div>)}
       </div>
+      {s.languages?.length ? <div><h3>Языки Telegram</h3>
+        <div className="hint small" style={{ margin: '-4px 0 8px' }}>Язык приложения Telegram у игроков — по нему видно, какие языки добавлять в игру. «?» — язык ещё не известен (обновится при следующем входе).</div>
+        <div className="glass list">
+          <div className="top-row small hint"><span className="grow">Язык</span><span style={{ width: 56, textAlign: 'right' }}>Игроков</span><span style={{ width: 56, textAlign: 'right' }}>За неделю</span><span style={{ width: 56, textAlign: 'right' }}>Сегодня</span><span style={{ width: 70, textAlign: 'right' }}>Выбрали RU/EN</span></div>
+          {s.languages.map((l: any) => <div key={l.lang} className="top-row small"><span className="grow"><b>{LANG_NAME[l.lang.split('-')[0]] ?? l.lang}</b> <span className="hint">{l.lang}{l.premium ? ` · ⭐ ${l.premium}` : ''}</span></span>
+            <b style={{ width: 56, textAlign: 'right' }}>{l.n}</b><span style={{ width: 56, textAlign: 'right' }}>+{l.new_week}</span><span style={{ width: 56, textAlign: 'right' }}>{l.active_day}</span><span className="hint" style={{ width: 70, textAlign: 'right' }}>{l.chose_ru}/{l.chose_en}</span></div>)}
+        </div></div> : null}
       <div><h3>Журнал действий</h3>
         <div className="glass list">{s.log.map((l: any) => <div key={l.id} className="top-row small"><span className="grow" style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{l.action} <span className="hint">{l.details}</span></span><span className="hint" style={{ flex: 'none', whiteSpace: 'nowrap' }}>{who({ username: l.username })} · {ago(l.created_at)}</span></div>)}</div>
       </div>

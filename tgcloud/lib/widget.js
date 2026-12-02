@@ -1,12 +1,13 @@
-// lib/widget.js — карточки разделов в чате с ботом. В чате живёт одна карточка: новая отправляется сразу,
-// прошлая карточка и нажатие кнопки убираются уже после неё (переписка не разрастается, пустого экрана нет).
+// lib/widget.js — карточки разделов в чате с ботом. Клавиатура меню привязана к сообщению меню (или настроек) —
+// оно остаётся в чате, пока не придёт новое с клавиатурой (удалишь его — клавиатура пропадёт). Карточка раздела —
+// одна: новая отправляется сразу, прошлая и нажатие кнопки убираются после неё (пустого экрана нет).
 // Баннер загружается в Telegram один раз, дальше — по file_id (banner_files): карточка приходит мгновенно.
 import { widgetParams } from './botui.js';
 
 const fileKey = (screen, lang) => `${screen.banner ?? 'menu'}-${lang === 'ru' ? 'ru' : 'en'}`;
 
 export async function showWidget(db, api, chatId, screen, lang, { remove = [] } = {}) {
-  const prev = await db.get('SELECT message_id FROM bot_widgets WHERE chat_id = :c', { ':c': chatId }).catch(() => null);
+  const prev = await db.get('SELECT message_id, kb_message_id FROM bot_widgets WHERE chat_id = :c', { ':c': chatId }).catch(() => null);
   const key = fileKey(screen, lang);
   const cached = await db.get('SELECT file_id FROM banner_files WHERE key = :k', { ':k': key }).catch(() => null);
   const params = widgetParams(screen, lang);
@@ -23,11 +24,15 @@ export async function showWidget(db, api, chatId, screen, lang, { remove = [] } 
     const rm = screen.keyboard ?? screen.reply_markup;
     m = await api.sendMessage({ chat_id: chatId, text: screen.text, parse_mode: 'HTML', ...(rm ? { reply_markup: rm } : {}) });
   }
+  const withKb = !!screen.keyboard?.keyboard;
+  const kbId = withKb ? m?.message_id : prev?.kb_message_id ?? null;
   if (m?.message_id) {
-    await db.run(`INSERT INTO bot_widgets (chat_id, message_id, updated_at) VALUES (:c, :m, (SELECT now FROM v_now))
-      ON CONFLICT (chat_id) DO UPDATE SET message_id = excluded.message_id, updated_at = excluded.updated_at`, { ':c': chatId, ':m': m.message_id }).catch(() => {});
+    await db.run(`INSERT INTO bot_widgets (chat_id, message_id, kb_message_id, updated_at) VALUES (:c, :m, :k, (SELECT now FROM v_now))
+      ON CONFLICT (chat_id) DO UPDATE SET message_id = excluded.message_id, kb_message_id = excluded.kb_message_id, updated_at = excluded.updated_at`,
+    { ':c': chatId, ':m': m.message_id, ':k': kbId }).catch(() => {});
   }
-  const gone = [...remove, prev?.message_id].filter((x) => x && x !== m?.message_id);
+  // прошлая карточка уходит, но не сообщение с действующей клавиатурой; старое с клавиатурой — когда пришло новое
+  const gone = [...remove, prev?.message_id, withKb ? prev?.kb_message_id : null].filter((x) => x && x !== m?.message_id && x !== kbId);
   await Promise.all(gone.map((id) => api.deleteMessage({ chat_id: chatId, message_id: id }).catch(() => {})));
   return m;
 }

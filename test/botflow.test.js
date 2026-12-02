@@ -14,9 +14,10 @@ test('бот: онбординг и все кнопки клавиатуры о�
     const method = req.url.split('/').pop();
     let p = {}; try { p = JSON.parse(body); } catch { /* form-data */ }
     calls.push([method, p]);
-    const msg = { message_id: ++mid, chat: { id: p.chat_id, type: 'private' }, date: 0, ...(method === 'sendPhoto' ? { photo: [{ file_id: 'F' + mid }] } : {}) };
+    const isMsg = /^(send|edit)/.test(method);
+    const msg = isMsg ? { message_id: ++mid, chat: { id: p.chat_id, type: 'private' }, date: 0, ...(method === 'sendPhoto' ? { photo: [{ file_id: 'F' + mid }] } : {}) } : true;
     res.writeHead(200, { 'content-type': 'application/json' });
-    res.end(JSON.stringify({ ok: true, result: /^(send|edit)/.test(method) ? msg : true }));
+    res.end(JSON.stringify({ ok: true, result: msg }));
   });
   await new Promise((r) => srv.listen(0, '127.0.0.1', r));
   Object.assign(process.env, { BOT_TOKEN: '1:test', TELEGRAM_API: `http://127.0.0.1:${srv.address().port}`, DB_PATH: join(mkdtempSync(join(tmpdir(), 'botflow-')), 'db.sqlite') });
@@ -25,7 +26,7 @@ test('бот: онбординг и все кнопки клавиатуры о�
   const { default: onCb } = await import('../tgcloud/handlers/callback_query.js');
   const { db } = await import('sdk');
   await (await import('../tgcloud/lib/engine.js')).migrate(db);
-  const from = { id: 4242, is_bot: false, first_name: 'T', username: 'tester' }, chat = { id: 4242, type: 'private' };
+  const from = { id: 4242, is_bot: false, first_name: 'T', username: 'tester', language_code: 'pt-br', is_premium: true }, chat = { id: 4242, type: 'private' };
   let n = 1;
   const run = async (f) => { calls.length = 0; await f(); return calls.filter(([m]) => m !== 'answerCallbackQuery'); };
   const say = (text, extra = {}) => run(() => onMessage({ message_id: ++n, date: 0, chat, from, text, ...extra }));
@@ -39,6 +40,13 @@ test('бот: онбординг и все кнопки клавиатуры о�
     assert.equal(c[0][0], 'editMessageMedia', 'выбор языка → карточка согласия на месте');
     c = await tap('consent');
     assert.deepEqual(kbOf(c), ['Играть', 'Аукцион', 'Топ', 'Профиль', 'Рефералы', 'Настройки'], 'после согласия — меню на клавиатуре');
+    const menuMsg = mid;
+    assert.deepEqual(await db.get('SELECT tg_lang, tg_premium FROM users WHERE id = 4242'), { tg_lang: 'pt-br', tg_premium: 1 }, 'язык Telegram сохранён');
+    c = await say('Топ');
+    assert.ok(!c.some(([m, p]) => m === 'deleteMessage' && p.message_id === menuMsg), 'сообщение с клавиатурой меню не удаляется — клавиатура остаётся');
+    const topMsg = mid;
+    c = await say('Профиль');
+    assert.ok(c.some(([m, p]) => m === 'deleteMessage' && p.message_id === topMsg), 'прошлая карточка раздела убрана');
     const expect = { 'Топ': /Самые богатые/, 'Профиль': /Баланс/, 'Рефералы': /Приглашай друзей/, 'Настройки': /Настройки/, 'Как играть?': /Как играть/,
       'Помощь': /Команды/, 'Правила': /Один игрок/, 'Статистика': /Статистика/, 'Группы': /Группы/, 'Поддержка': /Поддержка/, 'Аукцион': /комната №/ };
     for (const [t, re] of Object.entries(expect)) {

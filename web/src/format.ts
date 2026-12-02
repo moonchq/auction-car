@@ -9,7 +9,8 @@ export const short = (n: number) => {
   return money(n);
 };
 
-export const who = (u: any) => (u?.username ? '@' + u.username : u?.first_name || t('игрок'));
+// имя игрока — как в Telegram (first_name); без имени — @username
+export const who = (u: any) => u?.first_name || (u?.username ? '@' + u.username : t('игрок'));
 
 const R = (name: string, icon: string, color: string) => ({ get name() { return t(name); }, icon, color });
 export const RARITY: Record<string, { name: string; icon: string; color: string }> = {

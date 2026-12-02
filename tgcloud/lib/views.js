@@ -14,7 +14,7 @@ export const RARITY = {
 };
 
 export const money = (n) => '$' + Math.round(Number(n) || 0).toLocaleString('ru-RU').replace(/ /g, ' ');
-export const who = (u) => (u?.username ? '@' + u.username : u?.first_name || (u?.id ? 'игрок ' + u.id : '—'));
+export const who = (u) => u?.first_name || (u?.username ? '@' + u.username : u?.id ? 'игрок ' + u.id : '—');
 
 const USER_COLS = 'id, username, first_name, photo_url, is_vip';
 
@@ -140,10 +140,10 @@ import { tr, rarityName, nameL } from './bot_i18n.js';
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 export { esc };
 
-// ник игрока ссылкой: с username — на t.me, без него — на профиль в Telegram
+// ник игрока — имя в Telegram ссылкой на его аккаунт: с username — t.me/<username>, без него — tg://user?id
 export function nick(u) {
   const id = u?.id ?? u?.user_id;
-  const name = u?.username ? '@' + u.username : u?.first_name || (id ? String(id) : '—');
+  const name = u?.first_name || (u?.username ? '@' + u.username : id ? String(id) : '—');
   if (u?.username) return `<a href="https://t.me/${encodeURIComponent(u.username)}">${esc(name)}</a>`;
   return id ? `<a href="tg://user?id=${Number(id)}">${esc(name)}</a>` : esc(name);
 }

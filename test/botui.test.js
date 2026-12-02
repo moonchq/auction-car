@@ -62,7 +62,7 @@ test('меню и разделы: клавиатура, карточки с ба
     assert.match(screens[1].keyboard.keyboard[0][0].text, lang === 'en' ? /Language: English/ : /Язык: Русский/);
   }
   const top = await UI.topScreen(db, 'en', 'balance');
-  assert.match(top.text, /<a href="https:\/\/t\.me\/alpha">@alpha<\/a>/, 'ник с username — ссылка на t.me');
+  assert.match(top.text, /<a href="https:\/\/t\.me\/alpha">P2<\/a>/, 'имя из Telegram — ссылка на аккаунт (t.me/username)');
   assert.match(top.text, /<a href="tg:\/\/user\?id=3">P3<\/a>/, 'без username — ссылка на профиль');
 });
 

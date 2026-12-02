@@ -63,6 +63,11 @@ async function handler(db, uid, input, extra) {
       auctions_day: (await db.get('SELECT count(*) AS n FROM auctions WHERE started_at > :t', { ':t': t - 86400 })).n,
       won_day: (await db.get(`SELECT count(*) AS n, COALESCE(sum(current_bid), 0) AS sum FROM auctions WHERE status = 'won' AND ended_at > :t`, { ':t': t - 86400 })),
       log: await db.all('SELECT l.*, u.username FROM admin_log l LEFT JOIN users u ON u.id = l.admin_id ORDER BY l.id DESC LIMIT 30'),
+      // языки Telegram игроков (какие языки добавлять) и язык, выбранный в игре
+      languages: await db.all(`SELECT COALESCE(u.tg_lang, '?') AS lang, count(*) AS n, sum(CASE WHEN u.created_at > :w THEN 1 ELSE 0 END) AS new_week,
+          sum(CASE WHEN u.last_seen > :d THEN 1 ELSE 0 END) AS active_day, sum(u.tg_premium) AS premium,
+          sum(CASE WHEN s.lang = 'ru' AND s.lang_chosen = 1 THEN 1 ELSE 0 END) AS chose_ru, sum(CASE WHEN s.lang = 'en' AND s.lang_chosen = 1 THEN 1 ELSE 0 END) AS chose_en
+        FROM users u LEFT JOIN user_settings s ON s.user_id = u.id WHERE u.id > 0 GROUP BY COALESCE(u.tg_lang, '?') ORDER BY n DESC LIMIT 60`, { ':w': t - 7 * 86400, ':d': t - 86400 }),
     };
   }
 

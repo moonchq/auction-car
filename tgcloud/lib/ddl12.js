@@ -324,3 +324,13 @@ export const MIGRATION_59 = [
    )`,
   `CREATE INDEX IF NOT EXISTS idx_bot_log_t ON bot_log (created_at)`,
 ];
+
+// 60: язык Telegram игрока (language_code) и Premium — для статистики: какие языки добавлять в игру.
+// Обновляется при каждом входе (бот и Mini App передают language_code).
+export const MIGRATION_60 = [
+  'ALTER TABLE users ADD COLUMN tg_lang TEXT',
+  'ALTER TABLE users ADD COLUMN tg_premium INTEGER NOT NULL DEFAULT 0',
+  'CREATE INDEX IF NOT EXISTS idx_users_tg_lang ON users (tg_lang)',
+  // сообщение, к которому привязана клавиатура меню: его не удаляем, иначе клавиатура пропадает
+  'ALTER TABLE bot_widgets ADD COLUMN kb_message_id INTEGER',
+];
