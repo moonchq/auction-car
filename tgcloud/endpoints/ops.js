@@ -5,6 +5,7 @@ import { migrate, audit } from '../lib/engine.js';
 import { OPERATOR_ID, MINI_APP_URL, APP_NAME } from '../lib/config.js';
 import { resetPlayers } from '../lib/reset.js';
 import { b64 as b64bytes } from '../lib/live.js';
+import { catalogView } from '../lib/views.js';
 
 // JSON → base64 (без Buffer и btoa: в среде платформы их может не быть)
 function b64json(v) {
@@ -130,6 +131,9 @@ export default async function (input, ctx) {
       try { return { ok: await api.setMyProfilePhoto({ photo: { type: 'static', photo: new InputFile(bytes, 'avatar.jpg', { type: 'image/jpeg' }) } }) }; }
       catch (e) { return { error: String(e?.description ?? e?.message ?? e) }; }
     }
+    // каталог как в Mini App: контейнеры с шансами, машины с контейнерами (только чтение)
+    case 'catalog':
+      return { b64: b64json(await catalogView(db)) };
     // журнал нажатий бота: последние записи (что нажали, за сколько ответили, ошибки)
     case 'bot_log':
       return { rows: await db.all('SELECT * FROM bot_log ORDER BY id DESC LIMIT :n', { ':n': Math.min(200, Number(input.limit) || 40) }) };
