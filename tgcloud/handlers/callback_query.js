@@ -1,20 +1,31 @@
 // handlers/callback_query.js — кнопки бота.
+//   lang:<en|ru>[:s]        язык (онбординг; :s — из настроек)
+//   consent                 принять условия и политику конфиденциальности
+//   m:<раздел>              меню: menu, settings, auction, top, profile, ref, howto, promo, help, rules, stats, groups, support
+//   ask:support             запрос сообщения в поддержку
 //   b:<комната>:<прибавка>  ставка (в группе — сразу вход в комнату)
 //   j:<chat id>             войти в комнату группы
 //   l:<комната>             выйти из комнаты
-//   c:<машина> / s:<машина> карточка машины / продать
-//   gp:<стр> гараж, oc:<контейнер> открыть, gup расширить гараж
-//   oa:/od:<предложение>    купить / отказаться
+//   s:<машина>              продать машину
+//   oc:<контейнер> открыть, oa:/od:<предложение> купить / отказаться
 //   bonus, vip, buy:<лот>, top:<вид>, st:<товар за звёзды>
-import { api, db, InputFile } from 'sdk';
+import { api as rawApi, db, InputFile } from 'sdk';
 import { ensureUser, joinRoom, leaveRoom, bid, sellCar, openContainer, upgradeGarage, answerOffer, claimBonus, buyVip, buyLot, toGameError, getUser, settings } from '../lib/engine.js';
-import { sync, sendCar } from '../lib/live.js';
+import { saveUserSettings } from '../lib/engine3.js';
+import { sync, sendCar, postRoom } from '../lib/live.js';
 import { money, carCardText, RARITY } from '../lib/views.js';
 import { errText } from '../lib/texts.js';
-import { garageScreen, carScreen, topScreen, shopScreen, profileScreen } from '../lib/botui.js';
-import { ADMIN_IDS } from '../lib/config.js';
+import { tr, langOf, chatLang } from '../lib/bot_i18n.js';
+import { hasConsent, acceptConsent } from '../lib/consent.js';
+import { wrapApi } from '../lib/tgout.js';
+import {
+  consentScreen, menuScreen, settingsScreen, howtoScreen, helpScreen, rulesScreen, statsScreen, groupsScreen, supportScreen,
+  profileScreen, topScreen, refScreen,
+} from '../lib/botui.js';
+import { ADMIN_IDS, BOT_USERNAME, MINI_APP_URL } from '../lib/config.js';
 import { invoiceParams } from '../lib/stars.js';
 
+const api = wrapApi(rawApi);
 const answer = (q, text, alert = false) => api.answerCallbackQuery({ callback_query_id: q.id, text, show_alert: alert }).catch(() => {});
 
 async function editScreen(q, screen) {
@@ -31,17 +42,77 @@ async function editScreen(q, screen) {
   }
 }
 
+// разделы меню, которые перерисовывают сообщение на месте
+async function section(name, uid, lang) {
+  switch (name) {
+    case 'menu': return menuScreen(db, uid, lang);
+    case 'settings': return settingsScreen(lang);
+    case 'top': return topScreen(db, lang);
+    case 'profile': return profileScreen(db, uid, lang);
+    case 'ref': return refScreen(db, uid, lang);
+    case 'howto': return howtoScreen(lang);
+    case 'help': return helpScreen(lang);
+    case 'rules': return rulesScreen(lang);
+    case 'stats': return statsScreen(db, uid, lang);
+    case 'groups': return groupsScreen(db, lang);
+    case 'support': return supportScreen(lang);
+    default: return null;
+  }
+}
+
 export default async function (q) {
   const data = String(q.data ?? '');
   const [kind, x, y] = data.split(':');
   const uid = await ensureUser(db, q.from, { admin: ADMIN_IDS.includes(Number(q.from?.id)) });
   const u = await getUser(db, uid);
-  if (u.is_banned) return answer(q, '⛔ Аккаунт заблокирован', true);
   const chat = q.message?.chat;
   const isGroup = chat && (chat.type === 'group' || chat.type === 'supergroup');
+  let lang = isGroup ? await chatLang(db, chat.id) : await langOf(db, uid);
+  const L = (k, v) => tr(lang, k, v);
+  if (u.is_banned) return answer(q, L('banned'), true);
   let roomTouched = null;
   try {
-    if (kind === 'b') {
+    // ---------- онбординг ----------
+    if (kind === 'lang') {
+      lang = x === 'ru' ? 'ru' : 'en';
+      await saveUserSettings(db, uid, { lang });
+      await answer(q, tr(lang, 'lang_set'));
+      if (y === 's') return editScreen(q, settingsScreen(lang));
+      return editScreen(q, (await hasConsent(db, uid)) ? await menuScreen(db, uid, lang) : consentScreen(lang));
+    }
+    if (kind === 'consent') {
+      await acceptConsent(db, uid);
+      await answer(q, L('consent_ok').replace(/<[^>]+>/g, ''));
+      const menu = await menuScreen(db, uid, lang);
+      return editScreen(q, { ...menu, text: L('consent_ok') + '\n\n' + menu.text });
+    }
+    // без согласия с условиями играть нельзя: в личке — показать условия, в группе — подсказка
+    if (!(await hasConsent(db, uid))) {
+      const pl = await langOf(db, uid);
+      if (isGroup) return answer(q, tr(pl, 'need_consent', { bot: BOT_USERNAME }), true);
+      await answer(q);
+      return editScreen(q, consentScreen(pl));
+    }
+
+    if (kind === 'm') {
+      if (x === 'auction') {
+        await answer(q);
+        const roomId = await joinRoom(db, uid, { scope: 'global', scopeId: 0, via: 'bot' });
+        await sync(db, api, InputFile, { roomId });
+        await postRoom(db, api, InputFile, roomId, chat.id, { userId: uid });
+        roomTouched = roomId;
+      } else if (x === 'promo') {
+        await answer(q);
+        await api.sendMessage({ chat_id: chat.id, text: L('promo_prompt'), reply_markup: { force_reply: true, input_field_placeholder: 'CODE' } });
+      } else {
+        const s = await section(x, uid, lang);
+        await answer(q);
+        if (s) await editScreen(q, s);
+      }
+    } else if (kind === 'ask') {
+      await answer(q);
+      await api.sendMessage({ chat_id: chat.id, text: L('support_prompt'), reply_markup: { force_reply: true, input_field_placeholder: '…' } });
+    } else if (kind === 'b') {
       const roomId = Number(x), raise = Number(y);
       const room = await db.get('SELECT * FROM rooms WHERE id = :r', { ':r': roomId });
       if (room?.scope === 'group') {
@@ -50,28 +121,24 @@ export default async function (q) {
       }
       const r = await bid(db, uid, roomId, { raise, opId: `cb${q.id}` });
       roomTouched = roomId;
-      await answer(q, `✅ Твоя ставка ${money(r.auction.current_bid)}`);
+      await answer(q, L('cb_bid', { m: money(r.auction.current_bid) }));
     } else if (kind === 'j') {
       const roomId = await joinRoom(db, uid, { scope: 'group', scopeId: Number(x), via: 'bot' });
       roomTouched = roomId;
-      await answer(q, '🎮 Ты в игре! Ставь кнопками под сообщением.');
+      await answer(q, L('cb_joined'));
     } else if (kind === 'l') {
       await leaveRoom(db, uid, Number(x));
       roomTouched = Number(x);
-      await answer(q, '🚪 Ты вышел из комнаты');
-    } else if (kind === 'gp') {
+      await answer(q, L('cb_left'));
+    } else if (kind === 'gp' || kind === 'c' || kind === 'gup') {
+      // гараж теперь в Mini App: старые кнопки ведут туда
       await answer(q);
-      await editScreen(q, await garageScreen(db, uid, Number(x) || 1));
-    } else if (kind === 'c') {
-      await answer(q);
-      const s = await carScreen(db, uid, Number(x));
-      if (!s) return answer(q, 'Машина не найдена', true);
-      await editScreen(q, s);
+      await api.sendMessage({ chat_id: chat.id, text: L('b_garage'), reply_markup: { inline_keyboard: [[{ text: L('b_open'), web_app: { url: MINI_APP_URL + '#garage' }, style: 'primary' }]] } });
     } else if (kind === 's') {
       const sold = await sellCar(db, uid, Number(x));
-      await answer(q, `💰 Продано за ${money(sold.amount)}`, true);
+      await answer(q, L('cb_sold', { m: money(sold.amount) }), true);
       if (q.message) {
-        const caption = `✅ Машина продана за <b>${money(sold.amount)}</b> (комиссия ${sold.rate / 100}%).`;
+        const caption = L('car_sold', { m: money(sold.amount), fee: sold.rate / 100 });
         if (q.message.photo) await api.editMessageCaption({ chat_id: chat.id, message_id: q.message.message_id, caption, parse_mode: 'HTML' }).catch(() => {});
         else await api.editMessageText({ chat_id: chat.id, message_id: q.message.message_id, text: caption, parse_mode: 'HTML' }).catch(() => {});
       }
@@ -80,43 +147,37 @@ export default async function (q) {
       const car = await db.get('SELECT * FROM cars WHERE id = :c', { ':c': o.car_id });
       const uc = await db.get(`SELECT * FROM user_cars WHERE source = 'open' AND source_ref = :i`, { ':i': o.id });
       await answer(q, `${RARITY[car.rarity]?.icon ?? ''} ${car.name}!`);
-      const caption = '📦 <b>Контейнер открыт!</b>\n\n' + carCardText(car, { autoSold: uc.status === 'sold' ? uc.sold_amount : null });
-      const kb = uc.status === 'owned' ? { inline_keyboard: [[{ text: '💰 Продать', callback_data: `s:${uc.id}` }, { text: '🚗 Гараж', callback_data: 'gp:1' }]] } : undefined;
+      const caption = L('cont_open') + '\n\n' + carCardText(car, { lang, autoSold: uc.status === 'sold' ? uc.sold_amount : null });
+      const kb = uc.status === 'owned' ? { inline_keyboard: [[{ text: L('b_sell'), callback_data: `s:${uc.id}` }, { text: L('b_garage'), web_app: { url: MINI_APP_URL + '#garage' } }]] } : undefined;
       await sendCar(db, api, InputFile, chat.id, car.id, caption, kb);
-    } else if (kind === 'gup') {
-      const t = await upgradeGarage(db, uid);
-      await answer(q, `🅿️ Гараж расширен до ${(await getUser(db, uid)).garage_capacity} мест за ${money(t.price)}`, true);
-      await editScreen(q, await garageScreen(db, uid));
     } else if (kind === 'oa' || kind === 'od') {
       const o = await answerOffer(db, uid, Number(x), kind === 'oa');
-      await answer(q, kind === 'oa' ? `✅ Машина твоя за ${money(o.price)}` : 'Предложение отклонено', true);
+      await answer(q, kind === 'oa' ? L('cb_offer_ok', { m: money(o.price) }) : L('cb_offer_no'), true);
       if (q.message) await api.editMessageReplyMarkup({ chat_id: chat.id, message_id: q.message.message_id, reply_markup: { inline_keyboard: [] } }).catch(() => {});
     } else if (kind === 'bonus') {
       const b = await claimBonus(db, uid);
       await answer(q, `🎁 +${money(b.amount)}`, true);
-      await editScreen(q, await profileScreen(db, uid));
+      await editScreen(q, await profileScreen(db, uid, lang));
     } else if (kind === 'vip') {
       await buyVip(db, uid);
-      await answer(q, '👑 VIP активирован навсегда!', true);
-      await editScreen(q, await shopScreen(db, uid));
+      await answer(q, L('cb_vip'), true);
     } else if (kind === 'buy') {
       const r = await buyLot(db, uid, Number(x), `cb${q.id}`);
-      await answer(q, `🎁 «${r.lot.title}» куплено!${r.lot.container_qty ? ' Контейнеры — в гараже.' : ''}`, true);
+      await answer(q, L('cb_lot', { t: r.lot.title }), true);
     } else if (kind === 'st') {
       const inv = await invoiceParams(db, uid, x);
       await answer(q);
       await api.sendInvoice({ chat_id: chat.id, ...inv });
     } else if (kind === 'top') {
       await answer(q);
-      await editScreen(q, await topScreen(db, x));
+      await editScreen(q, await topScreen(db, lang, x));
     } else {
       await answer(q);
     }
   } catch (e) {
     const ge = toGameError(e);
-    if (!ge) { await answer(q, 'Ошибка, попробуй ещё раз', true); throw e; }
-    await answer(q, '⚠️ ' + errText(ge, await settings(db)), true);
+    if (!ge) { await answer(q, L('cb_error'), true); throw e; }
+    await answer(q, '❗️ ' + errText(ge, await settings(db), lang), true);
   }
-  void isGroup;
   await sync(db, api, InputFile, { roomId: roomTouched, limit: 3 });
 }

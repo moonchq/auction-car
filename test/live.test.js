@@ -30,7 +30,7 @@ test('сообщение комнаты — фото контейнера; ст�
   const room = await E.joinRoom(db, 2, { via: 'bot' });
   await postRoom(db, api, InputFile, room, 2, { userId: 2 });
   assert.match(sent[0].photo, /\/art\/container-\d\.jpg\?v=/, 'рисунок контейнера по ссылке');
-  assert.match(sent[0].caption, /Аукцион · комната №1/);
+  assert.match(sent[0].caption, /Auction · room #1/, 'основной язык — английский');
   assert.equal(sent[0].reply_markup.inline_keyboard[0].length, 3, 'кнопки ставок');
   await E.joinRoom(db, 3, { via: 'app' });
   await E.bid(db, 3, room, { raise: 500, opId: 'x' + ++seq }); // ставка «из Mini App»
@@ -52,14 +52,14 @@ test('победа: картинка меняется на машину, поб�
   const last = edits[edits.length - 1];
   assert.equal(last.how, 'media');
   assert.match(last.media.media, /\/art\/car-\d+\.jpg/);
-  assert.match(textOf(last), /забирает за/);
-  const card = sent.find((s) => /Контейнер твой/.test(textOf(s)));
+  assert.match(textOf(last), /takes it for/);
+  const card = sent.find((s) => /The container is yours/.test(textOf(s)));
   assert.ok(card, 'карточка победителю');
   assert.match(card.photo, /\/art\/car-\d+\.jpg/);
-  assert.match(card.reply_markup.inline_keyboard[0][0].text, /Продать за/);
+  assert.match(card.reply_markup.inline_keyboard[0][0].text, /Sell for/);
   assert.equal(await deliverOutbox(db, api, InputFile), 0, 'уведомление не дублируется');
   const v = await roomView(db, room);
-  assert.match(roomText(v), /Следующий контейнер/);
+  assert.match(roomText(v, { lang: 'ru' }), /Следующий контейнер/);
   // следующий контейнер — снова его картинка
   await tick(9);
   await sync(db, api, InputFile, { roomId: room });

@@ -4,7 +4,8 @@
 import { NOW } from './sql.js';
 import { GameError, getUser, settings } from './engine.js';
 import { currentSeason } from './engine3.js';
-import { money } from './views.js';
+import { money, esc } from './views.js';
+import { tr } from './bot_i18n.js';
 import { DELUXE_LEVELS } from './ddl6.js';
 import { APP_NAME } from './config.js';
 
@@ -158,15 +159,17 @@ export async function deliver(db, uid, sp) {
   return { product: p?.id, kind, money: kind === 'money' ? amount : 0, stars, refund: kind === 'refund', charge, car, cosmetic: cos };
 }
 
-export function deliveredText(r) {
-  if (r.duplicate) return '✅ Эта покупка уже зачислена.';
-  if (r.refund) return '↩️ Этот товар у тебя уже есть или стал недоступен — звёзды возвращены.';
-  if (r.kind === 'vip') return `👑 <b>VIP навсегда активирован!</b>${r.car ? ` <b>${r.car.name}</b> уже в гараже.` : ''} Больше мест в гараже, ниже комиссии и бонус побольше.`;
-  if (r.kind === 'bp') return `🏆 <b>Премиум Battle Pass открыт!</b>${r.car ? ` Машина <b>${r.car.name}</b> уже в гараже.` : ''} Забирай премиум-награды в разделе Battle Pass.`;
-  if (r.kind === 'bpdx') return `💎 <b>Делюкс открыт:</b> +${DELUXE_LEVELS} уровней Battle Pass!${r.car ? ` Легендарная <b>${r.car.name}</b> уже в гараже.` : ''}`;
-  if (r.kind === 'bplvl') return '⬆️ <b>Уровень Battle Pass открыт!</b> Забери награду.';
-  if (r.kind === 'cosmetic') return `✨ <b>${r.cosmetic?.kind === 'frame' ? 'Рамка' : 'Фон'} «${r.cosmetic?.name ?? ''}»</b> твой и уже надет — его видят все игроки.`;
-  return `💰 <b>+${money(r.money)}</b> на баланс. Спасибо за покупку!`;
+export function deliveredText(r, lang = 'en') {
+  const L = (k, v) => tr(lang, k, v);
+  const car = (k) => (r.car ? L(k, { car: esc(r.car.name) }) : '');
+  if (r.duplicate) return L('pay_dup');
+  if (r.refund) return L('pay_refund');
+  if (r.kind === 'vip') return L('pay_vip', { car: car('pay_vip_car') });
+  if (r.kind === 'bp') return L('pay_bp', { car: car('pay_bp_car') });
+  if (r.kind === 'bpdx') return L('pay_bpdx', { n: DELUXE_LEVELS, car: car('pay_bpdx_car') });
+  if (r.kind === 'bplvl') return L('pay_bplvl');
+  if (r.kind === 'cosmetic') return L('pay_cos', { kind: L(r.cosmetic?.kind === 'frame' ? 'pay_frame' : 'pay_bg'), name: esc(r.cosmetic?.name ?? '') });
+  return L('pay_money', { m: money(r.money) });
 }
 
 // ---------- сообщения о проблемах и идеях ----------

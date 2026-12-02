@@ -6,7 +6,8 @@
 // платформе нет, поэтому всё это происходит при каждом обращении к боту или Mini App:
 // sync() «догоняет» время, обновляет устаревшие сообщения и отправляет уведомления.
 import { tick, sellRate } from './engine.js';
-import { roomView, roomText, roomKeyboard, carCardText, money, who, esc, RARITY } from './views.js';
+import { roomView, roomText, roomKeyboard, carCardText, money, esc, nick, RARITY } from './views.js';
+import { tr, chatLang, langOf } from './bot_i18n.js';
 import { MINI_APP_URL, appLink } from './config.js';
 import { ART } from './art_manifest.js';
 import { PHOTOS } from './photo_manifest.js';
@@ -36,11 +37,11 @@ export async function registerRoomMsg(db, { chatId, messageId, roomId, userId = 
 
 const isGroupChat = (chatId) => Number(chatId) < 0;
 
-export function renderRoom(v, chatId) {
+export function renderRoom(v, chatId, lang = 'en') {
   const group = isGroupChat(chatId);
   return {
-    text: roomText(v, { group }),
-    reply_markup: roomKeyboard(v, { group, appUrl: MINI_APP_URL, appLink: appLink(group ? `g${-Number(chatId)}` : 'play') }),
+    text: roomText(v, { group, lang }),
+    reply_markup: roomKeyboard(v, { group, lang, appUrl: MINI_APP_URL, appLink: appLink(group ? `g${-Number(chatId)}` : 'play') }),
   };
 }
 
@@ -88,7 +89,7 @@ async function roomImage(db, InputFile, v) {
 // Отправить новое живое сообщение комнаты в чат (с картинкой, если она есть).
 export async function postRoom(db, api, InputFile, roomId, chatId, { userId = null, threadId = null } = {}) {
   const v = await roomView(db, roomId, userId);
-  const r = renderRoom(v, chatId);
+  const r = renderRoom(v, chatId, await chatLang(db, chatId));
   const thread = threadId ? { message_thread_id: threadId } : {};
   const img = await roomImage(db, InputFile, v).catch(() => null);
   let m;
@@ -108,7 +109,7 @@ async function editRow(db, api, InputFile, row, v) {
     'UPDATE room_msgs SET shown_rev = :rev, shown_at = (SELECT now FROM v_now) WHERE chat_id = :c AND message_id = :m AND shown_at = :at',
     { ':rev': v.rev, ':c': row.chat_id, ':m': row.message_id, ':at': row.shown_at });
   if (!claim.rowsAffected) return false; // уже обновляет другой запрос
-  const r = renderRoom(v, row.chat_id);
+  const r = renderRoom(v, row.chat_id, await chatLang(db, row.chat_id));
   const target = { chat_id: row.chat_id, message_id: row.message_id };
   try {
     if (!row.media) {
@@ -199,6 +200,9 @@ async function sendOne(db, api, InputFile, o) {
     const st = await db.get(`SELECT ${key} AS on_ FROM user_settings WHERE user_id = :u`, { ':u': o.chat_id }).catch(() => null);
     if (st && st.on_ === 0) return; // игрок выключил такие уведомления
   }
+  const lang = await langOf(db, o.chat_id);
+  const L = (k, v) => tr(lang, k, v);
+  const send = (text, extra = {}) => api.sendMessage({ chat_id: o.chat_id, parse_mode: 'HTML', text, ...extra });
   if (o.kind === 'won') {
     const a = await db.get('SELECT * FROM auctions WHERE id = :a', { ':a': o.ref });
     // играет в Mini App (или закрыл его) — выигрыш виден в приложении, машина уже в гараже: в бот не пишем
@@ -210,55 +214,47 @@ async function sendOne(db, api, InputFile, o) {
     const r = RARITY[car.rarity] ?? RARITY.common;
     let sale = null;
     if (uc.status === 'owned') sale = await sellRate(db, uc.user_id, uc.id).catch(() => null);
-    const caption = `🏆 <b>Контейнер твой за ${money(a.current_bid)}!</b>\n${r.icon} Внутри:\n\n` + carCardText(car, { sale, autoSold: uc.status === 'sold' ? uc.sold_amount : null });
+    const caption = L('n_won', { m: money(a.current_bid), icon: r.icon }) + '\n\n' + carCardText(car, { sale, lang, autoSold: uc.status === 'sold' ? uc.sold_amount : null });
     const kb = uc.status === 'owned'
-      ? { inline_keyboard: [[{ text: `💰 Продать за ${money(sale?.amount ?? 0)}`, callback_data: `s:${uc.id}` }, { text: '🚗 В гараж', web_app: { url: MINI_APP_URL + '#garage' } }]] }
+      ? { inline_keyboard: [[{ text: L('b_sell_for', { m: money(sale?.amount ?? 0) }), callback_data: `s:${uc.id}` }, { text: L('b_to_garage'), web_app: { url: MINI_APP_URL + '#garage' } }]] }
       : undefined;
     await sendCar(db, api, InputFile, o.chat_id, car.id, caption, kb);
   } else if (o.kind === 'kicked') {
-    await api.sendMessage({ chat_id: o.chat_id, text: '😴 Ты пропустил несколько контейнеров подряд и вышел из комнаты. Нажми «🎮 Играть», чтобы вернуться.' });
+    await send(L('n_kicked'));
   } else if (o.kind === 'offer') {
     const of = await db.get(
-      `SELECT o.*, c.name, c.rarity, c.price AS car_price, s.username, s.first_name FROM sale_offers o JOIN user_cars uc ON uc.id = o.user_car_id
+      `SELECT o.*, c.name, c.rarity, c.price AS car_price, s.id AS seller_uid, s.username, s.first_name FROM sale_offers o JOIN user_cars uc ON uc.id = o.user_car_id
        JOIN cars c ON c.id = uc.car_id LEFT JOIN users s ON s.id = o.seller_id WHERE o.id = :o`, { ':o': o.ref });
     if (!of || of.status !== 'pending') return;
     const r = RARITY[of.rarity] ?? RARITY.common;
-    await api.sendMessage({
-      chat_id: o.chat_id, parse_mode: 'HTML',
-      text: `🤝 ${esc(who({ username: of.username, first_name: of.first_name }))} предлагает купить машину:\n${r.icon} <b>${esc(of.name)}</b> (стоимость ${money(of.car_price)})\nЦена: <b>${money(of.price)}</b>\n\nПредложение действует 15 минут.`,
-      reply_markup: { inline_keyboard: [[{ text: '✅ Купить', callback_data: `oa:${of.id}` }, { text: '❌ Отказаться', callback_data: `od:${of.id}` }]] },
+    await send(L('n_offer', { nick: nick({ id: of.seller_uid, username: of.username, first_name: of.first_name }), icon: r.icon, car: esc(of.name), value: money(of.car_price), m: money(of.price) }), {
+      reply_markup: { inline_keyboard: [[{ text: L('b_buy'), callback_data: `oa:${of.id}`, style: 'success' }, { text: L('b_decline'), callback_data: `od:${of.id}`, style: 'danger' }]] },
     });
   } else if (o.kind === 'offer_done') {
     const of = await db.get(`SELECT o.*, c.name FROM sale_offers o JOIN user_cars uc ON uc.id = o.user_car_id JOIN cars c ON c.id = uc.car_id WHERE o.id = :o`, { ':o': o.ref });
     if (!of) return;
     const net = Math.floor((of.price * (10000 - of.rate_bps)) / 10000);
-    await api.sendMessage({
-      chat_id: o.chat_id, parse_mode: 'HTML',
-      text: of.status === 'accepted' ? `✅ ${esc(of.name)} продана за ${money(of.price)}. Тебе зачислено <b>${money(net)}</b> (комиссия ${of.rate_bps / 100}%).`
-        : `❌ Покупатель отказался от ${esc(of.name)}.`,
-    });
+    await send(of.status === 'accepted' ? L('n_offer_ok', { car: esc(of.name), m: money(of.price), net: money(net), fee: of.rate_bps / 100 }) : L('n_offer_no', { car: esc(of.name) }));
   } else if (o.kind === 'race') {
-    const r = await db.get('SELECT r.*, u.username, u.first_name FROM races r LEFT JOIN users u ON u.id = r.guest_id WHERE r.id = :i', { ':i': o.ref });
+    const r = await db.get('SELECT r.*, u.id AS guest_uid, u.username, u.first_name FROM races r LEFT JOIN users u ON u.id = r.guest_id WHERE r.id = :i', { ':i': o.ref });
     if (!r) return;
     const won = r.winner_id === o.chat_id;
-    await api.sendMessage({ chat_id: o.chat_id, parse_mode: 'HTML',
-      text: `🏁 ${esc(who({ username: r.username, first_name: r.first_name }))} принял твой вызов!\n${won ? '🏆 Ты победил' : '😔 Ты проиграл'}: ${(r.host_ms / 1000).toFixed(2)} с против ${(r.guest_ms / 1000).toFixed(2)} с. Ставка ${money(r.stake)}.`,
-      reply_markup: { inline_keyboard: [[{ text: '🏁 Гонки', web_app: { url: MINI_APP_URL + '#race' } }]] } });
+    await send(L('n_race', { nick: nick({ id: r.guest_uid, username: r.username, first_name: r.first_name }), res: L(won ? 'n_race_won' : 'n_race_lost'), a: (r.host_ms / 1000).toFixed(2), b: (r.guest_ms / 1000).toFixed(2), m: money(r.stake) }),
+      { reply_markup: { inline_keyboard: [[{ text: L('b_races'), web_app: { url: MINI_APP_URL + '#race' } }]] } });
   } else if (o.kind === 'market_sold') {
     const l = await db.get('SELECT l.*, c.name FROM market_listings l JOIN user_cars uc ON uc.id = l.user_car_id JOIN cars c ON c.id = uc.car_id WHERE l.id = :i', { ':i': o.ref });
-    if (l) await api.sendMessage({ chat_id: o.chat_id, parse_mode: 'HTML', text: `🛒 На рынке купили ${esc(l.name)} за ${money(l.price)}. Тебе зачислено <b>${money(Math.floor((l.price * (10000 - l.rate_bps)) / 10000))}</b>.` });
+    if (l) await send(L('n_market', { car: esc(l.name), m: money(l.price), net: money(Math.floor((l.price * (10000 - l.rate_bps)) / 10000)) }));
   } else if (o.kind === 'feedback') {
+    // сообщение для разработчиков — по-русски
     const f = await db.get('SELECT f.*, u.username, u.first_name FROM feedback f LEFT JOIN users u ON u.id = f.user_id WHERE f.id = :i', { ':i': o.ref });
-    if (f) await api.sendMessage({ chat_id: o.chat_id, parse_mode: 'HTML',
-      text: `${f.kind === 'bug' ? '🐞 <b>Проблема</b>' : '💡 <b>Идея</b>'} №${f.id} от ${esc(who({ username: f.username, first_name: f.first_name }))} (id ${f.user_id}):\n\n${esc(f.text)}`,
-      reply_markup: { inline_keyboard: [[{ text: '✍️ Ответить в админке', web_app: { url: MINI_APP_URL + '#admin' } }]] } });
+    if (f) await send(`${f.kind === 'bug' ? '❗️ <b>Проблема</b>' : '💡 <b>Идея</b>'} №${f.id} от ${nick({ id: f.user_id, username: f.username, first_name: f.first_name })} (id ${f.user_id}):\n\n${esc(f.text)}`,
+      { reply_markup: { inline_keyboard: [[{ text: '✍️ Ответить в админке', web_app: { url: MINI_APP_URL + '#admin' } }]] } });
   } else if (o.kind === 'feedback_reply') {
     const f = await db.get('SELECT * FROM feedback WHERE id = :i', { ':i': o.ref });
-    if (f?.answer) await api.sendMessage({ chat_id: o.chat_id, parse_mode: 'HTML',
-      text: `📬 <b>Ответ на твоё сообщение №${f.id}</b>\n<i>${esc(f.text.slice(0, 200))}</i>\n\n${esc(f.answer)}` });
+    if (f?.answer) await send(L('n_reply', { id: f.id, q: esc(f.text.slice(0, 200)), a: esc(f.answer) }));
   } else if (o.kind === 'transfer') {
     const t = await db.get('SELECT t.*, u.username, u.first_name FROM transfers t LEFT JOIN users u ON u.id = t.from_id WHERE t.id = :i', { ':i': o.ref });
-    if (t) await api.sendMessage({ chat_id: o.chat_id, parse_mode: 'HTML', text: `💸 ${esc(who({ username: t.username, first_name: t.first_name }))} перевёл тебе <b>${money(t.amount - t.commission)}</b>.` });
+    if (t) await send(L('n_transfer', { nick: nick({ id: t.from_id, username: t.username, first_name: t.first_name }), m: money(t.amount - t.commission) }));
   }
 }
 

@@ -2,7 +2,8 @@
 import { endpoint } from '../lib/endpoint.js';
 import { claimBonus, buyVip, transfer, redeemPromo, referralRewards, myRoom, GameError } from '../lib/engine.js';
 import { profileView } from '../lib/views.js';
-import { BOT_USERNAME } from '../lib/config.js';
+import { BOT_USERNAME, termsUrl, privacyUrl } from '../lib/config.js';
+import { hasConsent, acceptConsent } from '../lib/consent.js';
 import { userSettings } from '../lib/engine3.js';
 import { progressView } from '../lib/progress.js';
 
@@ -13,6 +14,7 @@ export default endpoint(async (db, uid, input) => {
   else if (a === 'vip') result = { price: await buyVip(db, uid) };
   else if (a === 'transfer') result = await transfer(db, uid, input.to, input.amount, String(input.clientId ?? ''));
   else if (a === 'promo') result = await redeemPromo(db, uid, input.code);
+  else if (a === 'consent') { await acceptConsent(db, uid); return { consent: true }; }
   else if (a === 'history') {
     return { items: await db.all('SELECT kind, delta, balance_after, ref, created_at FROM ledger WHERE user_id = :u ORDER BY id DESC LIMIT 50', { ':u': uid }) };
   } else if (a === 'referrals') {
@@ -29,5 +31,8 @@ export default endpoint(async (db, uid, input) => {
     return progressView(db, uid);
   } else if (a !== 'get') throw new GameError('BAD_INPUT');
   const room = await myRoom(db, uid);
-  return { ...(await profileView(db, uid)), room_id: room?.id ?? null, settings: await userSettings(db, uid), level: await progressView(db, uid, { full: false }), result };
+  const st = await userSettings(db, uid);
+  // согласие с условиями — общее для бота и Mini App; ссылки на документы на языке игрока
+  const legal = { consent: await hasConsent(db, uid), terms: termsUrl(st.lang), privacy: privacyUrl(st.lang) };
+  return { ...(await profileView(db, uid)), room_id: room?.id ?? null, settings: st, level: await progressView(db, uid, { full: false }), legal, result };
 });

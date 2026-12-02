@@ -421,3 +421,14 @@
 - Франция: Citroen 2CV, Citroen DS 19, Peugeot 3008, Renault 4 (№748–751).
 - Другие страны: Koenigsegg Agera RS, Hyundai Veloster N, Volvo XC40 Recharge, Skoda Fabia (№850–853).
 - Великобритания: Jaguar E-Type, Lotus Elise, Austin Mini Cooper, Aston Martin DB5 (№950–953).
+
+## Бот: английский по умолчанию, онбординг, меню (миграция 57)
+
+- /start: приветствие с превью игры → выбор языка (English / Русский) → согласие с условиями и политикой → меню.
+- Согласие общее для бота и Mini App (таблица consents, редакция — config.LEGAL_VERSION). Без него бот и Mini App показывают условия.
+- Меню: Играть (Mini App), Аукцион, Топ, Профиль, Рефералы, Настройки → Язык, Как играть?, Промокод, Помощь, Правила, Статистика, Группы, Поддержка.
+- Тексты бота — lib/bot_i18n.js (en/ru), ошибки — texts.js (ERRORS_EN). Язык группы — groups.lang, команда /lang.
+- Эмодзи — только анимированные премиум-версии (lib/premium_emoji.js из набора RestrictedEmoji, lib/tgout.js), у кнопок — иконки.
+- Ники в сообщениях — ссылки (views.nick).
+- Сайт: web/public/cargoo/ (генератор deploy/site_build.py) — главная, условия, политика; EN и /ru/.
+- Аватар бота: ops set_avatar (b64 картинки web/public/cargoo/avatar.jpg). Настройка команд и описаний: ops setup_bot.

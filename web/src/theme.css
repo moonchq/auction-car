@@ -422,3 +422,16 @@ body { font: 15px/1.45 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sa
 .up4-wheel { width: min(58vw, 30vh, 230px); }
 @supports (height: 100dvh) { .up4-wheel { width: min(58vw, 30dvh, 230px); } }
 .up3-hist { position: static; padding: 6px 10px; }
+
+/* ---------- согласие с условиями ---------- */
+.consent { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px; padding: 24px 16px calc(24px + env(safe-area-inset-bottom));
+  background: radial-gradient(90% 60% at 50% 30%, #2a1408, var(--bg) 70%); }
+.consent .splash-logo { animation: none; }
+.consent-lang { position: absolute; top: calc(14px + env(safe-area-inset-top)); right: 16px; display: flex; gap: 4px; background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
+.consent-lang button { border: 0; background: none; color: var(--muted); font: 600 13px/1 inherit; padding: 7px 12px; border-radius: 999px; }
+.consent-lang button.on { background: var(--card-3); color: var(--text); }
+.consent-card { width: 100%; max-width: 420px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 20px; display: flex; flex-direction: column; gap: 10px; }
+.consent-card p { margin: 0 0 6px; }
+.consent-doc { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; border: 1px solid var(--line); background: var(--card-2); color: var(--text); border-radius: var(--r-s); padding: 14px; font: 600 15px/1.2 inherit; }
+.consent-doc span { font-size: 18px; } .consent-doc i { margin-left: auto; font-style: normal; color: var(--faint); font-size: 20px; }
+.consent-ok { margin-top: 6px; width: 100%; height: 50px; font-size: 16px; }

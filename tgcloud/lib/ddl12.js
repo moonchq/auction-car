@@ -294,3 +294,12 @@ export const MIGRATION_56 = [
   ...catalogSync({ specs: true, band: true }),
   ...NEW_CARS_56.map((id) => `UPDATE cars SET code = ${CAR_CODES[id]} WHERE id = ${id} AND code IS NOT ${CAR_CODES[id]}`),
 ];
+
+// 57: согласие с условиями и политикой конфиденциальности (version — редакция документов), язык сообщений бота в группе.
+// Основной язык бота — английский: у кого ещё нет настроек, бот и Mini App говорят по-английски.
+export const MIGRATION_57 = [
+  `CREATE TABLE IF NOT EXISTS consents (
+     user_id INTEGER PRIMARY KEY, version INTEGER NOT NULL, accepted_at INTEGER NOT NULL
+   )`,
+  "ALTER TABLE groups ADD COLUMN lang TEXT NOT NULL DEFAULT 'en'",
+];

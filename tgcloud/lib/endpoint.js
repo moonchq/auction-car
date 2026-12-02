@@ -1,6 +1,9 @@
 // lib/endpoint.js — общая обёртка для endpoints Mini App: регистрация игрока,
 // синхронизация времени и сообщений бота, перевод ошибок в коды.
-import { db, api, InputFile, EndpointError } from 'sdk';
+import { db, api as rawApi, InputFile, EndpointError } from 'sdk';
+import { wrapApi } from './tgout.js';
+
+const api = wrapApi(rawApi);
 import { ensureUser, getUser, toGameError, GameError, settings } from './engine.js';
 import { errorVars } from './texts.js';
 import { sync } from './live.js';

@@ -3,7 +3,8 @@
 import { EN } from './en';
 
 export type Lang = 'ru' | 'en';
-let lang: Lang = 'ru';
+// основной язык — английский (до загрузки настроек и для тех, кто язык ещё не выбирал)
+let lang: Lang = 'en';
 try { const saved = localStorage.getItem('lang'); if (saved === 'en' || saved === 'ru') lang = saved; } catch { /* нет хранилища */ }
 
 export function setLang(l: Lang) { lang = l; try { localStorage.setItem('lang', l); } catch { /* нет хранилища */ } document.documentElement.lang = l; }

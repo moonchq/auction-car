@@ -5,11 +5,12 @@ import { tuneOf } from './tuning.js';
 import { settings, getUser, chances, nextTier, bonusState, sellRate, now } from './engine.js';
 
 export const RARITY = {
-  common: { ru: 'Обычная', icon: '⚪' },
-  rare: { ru: 'Редкая', icon: '🔵' },
-  epic: { ru: 'Эпическая', icon: '🟣' },
-  mythic: { ru: 'Легендарная', icon: '🟡' },
-  mystic: { ru: 'Мистическая', icon: '🔴' },
+  // значки — сердечки цвета редкости: у них есть анимированные премиум-версии
+  common: { ru: 'Обычная', icon: '🩶' },
+  rare: { ru: 'Редкая', icon: '💙' },
+  epic: { ru: 'Эпическая', icon: '💜' },
+  mythic: { ru: 'Легендарная', icon: '💛' },
+  mystic: { ru: 'Мистическая', icon: '❤️‍🔥' },
 };
 
 export const money = (n) => '$' + Math.round(Number(n) || 0).toLocaleString('ru-RU').replace(/ /g, ' ');
@@ -135,63 +136,69 @@ export async function catalogView(db) {
 }
 
 // ---------- тексты для бота ----------
+import { tr, rarityName } from './bot_i18n.js';
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 export { esc };
+
+// ник игрока ссылкой: с username — на t.me, без него — на профиль в Telegram
+export function nick(u) {
+  const id = u?.id ?? u?.user_id;
+  const name = u?.username ? '@' + u.username : u?.first_name || (id ? String(id) : '—');
+  if (u?.username) return `<a href="https://t.me/${encodeURIComponent(u.username)}">${esc(name)}</a>`;
+  return id ? `<a href="tg://user?id=${Number(id)}">${esc(name)}</a>` : esc(name);
+}
 
 // номер машины для игроков: трёхзначный code (id в базе — внутренний)
 export const carNo = (c) => '№' + String(c?.code ?? c?.id ?? 0).padStart(3, '0');
 
-export function carCardText(c, { sale = null, autoSold = null } = {}) {
+export function carCardText(c, { sale = null, autoSold = null, lang = 'en' } = {}) {
   const r = RARITY[c.rarity] ?? RARITY.common;
-  let t = `${r.icon} <b>${esc(c.name)}</b> · ${carNo(c)}${c.exclusive ? ' · 💎 ЭКСКЛЮЗИВ' : ''}\n<i>${r.ru}${c.country ? ' · ' + esc(c.country) : ''}</i>\n\n`;
-  t += `🏁 ${c.max_speed} км/ч · 0–100 за ${(c.accel_x100 / 100).toFixed(1).replace('.', ',')} с\n`;
-  t += `⚙️ ${c.power} л.с. · 🎯 управляемость ${c.handling} · 🛠 надёжность ${c.reliability}\n`;
-  t += `💰 Стоимость: <b>${money(c.price)}</b>`;
-  if (autoSold != null) t += `\n\n💸 Гараж полон — машина сразу продана за <b>${money(autoSold)}</b>`;
-  else if (sale) t += `\n${sale.quick ? '⚡ Быстрая продажа' : '🏛 Продажа государству'}: <b>${money(sale.amount)}</b> (комиссия ${sale.rate / 100}%)`;
+  const L = (k, v) => tr(lang, k, v);
+  let t = `${r.icon} <b>${esc(c.name)}</b> · ${carNo(c)}${c.exclusive ? L('car_exclusive') : ''}\n<i>${rarityName(lang, c.rarity)}${c.country ? ' · ' + esc(c.country) : ''}</i>\n\n`;
+  t += L('car_speed', { v: c.max_speed, a: (c.accel_x100 / 100).toFixed(1) }) + '\n';
+  t += L('car_power', { p: c.power, h: c.handling, r: c.reliability }) + '\n';
+  t += L('car_price', { m: money(c.price) });
+  if (autoSold != null) t += '\n\n' + L('car_autosold', { m: money(autoSold) });
+  else if (sale) t += '\n' + L('car_sale', { k: L(sale.quick ? 'car_quick' : 'car_state'), m: money(sale.amount), fee: sale.rate / 100 });
   return t;
 }
 
-export function roomText(v, { group = false } = {}) {
+export function roomText(v, { group = false, lang = 'en' } = {}) {
+  const L = (k, x) => tr(lang, k, x);
   const a = v.auction;
-  const head = `🚢 <b>Аукцион · комната №${v.number}</b> · ${v.count}/${v.max} игроков\n`;
-  if (!a) return head + '\nЖдём игроков…';
+  const head = L('room_head', { n: v.number, count: v.count, max: v.max }) + '\n';
+  if (!a) return head + '\n' + L('room_wait');
   const c = a.container;
   const ch = a.chances;
-  const chanceLine = `⚪ ${ch.common}% · 🔵 ${ch.rare}% · 🟣 ${ch.epic}% · 🟡 ${ch.mythic}%${ch.mystic ? ` · 🔴 ${ch.mystic}%` : ''}`;
+  const chanceLine = `🩶 ${ch.common}% · 💙 ${ch.rare}% · 💜 ${ch.epic}% · 💛 ${ch.mythic}%${ch.mystic ? ` · ❤️‍🔥 ${ch.mystic}%` : ''}`;
   if (a.status === 'active') {
-    let t = head + `\n📦 <b>${esc(c.emoji ?? '')} ${esc(c.name)}</b>\n${chanceLine}\n\n`;
-    t += a.leader ? `💵 Ставка: <b>${money(a.current)}</b> — ${esc(who(a.leader))}\n` : `💵 Стартовая цена: <b>${money(a.current)}</b>, ставок нет\n`;
-    t += `⏳ Осталось: <b>${a.left} с</b> · следующая ставка от ${money(a.min_bid)}\n`;
-    if (a.bids.length > 1) t += '\n' + a.bids.slice(0, 4).map((b) => `• ${esc(who(b))} — ${money(b.amount)}`).join('\n') + '\n';
-    t += `\n<i>Ставка в последние секунды продлевает торги. ${group ? 'Нажми кнопку, чтобы войти и поставить.' : `Без ставок ${v.kick_after} раза подряд — выход из комнаты.`}</i>`;
+    let t = head + `\n🎁 <b>${esc(c.name)}</b>\n${chanceLine}\n\n`;
+    t += (a.leader ? L('room_bid', { m: money(a.current), nick: nick(a.leader) }) : L('room_start', { m: money(a.current) })) + '\n';
+    t += L('room_left', { s: a.left, m: money(a.min_bid) }) + '\n';
+    if (a.bids.length > 1) t += '\n' + a.bids.slice(1, 4).map((b) => `· ${nick(b)} — ${money(b.amount)}`).join('\n') + '\n';
+    t += '\n' + (group ? L('room_hint_group') : L('room_hint', { k: v.kick_after }));
     return t;
   }
-  let t = head + `\n📦 ${esc(c.emoji ?? '')} ${esc(c.name)} — `;
-  if (a.status === 'won' && a.car) {
-    const r = RARITY[a.car.rarity] ?? RARITY.common;
-    t += `<b>продан</b>\n🏆 ${esc(who(a.leader))} забирает за <b>${money(a.current)}</b>\n${r.icon} Внутри: <b>${esc(a.car.name)}</b> (${r.ru}, ${money(a.car.price)})\n`;
-  } else if (a.status === 'no_bids') {
-    t += 'без ставок — никто не забрал\n';
-    if (a.car) { const r = RARITY[a.car.rarity] ?? RARITY.common; t += `${r.icon} А внутри было: <b>${esc(a.car.name)}</b> (${r.ru}, ${money(a.car.price)})\n`; }
-  }
-  else t += 'отменён\n';
-  if (v.status === 'open') t += `\n⏸ Следующий контейнер через ${Math.max(0, v.next_at - v.now)} с…`;
-  else t += '\n🔚 Комната закрыта.';
+  let t = head + `\n🎁 ${esc(c.name)} — `;
+  const carLine = (key) => { const r = RARITY[a.car.rarity] ?? RARITY.common; return L(key, { icon: r.icon, car: esc(a.car.name), rarity: rarityName(lang, a.car.rarity), price: money(a.car.price), nick: nick(a.leader), m: money(a.current) }); };
+  if (a.status === 'won' && a.car) t += '\n' + carLine('room_sold') + '\n';
+  else if (a.status === 'no_bids') { t += L('room_nobids') + '\n'; if (a.car) t += carLine('room_nobids_car') + '\n'; }
+  else t += L('room_cancel') + '\n';
+  t += '\n' + (v.status === 'open' ? L('room_next', { s: Math.max(0, v.next_at - v.now) }) : L('room_closed'));
   return t;
 }
 
-export function roomKeyboard(v, { group = false, appUrl = null, appLink = null } = {}) {
+export function roomKeyboard(v, { group = false, appUrl = null, appLink = null, lang = 'en' } = {}) {
   const rows = [];
   if (v.auction?.status === 'active') {
-    rows.push([500, 1000, 5000].map((x) => ({ text: `+${money(Math.max(x, v.step))}`, callback_data: `b:${v.id}:${Math.max(x, v.step)}` })));
+    rows.push([500, 1000, 5000].map((x) => ({ text: `+${money(Math.max(x, v.step))}`, callback_data: `b:${v.id}:${Math.max(x, v.step)}`, style: 'primary' })));
   } else if (group) {
-    rows.push([{ text: '🎮 Играть', callback_data: `j:${v.scope_id}` }]);
+    rows.push([{ text: tr(lang, 'b_join'), callback_data: `j:${v.scope_id}`, style: 'success' }]);
   }
-  const app = group ? (appLink ? { text: '📱 Открыть игру', url: appLink } : null) : appUrl ? { text: '📱 Открыть игру', web_app: { url: appUrl } } : null;
+  const app = group ? (appLink ? { text: tr(lang, 'b_app'), url: appLink } : null) : appUrl ? { text: tr(lang, 'b_app'), web_app: { url: appUrl } } : null;
   const second = [];
   if (app) second.push(app);
-  if (!group) second.push({ text: '🚪 Выйти', callback_data: `l:${v.id}` });
+  if (!group) second.push({ text: tr(lang, 'b_leave'), callback_data: `l:${v.id}` });
   if (second.length) rows.push(second);
   return { inline_keyboard: rows };
 }

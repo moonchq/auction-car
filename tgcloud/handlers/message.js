@@ -1,16 +1,25 @@
-// handlers/message.js — личка: меню, команды; группы: своя комната аукциона.
-import { api, db, InputFile } from 'sdk';
+// handlers/message.js — личка: приветствие → выбор языка → согласие с условиями → меню; команды.
+// Группы: своя комната аукциона. Все сообщения оформляются через lib/tgout.js (премиум-эмодзи, иконки кнопок).
+import { api as rawApi, db, InputFile } from 'sdk';
 import { ensureUser, joinRoom, leaveRoom, myRoom, bid, claimBonus, transfer, redeemPromo, toGameError, getUser, settings } from '../lib/engine.js';
 import { sync, postRoom } from '../lib/live.js';
-import { money, esc } from '../lib/views.js';
+import { money, esc, nick } from '../lib/views.js';
 import { errText } from '../lib/texts.js';
-import { MENU, MENU_OLD, menuKeyboard, welcomeText, helpText, profileScreen, garageScreen, shopScreen, topScreen, friendsScreen } from '../lib/botui.js';
-import { ADMIN_IDS, BOT_USERNAME, MINI_APP_URL } from '../lib/config.js';
+import { tr, langOf, chatLang } from '../lib/bot_i18n.js';
+import { hasConsent, hasLang } from '../lib/consent.js';
+import { wrapApi } from '../lib/tgout.js';
+import {
+  greetScreen, langScreen, consentScreen, menuScreen, settingsScreen, howtoScreen, helpScreen, rulesScreen, statsScreen,
+  groupsScreen, supportScreen, profileScreen, topScreen, refScreen,
+} from '../lib/botui.js';
+import { ADMIN_IDS, BOT_USERNAME, MINI_APP_URL, SITE_URL } from '../lib/config.js';
 import { deliver, deliveredText, sendFeedback } from '../lib/stars.js';
 
+const api = wrapApi(rawApi);
 const reply = (m, text, extra = {}) => api.sendMessage({
   chat_id: m.chat.id, text, parse_mode: 'HTML', ...(m.message_thread_id ? { message_thread_id: m.message_thread_id } : {}), ...extra,
 });
+const show = (m, screen, extra = {}) => reply(m, screen.text, { reply_markup: screen.reply_markup, ...extra });
 
 async function registerGroup(chat) {
   await db.run(
@@ -26,19 +35,50 @@ async function isChatAdmin(chatId, userId) {
   } catch { return false; }
 }
 
-const COMMANDS = {
-  [MENU.play]: 'play', [MENU.garage]: 'garage', [MENU.profile]: 'profile', [MENU.bonus]: 'bonus',
-  [MENU.shop]: 'shop', [MENU.top]: 'top', [MENU.friends]: 'friends', [MENU.help]: 'help', ...MENU_OLD,
+// подписи кнопок старой клавиатуры (у игроков она могла остаться до нового /start)
+const LEGACY = {
+  '🔨 Аукцион': 'play', '🎮 Играть': 'play', '🚗 Гараж': 'garage', '👤 Профиль': 'profile', '🎁 Бонус': 'bonus',
+  '🛒 Магазин': 'shop', '🏆 Лидеры': 'top', '👥 Друзья': 'ref', '❓ Помощь': 'help',
 };
+// ответ на запрос бота (промокод, сообщение в поддержку): узнаём по тексту запроса на любом языке
+const PROMPT = { promo: ['en', 'ru'].map((l) => tr(l, 'promo_prompt')), support: ['en', 'ru'].map((l) => tr(l, 'support_prompt')) };
+const plain = (s) => String(s ?? '').replace(/\p{Extended_Pictographic}|️|‍/gu, '').trim();
+function promptKind(m) {
+  const r = m.reply_to_message;
+  if (!r?.from?.is_bot || !r.text) return null;
+  for (const [k, list] of Object.entries(PROMPT)) if (list.some((p) => plain(p) === plain(r.text))) return k;
+  return null;
+}
+
+// приветствие с превью игры: картинка Mini App и короткий рассказ (старая клавиатура убирается)
+async function greet(m) {
+  const g = greetScreen(m.from.first_name);
+  try {
+    await api.sendPhoto({ chat_id: m.chat.id, photo: `${SITE_URL}preview.jpg`, caption: g.text, parse_mode: 'HTML', reply_markup: { remove_keyboard: true } });
+  } catch {
+    await reply(m, g.text, { reply_markup: { remove_keyboard: true } });
+  }
+}
+
+// онбординг: без выбранного языка — выбор языка, без согласия — согласие; иначе false (можно играть)
+async function gate(m, uid, lang, { fresh = false } = {}) {
+  const consent = await hasConsent(db, uid);
+  if (consent) return false;
+  if (fresh) await greet(m);
+  if (!(await hasLang(db, uid))) await show(m, langScreen());
+  else await show(m, consentScreen(lang));
+  return true;
+}
 
 export default async function (m) {
   if (!m.from || m.from.is_bot) return;
   // оплата звёздами прошла — выдать товар (раньше любых команд)
   if (m.successful_payment) {
     const uid = await ensureUser(db, m.from, { admin: ADMIN_IDS.includes(Number(m.from.id)) });
+    const lang = await langOf(db, uid);
     const r = await deliver(db, uid, m.successful_payment);
     if (r.refund) await api.refundStarPayment({ user_id: m.from.id, telegram_payment_charge_id: r.charge }).catch((e) => console.warn('refund', String(e?.message ?? e)));
-    await reply(m, deliveredText(r), { reply_markup: { inline_keyboard: [[{ text: '🎮 Открыть игру', web_app: { url: MINI_APP_URL } }]] } });
+    await reply(m, deliveredText(r, lang), { reply_markup: { inline_keyboard: [[{ text: tr(lang, 'b_play'), web_app: { url: MINI_APP_URL } }]] } });
     await sync(db, api, InputFile, { limit: 3 });
     return;
   }
@@ -47,30 +87,40 @@ export default async function (m) {
   const isGroup = m.chat.type === 'group' || m.chat.type === 'supergroup';
   let cmd = null, args = '';
   const c = /^\/(\w+)(@\w+)?(?:\s+([\s\S]*))?$/.exec(text);
+  const prompt = isPrivate && !c ? promptKind(m) : null;
   if (c) {
     if (c[2] && c[2].toLowerCase() !== '@' + BOT_USERNAME.toLowerCase()) return;
     cmd = c[1].toLowerCase(); args = (c[3] ?? '').trim();
-  } else if (isPrivate && COMMANDS[text]) cmd = COMMANDS[text];
+  } else if (prompt) { cmd = prompt === 'promo' ? 'promo' : 'report'; args = text; }
+  else if (isPrivate && LEGACY[text]) cmd = LEGACY[text];
   else if (/^(ставка|с|bet|b)\s+\d+$/i.test(text)) { cmd = 'bet'; args = text.split(/\s+/)[1]; }
   if (!cmd) return;
 
   const ref = /ref_(\d+)/.exec(args)?.[1] ?? null;
   const uid = await ensureUser(db, m.from, { admin: ADMIN_IDS.includes(Number(m.from.id)), ref: cmd === 'start' ? ref : null });
   const u = await getUser(db, uid);
-  if (u.is_banned) { if (isPrivate) await reply(m, '⛔ Аккаунт заблокирован.'); return; }
+  const lang = isPrivate ? await langOf(db, uid) : await chatLang(db, m.chat.id);
+  const L = (k, v) => tr(lang, k, v);
+  if (u.is_banned) { if (isPrivate) await reply(m, L('banned')); return; }
   if (isGroup) await registerGroup(m.chat);
   const scope = isGroup ? { scope: 'group', scopeId: m.chat.id } : { scope: 'global', scopeId: 0 };
   let roomTouched = null;
 
   try {
+    // в личке без согласия с условиями — сначала онбординг
+    if (isPrivate && await gate(m, uid, lang, { fresh: cmd === 'start' })) return;
     switch (cmd) {
-      case 'start':
+      case 'start': case 'menu':
         if (!isPrivate) break;
-        await reply(m, welcomeText(m.from.first_name), { reply_markup: menuKeyboard() });
+        await show(m, await menuScreen(db, uid, lang));
         break;
-      case 'help':
-        await reply(m, helpText(), isPrivate ? { reply_markup: menuKeyboard() } : {});
-        break;
+      case 'settings': if (isPrivate) await show(m, settingsScreen(lang)); break;
+      case 'help': await show(m, helpScreen(lang)); break;
+      case 'rules': await show(m, rulesScreen(lang)); break;
+      case 'stats': if (isPrivate) await show(m, await statsScreen(db, uid, lang)); break;
+      case 'groups': await show(m, await groupsScreen(db, lang)); break;
+      case 'howto': await show(m, howtoScreen(lang)); break;
+      case 'support': if (isPrivate) await show(m, supportScreen(lang)); break;
       case 'play': case 'auction': case 'аукцион': {
         if (!isPrivate && !isGroup) break;
         const roomId = await joinRoom(db, uid, { ...scope, via: 'bot' });
@@ -82,37 +132,57 @@ export default async function (m) {
       case 'bet': {
         const room = await myRoom(db, uid, scope)
           ?? (isGroup ? { id: await joinRoom(db, uid, { ...scope, via: 'bot' }) } : null);
-        if (!room) { await reply(m, 'Сначала войди в комнату: «🎮 Играть»'); break; }
+        if (!room) { await reply(m, L('bet_first')); break; }
         const amount = Math.floor(Number(String(args).replace(/[\s$]/g, '')));
         const r = await bid(db, uid, room.id, { amount, opId: `m${m.chat.id}:${m.message_id}` });
         roomTouched = room.id;
-        if (isPrivate) await reply(m, `✅ Ставка <b>${money(r.auction.current_bid)}</b> принята.`);
+        if (isPrivate) await reply(m, L('bet_ok', { m: money(r.auction.current_bid) }));
         break;
       }
       case 'leave': {
         const room = await myRoom(db, uid, scope);
         if (room) { await leaveRoom(db, uid, room.id); roomTouched = room.id; }
-        await reply(m, room ? '🚪 Ты вышел из комнаты.' : 'Ты не в комнате.');
+        await reply(m, room ? L('left') : L('not_in_room'));
         break;
       }
       case 'stop': {
         if (!isGroup) break;
-        if (!(await isChatAdmin(m.chat.id, uid)) && !u.is_admin) { await reply(m, 'Останавливать аукцион могут только админы группы.'); break; }
+        if (!(await isChatAdmin(m.chat.id, uid)) && !u.is_admin) { await reply(m, L('stop_admins')); break; }
         await db.run(`UPDATE rooms SET stop_requested = 1, rev = rev + 1 WHERE scope = 'group' AND scope_id = :c AND status = 'open'`, { ':c': m.chat.id });
-        await reply(m, '⏹ Аукцион остановится после текущего контейнера. Запустить снова — /play');
+        await reply(m, L('stopped'));
+        break;
+      }
+      case 'lang': {
+        if (isPrivate) { await show(m, settingsScreen(lang)); break; }
+        if (!isGroup) break;
+        if (!(await isChatAdmin(m.chat.id, uid)) && !u.is_admin) { await reply(m, L('stop_admins')); break; }
+        const next = args === 'ru' || args === 'en' ? args : lang === 'ru' ? 'en' : 'ru';
+        await db.run('UPDATE groups SET lang = :l WHERE chat_id = :c', { ':l': next, ':c': m.chat.id });
+        await reply(m, tr(next, 'group_lang'));
         break;
       }
       case 'report': case 'idea': case 'bug': {
-        if (!isPrivate) { await reply(m, `Напиши в личку: @${BOT_USERNAME}`); break; }
-        if (!args) { await reply(m, 'Опиши проблему или идею одним сообщением:\n<code>/report не открывается гараж</code>\n<code>/idea добавить турниры</code>'); break; }
+        if (!isPrivate) { await reply(m, L('private_only', { bot: BOT_USERNAME })); break; }
+        if (!args) { await reply(m, L('support_prompt'), { reply_markup: { force_reply: true, input_field_placeholder: '…' } }); break; }
         await sendFeedback(db, uid, cmd === 'idea' ? 'idea' : 'bug', args);
-        await reply(m, '📨 Спасибо! Сообщение отправлено разработчикам — ответ придёт сюда.');
+        await reply(m, L('support_ok'));
         break;
       }
-      case 'garage': case 'profile': case 'shop': case 'friends': case 'bonus': case 'top':
-      case 'transfer': case 'promo': {
-        if (!isPrivate) { await reply(m, `Эта команда работает в личке: @${BOT_USERNAME}`); break; }
-        await personal(m, uid, cmd, args);
+      case 'promo': {
+        if (!isPrivate) { await reply(m, L('private_only', { bot: BOT_USERNAME })); break; }
+        if (!args) { await reply(m, L('promo_prompt'), { reply_markup: { force_reply: true, input_field_placeholder: 'CODE' } }); break; }
+        const p = await redeemPromo(db, uid, args);
+        const parts = [];
+        if (p.money) parts.push(money(p.money));
+        if (p.container_qty) parts.push(L('promo_container', { n: p.container_qty }));
+        if (p.vip) parts.push(L('promo_vip'));
+        if (p.car_id) parts.push(L('promo_car'));
+        await reply(m, L('promo_ok', { items: parts.join(', ') || L('promo_done') }));
+        break;
+      }
+      case 'profile': case 'top': case 'ref': case 'friends': case 'referral': case 'bonus': case 'transfer': case 'garage': case 'shop': {
+        if (!isPrivate) { await reply(m, L('private_only', { bot: BOT_USERNAME })); break; }
+        await personal(m, uid, cmd, args, lang);
         break;
       }
       default: break;
@@ -120,36 +190,28 @@ export default async function (m) {
   } catch (e) {
     const ge = toGameError(e);
     if (!ge) throw e;
-    await reply(m, '⚠️ ' + errText(ge, await settings(db)));
+    await reply(m, L('error', { e: esc(errText(ge, await settings(db), lang)) }));
   }
   await sync(db, api, InputFile, { roomId: roomTouched, limit: 3 });
 }
 
-async function personal(m, uid, cmd, args) {
-  const show = async (screen) => reply(m, screen.text, { reply_markup: screen.reply_markup });
-  if (cmd === 'garage') return show(await garageScreen(db, uid));
-  if (cmd === 'profile') return show(await profileScreen(db, uid));
-  if (cmd === 'shop') return show(await shopScreen(db, uid));
-  if (cmd === 'friends') return show(await friendsScreen(db, uid));
-  if (cmd === 'top') return show(await topScreen(db));
+async function personal(m, uid, cmd, args, lang) {
+  const L = (k, v) => tr(lang, k, v);
+  if (cmd === 'profile') return show(m, await profileScreen(db, uid, lang));
+  if (cmd === 'top') return show(m, await topScreen(db, lang));
+  if (cmd === 'ref' || cmd === 'friends' || cmd === 'referral') return show(m, await refScreen(db, uid, lang));
+  // гараж и магазин — в Mini App
+  if (cmd === 'garage' || cmd === 'shop') {
+    return reply(m, cmd === 'garage' ? L('b_garage') : '🛒', { reply_markup: { inline_keyboard: [[{ text: L('b_open'), web_app: { url: MINI_APP_URL + '#' + cmd }, style: 'primary' }]] } });
+  }
   if (cmd === 'bonus') {
     const b = await claimBonus(db, uid);
-    return reply(m, `🎁 Бонус <b>${money(b.amount)}</b> зачислен! Следующий — через 4 часа.`);
+    return reply(m, L('bonus_ok', { m: money(b.amount) }));
   }
   if (cmd === 'transfer') {
     const [to, amount] = args.split(/\s+/);
-    if (!to || !amount) return reply(m, 'Перевод: <code>/transfer @игрок 5000</code>');
+    if (!to || !amount) return reply(m, L('transfer_usage'));
     const r = await transfer(db, uid, to, amount, `m${m.chat.id}:${m.message_id}`);
-    return reply(m, `💸 Переведено ${money(r.amount)} игроку ${esc(r.to.username ? '@' + r.to.username : r.to.first_name ?? r.to.id)}. Получит ${money(r.net)} (комиссия ${money(r.commission)}).`);
-  }
-  if (cmd === 'promo') {
-    if (!args) return reply(m, 'Промокод: <code>/promo КОД</code>');
-    const p = await redeemPromo(db, uid, args);
-    const parts = [];
-    if (p.money) parts.push(money(p.money));
-    if (p.container_qty) parts.push(`📦 контейнер ×${p.container_qty}`);
-    if (p.vip) parts.push('👑 VIP');
-    if (p.car_id) parts.push('🚗 машина');
-    return reply(m, `🎉 Промокод активирован: ${parts.join(', ') || 'готово'}.`);
+    return reply(m, L('transfer_ok', { m: money(r.amount), to: nick(r.to), net: money(r.net), fee: money(r.commission) }));
   }
 }

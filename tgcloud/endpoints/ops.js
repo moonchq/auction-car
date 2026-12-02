@@ -1,9 +1,10 @@
 // endpoints/ops.js — служебные команды из консоли (tgcloud run, ctx user 777000):
 // миграции, проверка целостности, настройка бота.
-import { db, api, EndpointError } from 'sdk';
+import { db, api, InputFile, EndpointError } from 'sdk';
 import { migrate, audit } from '../lib/engine.js';
 import { OPERATOR_ID, MINI_APP_URL, APP_NAME } from '../lib/config.js';
 import { resetPlayers } from '../lib/reset.js';
+import { b64 as b64bytes } from '../lib/live.js';
 
 // JSON → base64 (без Buffer и btoa: в среде платформы их может не быть)
 function b64json(v) {
@@ -56,21 +57,30 @@ export default async function (input, ctx) {
         auctions_7d: await db.get("SELECT count(*) AS n, avg(current_bid) AS avg_win, sum(current_bid) AS spent FROM auctions WHERE status = 'won' AND ended_at > :t", { ':t': t - 7 * 86400 }),
       };
     }
-    case 'setup_bot':
-      await api.setMyCommands({ commands: [
-        { command: 'play', description: 'Аукцион — войти в комнату' },
-        { command: 'bet', description: 'Ставка: /bet 7500' },
-        { command: 'garage', description: 'Мой гараж' },
-        { command: 'profile', description: 'Профиль и статистика' },
-        { command: 'bonus', description: 'Ежедневный бонус' },
-        { command: 'top', description: 'Лидеры' },
-        { command: 'help', description: 'Как играть' },
-      ] });
-      await api.setChatMenuButton({ menu_button: { type: 'web_app', text: 'Играть', web_app: { url: MINI_APP_URL } } });
-      await api.setMyName({ name: APP_NAME });
-      await api.setMyDescription({ description: `${APP_NAME} — машины из контейнеров. Торгуйся на аукционе за контейнеры с машинами, собирай и тюнингуй гараж, выигрывай гонки. Бот и приложение — одна игра.` });
-      await api.setMyShortDescription({ short_description: `${APP_NAME} — машины из контейнеров: аукцион, гараж, тюнинг и гонки` });
+    case 'setup_bot': {
+      // основной язык — английский; для русскоязычного Telegram — русские команды и описание
+      const cmds = {
+        en: [['start', 'Menu'], ['play', 'Auction — join a room'], ['bet', 'Bid: /bet 7500'], ['profile', 'Profile'], ['top', 'Leaderboard'],
+          ['bonus', 'Bonus'], ['promo', 'Promo code'], ['settings', 'Settings'], ['help', 'Help']],
+        ru: [['start', 'Меню'], ['play', 'Аукцион — войти в комнату'], ['bet', 'Ставка: /bet 7500'], ['profile', 'Профиль'], ['top', 'Топ игроков'],
+          ['bonus', 'Бонус'], ['promo', 'Промокод'], ['settings', 'Настройки'], ['help', 'Помощь']],
+      };
+      const desc = {
+        en: [`${APP_NAME} — cars from containers. Bid at live auctions, collect and tune your garage, race for money. The bot and the Mini App are one game.`,
+          `${APP_NAME} — car auctions, garage, tuning and races`],
+        ru: [`${APP_NAME} — машины из контейнеров. Торгуйся на живых аукционах, собирай и тюнингуй гараж, выигрывай гонки. Бот и приложение — одна игра.`,
+          `${APP_NAME} — аукционы машин, гараж, тюнинг и гонки`],
+      };
+      for (const l of ['en', 'ru']) {
+        const lc = l === 'en' ? {} : { language_code: l };
+        await api.setMyCommands({ commands: cmds[l].map(([command, description]) => ({ command, description })), ...lc });
+        await api.setMyDescription({ description: desc[l][0], ...lc });
+        await api.setMyShortDescription({ short_description: desc[l][1], ...lc });
+        await api.setMyName({ name: APP_NAME, ...lc });
+      }
+      await api.setChatMenuButton({ menu_button: { type: 'web_app', text: 'Play', web_app: { url: MINI_APP_URL } } });
       return { ok: true };
+    }
     // Переезд с Bina Play на этом же боте: резервная копия и удаление старых таблиц.
     // Запускается только явно (confirm) и только пока таблиц аукциона ещё нет.
     case 'legacy_dump': {
@@ -113,6 +123,19 @@ export default async function (input, ctx) {
         rooms: await db.all(`SELECT id, scope, scope_id, number, status, rev FROM rooms ORDER BY id DESC LIMIT 5`),
         msgs: await db.all('SELECT * FROM room_msgs ORDER BY shown_at DESC LIMIT 5'),
       };
+    // аватар бота (Bot API 9.4): JPEG в base64 (input.b64; файл — web/public/cargoo/avatar.jpg)
+    case 'set_avatar': {
+      const bytes = b64bytes(String(input.b64 ?? ''));
+      if (bytes.length < 1000) throw new EndpointError('No avatar', { code: 'NO_AVATAR' });
+      try { return { ok: await api.setMyProfilePhoto({ photo: { type: 'static', photo: new InputFile(bytes, 'avatar.jpg', { type: 'image/jpeg' }) } }) }; }
+      catch (e) { return { error: String(e?.description ?? e?.message ?? e) }; }
+    }
+    // вызов метода Bot API (только оператор): проверка возможностей бота, наборы эмодзи и т. п.
+    case 'tg': {
+      const m = String(input.method ?? '');
+      if (!/^[a-zA-Z]+$/.test(m)) throw new EndpointError('Bad method', { code: 'BAD_INPUT' });
+      try { return { b64: b64json(await api[m](input.params ?? {})) }; } catch (e) { return { error: String(e?.description ?? e?.message ?? e) }; }
+    }
     default: throw new EndpointError('Unknown action', { code: 'BAD_INPUT' });
   }
 }

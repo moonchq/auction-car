@@ -4,7 +4,7 @@ export const money = (n: number | null | undefined) =>
 
 export const short = (n: number) => {
   const a = Math.abs(n);
-  if (a >= 1_000_000) return '$' + (n / 1_000_000).toFixed(a >= 10_000_000 ? 0 : 1).replace('.', ',') + ' млн';
+  if (a >= 1_000_000) return '$' + (n / 1_000_000).toFixed(a >= 10_000_000 ? 0 : 1).replace('.', ',') + ' ' + t('млн');
   if (a >= 10_000) return '$' + Math.round(n / 1000) + 'K';
   return money(n);
 };

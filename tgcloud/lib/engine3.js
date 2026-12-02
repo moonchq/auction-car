@@ -234,7 +234,7 @@ export async function setLevelReward(db, { season, level, track, kind, value }) 
 const SETTING_KEYS = ['lang', 'sound', 'haptics', 'n_auction', 'n_deals', 'n_races'];
 export async function userSettings(db, uid) {
   return (await db.get('SELECT * FROM user_settings WHERE user_id = :u', { ':u': uid }))
-    ?? { user_id: uid, lang: 'ru', sound: 1, haptics: 1, n_auction: 1, n_deals: 1, n_races: 1 };
+    ?? { user_id: uid, lang: 'en', sound: 1, haptics: 1, n_auction: 1, n_deals: 1, n_races: 1 };
 }
 export async function saveUserSettings(db, uid, patch) {
   const cur = await userSettings(db, uid);

@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Home as HomeIcon, Flag, Gavel, CarFront, UserRound } from 'lucide-react';
-import { call, tg } from './tg';
+import { call, tg, haptic } from './tg';
 import { Toasts } from './components';
 import { Home } from './screens/Home';
 import { Auction } from './screens/Auction';
@@ -101,6 +101,7 @@ export function App() {
 
   if (err && !me) return <Splash error={err} />;
   if (!me) return <Splash />;
+  if (me.legal && !me.legal.consent) return <Consent legal={me.legal} lang={me.settings?.lang} reload={reload} />;
 
   const top = stack[stack.length - 1];
   return (
@@ -123,6 +124,30 @@ export function App() {
 }
 
 // Экран загрузки: логотип Cargoo — две «о» как колёса. Тот же, что в index.html (виден до загрузки скриптов).
+// Согласие с условиями использования и политикой конфиденциальности (общее для бота и Mini App)
+function Consent({ legal, lang, reload }: { legal: any; lang?: string; reload: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  const openDoc = (url: string) => { try { tg?.openLink ? tg.openLink(url) : window.open(url, '_blank'); } catch { window.open(url, '_blank'); } };
+  const switchLang = async (l: 'en' | 'ru') => { if (l === lang) return; setLang(l); try { await call('app_player', { action: 'save_settings', settings: { lang: l } }); } catch { /* сеть */ } await reload(); };
+  const accept = async () => { setBusy(true); try { await call('app_me', { action: 'consent' }); haptic('success'); await reload(); } catch { setBusy(false); } };
+  return (
+    <div className="consent">
+      <div className="consent-lang">
+        <button className={lang !== 'ru' ? 'on' : ''} onClick={() => switchLang('en')}>EN</button>
+        <button className={lang === 'ru' ? 'on' : ''} onClick={() => switchLang('ru')}>RU</button>
+      </div>
+      <div className="splash-logo">carg<span className="w" /><span className="w" /></div>
+      <div className="consent-card">
+        <div className="h3">{t('Последний шаг')}</div>
+        <p className="muted sm">{t('Ознакомься с условиями использования и политикой конфиденциальности бота и Mini App Cargoo. Нажми «Принять», чтобы подтвердить согласие с ними.')}</p>
+        <button className="consent-doc" onClick={() => openDoc(legal.terms)}><span>📝</span>{t('Условия использования')}<i>›</i></button>
+        <button className="consent-doc" onClick={() => openDoc(legal.privacy)}><span>🔐</span>{t('Политика конфиденциальности')}<i>›</i></button>
+        <button className="btn go consent-ok" disabled={busy} onClick={accept}>{t('Принять')}</button>
+      </div>
+    </div>
+  );
+}
+
 function Splash({ error }: { error?: string }) {
   return (
     <div className="splash">

@@ -39,7 +39,7 @@ npm --prefix web run build >/dev/null
 echo "== настройки"
 cat > .env <<ENV
 BOT_TOKEN=$BOT_TOKEN
-BOT_USERNAME=${BOT_USERNAME:-binaiobot}
+BOT_USERNAME=${BOT_USERNAME:-cargooapp}
 MINI_APP_URL=https://$DOMAIN/
 PORT=8080
 DB_PATH=$APP_DIR/data/game.db
