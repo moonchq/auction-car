@@ -42,7 +42,7 @@ h1{font-size:clamp(30px,6vw,44px);line-height:1.1;letter-spacing:-1px;margin:14p
 section.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px 22px;margin:0 0 12px;scroll-margin-top:76px}
 section.card h2{font-size:19px;margin:0 0 8px;display:flex;align-items:center;gap:10px}
 section.card h2 em{font-style:normal;font-size:12px;font-weight:800;color:var(--accent);background:rgba(255,106,43,.12);border-radius:8px;padding:2px 8px}
-section.card p,section.card li{color:#d4d4da;margin:6px 0}section.card ul{padding-left:20px;margin:6px 0}
+section.card p,section.card li{color:#d4d4da;margin:6px 0}section.card ul,section.card ol{padding-left:22px;margin:6px 0}section.card h3{font-size:16px;margin:16px 0 4px;color:#fff}section.card code{background:var(--card2);border-radius:6px;padding:1px 6px;font-size:.92em}
 .note{border-left:3px solid var(--accent);background:rgba(255,106,43,.06);padding:12px 16px;border-radius:0 12px 12px 0;color:#e9e9ee;margin:0 0 18px}
 footer{border-top:1px solid var(--line);margin-top:40px;padding:22px 0 40px;color:var(--faint);font-size:14px}
 footer .wrap{display:flex;flex-wrap:wrap;gap:16px;align-items:center}footer a{color:var(--muted)}
@@ -78,63 +78,50 @@ T = {
     },
 }
 
-TERMS = {
-    'en': [
-        ('About', ['Cargoo (the “Game”) is a game in Telegram that consists of the bot @' + BOT + ' and its Mini App. It is run by the Cargoo team (BinaTeam), “we”. By pressing “Accept” in the bot or the Mini App, or by playing, you agree to these Terms and to the <a href="privacy.html">Privacy Policy</a>.']),
-        ('Who can play', ['You must be at least 13 years old, or older if the law of your country requires it. If you are under the age of majority, you play with the consent of your parent or guardian.', 'One person — one account. The account is your Telegram account; you are responsible for everything done from it.']),
-        ('Virtual items', ['Game money, cars, containers, cosmetics, Battle Pass and other items are virtual. They have no real-world value, are not your property and cannot be exchanged, sold or withdrawn for real money or anything outside the Game.', 'We grant you a limited, personal, non-transferable right to use virtual items within the Game. Trading items between players is allowed only with the tools inside the Game.', 'We may change the balance of the Game — prices, chances, rewards, specs — to keep it fair and interesting.']),
-        ('Purchases with Telegram Stars', ['Some items are sold for Telegram Stars. Payments are processed by Telegram; we never see your card or bank data.', 'Items are delivered to your account right after the payment. Purchases are final and non-refundable, except when the item was not delivered, or where a refund is required by law or by Telegram rules. If something went wrong — write to Support.', 'Prices, item contents and drop chances are shown before the purchase.']),
-        ('Fair play', ['It is forbidden to: use several accounts; use bugs, exploits, bots, scripts or modified clients; manipulate auctions or trades together with other accounts; sell or buy accounts or items for real money; spam, scam, insult or threaten other players; impersonate the team.', 'Found a bug? Report it in Support — do not use it.']),
-        ('Restrictions and bans', ['If the rules are broken we may warn you, take back items obtained unfairly, reset progress or block the account, temporarily or permanently. If you think it was a mistake — write to Support.']),
-        ('Content', ['Car names in the Game are fictional and changed on purpose; the Game is not affiliated with, endorsed or sponsored by any car manufacturer. Car images are made from 3D models published under the CC BY license; their authors are listed in the Game.', 'The Game, its design, texts and code belong to us. Do not copy or reuse them without permission.']),
-        ('Availability', ['The Game is provided “as is”. We do our best to keep it running, but it may be unavailable, change, or lose data because of failures, maintenance or Telegram restrictions. We may change or close any feature, or the Game itself.']),
-        ('Liability', ['To the extent permitted by law, we are not liable for indirect damages, lost profits or the loss of virtual items. Our total liability is limited to the amount you paid us in the last 3 months.']),
-        ('Changes', ['We may update these Terms. The date at the top shows the current version; after important changes the bot and the Mini App will ask you to accept the new version.']),
-        ('Contact', ['Questions and requests: the bot @' + BOT + ' → Settings → Support.']),
-    ],
-    'ru': [
-        ('Об игре', ['Cargoo («Игра») — игра в Telegram, которая состоит из бота @' + BOT + ' и его Mini App. Игру ведёт команда Cargoo (BinaTeam), «мы». Нажимая «Принять» в боте или в Mini App либо продолжая играть, ты соглашаешься с этими Условиями и с <a href="privacy.html">Политикой конфиденциальности</a>.']),
-        ('Кто может играть', ['Играть можно с 13 лет или с большего возраста, если этого требует закон твоей страны. Если ты не достиг совершеннолетия, ты играешь с согласия родителя или опекуна.', 'Один человек — один аккаунт. Аккаунт — это твой аккаунт Telegram; ты отвечаешь за всё, что с него делается.']),
-        ('Виртуальные предметы', ['Игровые деньги, машины, контейнеры, оформление, Battle Pass и другие предметы виртуальные. Они не имеют реальной ценности, не являются твоей собственностью и не обмениваются, не продаются и не выводятся на настоящие деньги или что-либо вне Игры.', 'Мы даём тебе ограниченное личное право пользоваться виртуальными предметами внутри Игры без права передачи. Обмен предметами между игроками — только инструментами внутри Игры.', 'Мы можем менять баланс Игры — цены, шансы, награды, характеристики, — чтобы она оставалась честной и интересной.']),
-        ('Покупки за Telegram Stars', ['Часть предметов продаётся за Telegram Stars. Платежи проводит Telegram; данные твоей карты или банка мы не видим.', 'Предмет зачисляется на аккаунт сразу после оплаты. Покупки окончательные и не возвращаются, кроме случаев, когда предмет не был зачислен, или когда возврат требуют закон либо правила Telegram. Если что-то пошло не так — напиши в поддержку.', 'Цены, содержимое товаров и шансы выпадения показываются до покупки.']),
-        ('Честная игра', ['Запрещено: играть с нескольких аккаунтов; использовать баги, уязвимости, ботов, скрипты или изменённые клиенты; сговариваться с другими аккаунтами на аукционах и в сделках; продавать или покупать аккаунты и предметы за настоящие деньги; спамить, обманывать, оскорблять и угрожать игрокам; выдавать себя за команду.', 'Нашёл баг? Сообщи в поддержку — не пользуйся им.']),
-        ('Ограничения и блокировка', ['За нарушения мы можем предупредить, забрать нечестно полученные предметы, обнулить прогресс или заблокировать аккаунт — временно или навсегда. Если считаешь, что это ошибка, — напиши в поддержку.']),
-        ('Контент', ['Названия машин в Игре вымышленные и изменены намеренно; Игра не связана с автопроизводителями и не одобрена ими. Изображения машин сделаны по 3D-моделям, опубликованным по лицензии CC BY; их авторы указаны в Игре.', 'Игра, её дизайн, тексты и код принадлежат нам. Не копируй и не используй их без разрешения.']),
-        ('Доступность', ['Игра предоставляется «как есть». Мы стараемся, чтобы она работала без перебоев, но из-за сбоев, обслуживания или ограничений Telegram она может быть недоступна, меняться или терять данные. Мы можем изменить или закрыть любую функцию или саму Игру.']),
-        ('Ответственность', ['В пределах, допустимых законом, мы не отвечаем за косвенный ущерб, упущенную выгоду и потерю виртуальных предметов. Наша общая ответственность ограничена суммой, которую ты заплатил нам за последние 3 месяца.']),
-        ('Изменения', ['Мы можем обновлять эти Условия. Дата вверху — текущая редакция; после важных изменений бот и Mini App попросят принять новую редакцию.']),
-        ('Связь', ['Вопросы и запросы: бот @' + BOT + ' → Настройки → Поддержка.']),
-    ],
-}
+# Тексты документов — deploy/legal/<terms|privacy>.<en|ru>.md (простая разметка: ## раздел, ### подраздел,
+# списки «- » и «1. », **жирный**, `код`); ссылки, @бот и почта становятся ссылками автоматически.
+LEGAL = os.path.join(os.path.dirname(__file__), 'legal')
+import re
 
-PRIVACY = {
-    'en': [
-        ('In short', ['We collect only what the Game needs to work: your Telegram profile data that Telegram passes to the bot and the Mini App, and your game data. We do not sell your data and do not show third-party ads.']),
-        ('What we collect', ['<b>Telegram profile:</b> your Telegram ID, username, first name, profile photo link and language — Telegram passes them to every bot and Mini App you open.', '<b>Game data:</b> balance, cars, containers, bids, trades, races, tuning, Battle Pass progress, friends, referrals, settings, the time of actions and your consent to these documents.', '<b>Payments:</b> the Telegram Stars payment ID, amount and item. Card and bank data are handled by Telegram and are never available to us.', '<b>Messages to Support:</b> the text you send and our reply.', '<b>Technical data:</b> logs of errors and requests needed to keep the Game running and fair.']),
-        ('Why we use it', ['To run the Game and your account; to show leaderboards, auctions and player profiles; to deliver purchases; to prevent cheating, multi-accounts and fraud; to answer Support; to improve the Game.']),
-        ('What other players see', ['Your username or first name, profile photo, profile decorations, level and public game results (bids, wins, leaderboards, cars listed on the market). Your balance can be seen in leaderboards.']),
-        ('Sharing', ['We do not sell or rent your data. It is processed by our hosting providers only to run the Game, and by Telegram as the platform. We may disclose data if required by law.']),
-        ('Storage and security', ['Data is stored on the servers of our hosting providers and protected by access control. Game data is kept while your account exists; logs — up to 12 months. Payment records are kept as long as the law requires.']),
-        ('Your rights', ['You can ask what data we have about you, ask to correct it, or ask to delete your account and data — write to Support in the bot. Deleting the account removes your progress and virtual items for good. Payment records may be kept where the law requires.']),
-        ('Children', ['The Game is not meant for children under 13. If you think a child under 13 has given us data — write to Support and we will delete it.']),
-        ('Local storage', ['The Mini App keeps some settings (language, sound) in your device storage. We do not use advertising cookies or trackers.']),
-        ('Changes', ['We may update this Policy. The date at the top shows the current version; after important changes we will ask you to accept the new version.']),
-        ('Contact', ['The bot @' + BOT + ' → Settings → Support.']),
-    ],
-    'ru': [
-        ('Коротко', ['Мы собираем только то, что нужно для работы Игры: данные профиля Telegram, которые Telegram передаёт боту и Mini App, и твои игровые данные. Мы не продаём данные и не показываем стороннюю рекламу.']),
-        ('Что мы собираем', ['<b>Профиль Telegram:</b> ID в Telegram, username, имя, ссылка на фото профиля и язык — Telegram передаёт их каждому боту и Mini App, которые ты открываешь.', '<b>Игровые данные:</b> баланс, машины, контейнеры, ставки, сделки, гонки, тюнинг, прогресс Battle Pass, друзья, рефералы, настройки, время действий и твоё согласие с этими документами.', '<b>Платежи:</b> ID платежа Telegram Stars, сумма и товар. Данные карты и банка обрабатывает Telegram, нам они недоступны.', '<b>Сообщения в поддержку:</b> текст обращения и наш ответ.', '<b>Технические данные:</b> журналы ошибок и запросов, нужные для работы Игры и честной игры.']),
-        ('Зачем', ['Чтобы работали Игра и твой аккаунт; чтобы показывать рейтинги, аукционы и профили игроков; чтобы зачислять покупки; чтобы бороться с читерством, мультиаккаунтами и мошенничеством; чтобы отвечать в поддержке и улучшать Игру.']),
-        ('Что видят другие игроки', ['Твой username или имя, фото профиля, оформление профиля, уровень и публичные результаты (ставки, победы, рейтинги, машины на рынке). Баланс виден в рейтингах.']),
-        ('Передача данных', ['Мы не продаём и не сдаём данные. Их обрабатывают наши хостинг-провайдеры — только для работы Игры, и Telegram как платформа. Мы можем раскрыть данные, если этого требует закон.']),
-        ('Хранение и защита', ['Данные хранятся на серверах наших хостинг-провайдеров с ограниченным доступом. Игровые данные хранятся, пока существует аккаунт; журналы — до 12 месяцев. Записи о платежах — столько, сколько требует закон.']),
-        ('Твои права', ['Ты можешь узнать, какие данные о тебе есть, попросить исправить их или удалить аккаунт и данные — напиши в поддержку в боте. Удаление аккаунта безвозвратно удаляет прогресс и виртуальные предметы. Записи о платежах могут храниться, если этого требует закон.']),
-        ('Дети', ['Игра не предназначена для детей младше 13 лет. Если ты считаешь, что ребёнок младше 13 лет передал нам данные, — напиши в поддержку, и мы их удалим.']),
-        ('Хранилище устройства', ['Mini App хранит часть настроек (язык, звук) в памяти устройства. Рекламные cookie и трекеры мы не используем.']),
-        ('Изменения', ['Мы можем обновлять эту Политику. Дата вверху — текущая редакция; после важных изменений мы попросим принять новую редакцию.']),
-        ('Связь', ['Бот @' + BOT + ' → Настройки → Поддержка.']),
-    ],
-}
+
+def inline(t):
+    t = html.escape(t, quote=False)
+    t = re.sub(r'\*\*(.+?)\*\*', r'<b>\1</b>', t)
+    t = re.sub(r'`([^`]+)`', r'<code>\1</code>', t)
+    t = re.sub(r'(https?://[^\s<,;)]+[^\s<,;).])', r'<a href="\1">\1</a>', t)
+    t = re.sub(r'(?<![\w/.])@(cargooapp)\b', r'<a href="https://t.me/\1">@\1</a>', t)
+    t = re.sub(r'\b([\w.+-]+@[\w-]+\.[\w.]+)\b', r'<a href="mailto:\1">\1</a>', t)
+    return t
+
+
+def parse_md(path):
+    """→ (заголовок, мета-строка, [(заголовок раздела, html)])"""
+    title, meta, sections, cur, buf, lst = '', '', [], None, [], None
+    def flush_par():
+        nonlocal buf
+        if buf and cur is not None: cur[1].append('<p>' + '<br>'.join(inline(x) for x in buf) + '</p>')
+        buf = []
+    def flush_list():
+        nonlocal lst
+        if lst and cur is not None: cur[1].append(f'<{lst[0]}>' + ''.join(f'<li>{inline(x)}</li>' for x in lst[1]) + f'</{lst[0]}>')
+        lst = None
+    for raw in open(path, encoding='utf-8').read().split('\n'):
+        line = raw.rstrip()
+        if line.startswith('# '): title = line[2:].strip(); continue
+        if cur is None and line.startswith('**') and not title == '': meta = meta or line; continue
+        if line.startswith('## '):
+            flush_par(); flush_list(); cur = [line[3:].strip(), []]; sections.append(cur); continue
+        if line.startswith('### '):
+            flush_par(); flush_list(); cur[1].append(f'<h3>{inline(line[4:].strip())}</h3>'); continue
+        m = re.match(r'^(-|\d+\.)\s+(.*)$', line)
+        if m:
+            flush_par(); kind = 'ol' if m.group(1)[0].isdigit() else 'ul'
+            if not lst or lst[0] != kind: flush_list(); lst = [kind, []]
+            lst[1].append(m.group(2)); continue
+        if not line: flush_par(); flush_list(); continue
+        flush_list(); buf.append(line)
+    flush_par(); flush_list()
+    return title, meta, [(h, ''.join(b)) for h, b in sections]
 
 
 def page(lang, title, body, here, prefix):
@@ -151,18 +138,18 @@ def page(lang, title, body, here, prefix):
 <header><div class="wrap bar"><a class="logo" href="{prefix}index.html"><i>🏎</i>CARGOO</a><span class="sp"></span>
 <nav class="lang"><a href="{alt if lang == 'ru' else '#'}" class="{'on' if lang == 'en' else ''}">EN</a><a href="{alt if lang == 'en' else '#'}" class="{'on' if lang == 'ru' else ''}">RU</a></nav></div></header>
 {body}
-<footer><div class="wrap"><span>© 2026 Cargoo · BinaTeam</span><a href="{prefix}index.html">{T[lang]['home']}</a><a href="{prefix}terms.html">{T[lang]['terms']}</a><a href="{prefix}privacy.html">{T[lang]['privacy']}</a><span class="sp"></span><a href="https://t.me/{BOT}">@{BOT}</a></div></footer>
+<footer><div class="wrap"><span>© 2026 BinaTeam · moonchq@proton.me</span><a href="{prefix}index.html">{T[lang]['home']}</a><a href="{prefix}terms.html">{T[lang]['terms']}</a><a href="{prefix}privacy.html">{T[lang]['privacy']}</a><span class="sp"></span><a href="https://t.me/{BOT}">@{BOT}</a></div></footer>
 </body></html>"""
 
 
-def doc(lang, key, sections):
+def doc(lang, key):
     t = T[lang]
+    title, meta, sections = parse_md(os.path.join(LEGAL, f'{key}.{lang}.md'))
     toc = ''.join(f'<a href="#s{i + 1}">{html.escape(h)}</a>' for i, (h, _) in enumerate(sections))
-    cards = ''.join(f'<section class="card" id="s{i + 1}"><h2><em>{i + 1:02d}</em>{html.escape(h)}</h2>' + ''.join(f'<p>{p}</p>' for p in ps) + '</section>'
-                    for i, (h, ps) in enumerate(sections))
-    body = f"""<main class="wrap doc"><span class="kicker">Cargoo</span><h1>{t[key]}</h1>
-<div class="meta">{t['updated']}: {UPDATED[lang]} · {t['contact']}</div><nav class="toc">{toc}</nav>{cards}</main>"""
-    return page(lang, f"{t[key]} — Cargoo", body, key + '.html', '')
+    cards = ''.join(f'<section class="card" id="s{i + 1}"><h2><em>{i + 1:02d}</em>{html.escape(h)}</h2>{body}</section>' for i, (h, body) in enumerate(sections))
+    body = f"""<main class="wrap doc"><span class="kicker">Cargoo</span><h1>{html.escape(title or t[key])}</h1>
+<div class="meta">{inline(meta.replace('**', ''))}</div><nav class="toc">{toc}</nav>{cards}</main>"""
+    return page(lang, f"{title or t[key]} — Cargoo", body, key + '.html', '')
 
 
 def home(lang):
@@ -180,7 +167,7 @@ def main():
     for lang in ('en', 'ru'):
         d = ROOT if lang == 'en' else os.path.join(ROOT, 'ru')
         os.makedirs(d, exist_ok=True)
-        for name, content in (('index.html', home(lang)), ('terms.html', doc(lang, 'terms', TERMS[lang])), ('privacy.html', doc(lang, 'privacy', PRIVACY[lang]))):
+        for name, content in (('index.html', home(lang)), ('terms.html', doc(lang, 'terms')), ('privacy.html', doc(lang, 'privacy'))):
             with open(os.path.join(d, name), 'w') as f:
                 f.write(content)
     print('ok', ROOT)

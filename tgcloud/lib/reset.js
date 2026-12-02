@@ -8,6 +8,8 @@
 // Журнал и история защищены триггерами от удаления, поэтому на время сброса триггеры этих таблиц
 // снимаются и затем восстанавливаются из их же текста (sqlite_master) — ровно такими, какими были.
 
+import { adminAdjust } from './engine.js';
+
 // таблицы, которые очищаются полностью
 export const PLAYER_TABLES = [
   'admin_adjusts', 'admin_log', 'auctions', 'bids', 'bonus4', 'bonus_claims', 'bp_claims', 'bp_progress', 'bp_purchases',
@@ -64,4 +66,51 @@ export async function resetPlayers(db, { keep = [], dropUsers = [] } = {}) {
   const after = (await db.get(`SELECT count(*) AS n FROM sqlite_master WHERE type = 'trigger'`)).n;
   if (after !== before) throw new Error(`TRIGGERS_NOT_RESTORED ${before} → ${after}`);
   return { cleared: counts, kept, triggers: after };
+}
+
+// ---------- удаление аккаунта по запросу игрока (Политика конфиденциальности, «Удаление аккаунта») ----------
+// Удаляется прогресс и личное: машины (с тюнингом), контейнеры, оформление, Battle Pass, навык, друзья, рефералы,
+// настройки, согласие, обращения в поддержку, журнал нажатий, открытые лоты и предложения; имя, фото и язык стираются.
+// Баланс обнуляется проводкой администратора (журнал денег неизменяем). Платежи Telegram Stars, журнал денег и
+// история сделок с другими игроками остаются — обезличенными (по закону и чтобы не ломать историю других игроков).
+const PERSONAL = [
+  ['user_settings', 'user_id'], ['consents', 'user_id'], ['bot_log', 'user_id'], ['feedback', 'user_id'], ['racer_skill', 'user_id'],
+  ['user_containers', 'user_id'], ['user_cosmetics', 'user_id'], ['bp_progress', 'user_id'], ['bp_claims', 'user_id'],
+  ['room_members', 'user_id'], ['friends', 'user_id'], ['friends', 'friend_id'], ['referrals', 'inviter_id'], ['referrals', 'invited_id'],
+  ['bot_widgets', 'chat_id'], ['outbox', 'chat_id'], ['room_msgs', 'chat_id'],
+];
+export async function deleteAccount(db, uid, adminId, opId) {
+  const id = Math.floor(Number(uid));
+  const u = await db.get('SELECT * FROM users WHERE id = :u', { ':u': id });
+  if (!u || id <= 0) throw new Error('USER_NOT_FOUND');
+  if (u.is_admin) throw new Error('IS_ADMIN');
+  const existing = new Set((await db.all(`SELECT name FROM sqlite_master WHERE type = 'table'`)).map((r) => r.name));
+  const touched = [...new Set([...PERSONAL.map(([t]) => t), 'user_cars', 'car_tuning', 'market_listings', 'sale_offers', 'users'])].filter((t) => existing.has(t));
+  // баланс — в ноль обычной проводкой (до снятия триггеров: она проходит все проверки денег)
+  if (u.balance) await adminAdjust(db, adminId, id, -u.balance, 'удаление аккаунта по запросу', opId);
+  const triggers = await db.all(`SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name IN (${touched.map((t) => `'${t}'`).join(', ')}) AND sql IS NOT NULL`);
+  const before = (await db.get(`SELECT count(*) AS n FROM sqlite_master WHERE type = 'trigger'`)).n;
+  const counts = {};
+  for (const t of triggers) await db.run(`DROP TRIGGER IF EXISTS "${t.name}"`);
+  try {
+    const cars = (await db.all(`SELECT id FROM user_cars WHERE user_id = :u AND status = 'owned'`, { ':u': id })).map((r) => r.id);
+    const inCars = cars.length ? cars.join(',') : '0';
+    if (existing.has('market_listings')) counts.market = (await db.run(`DELETE FROM market_listings WHERE user_car_id IN (${inCars}) AND status = 'active'`)).rowsAffected ?? 0;
+    if (existing.has('sale_offers')) counts.offers = (await db.run(`DELETE FROM sale_offers WHERE (seller_id = :u OR buyer_id = :u) AND status = 'pending'`, { ':u': id })).rowsAffected ?? 0;
+    if (existing.has('car_tuning')) await db.run(`DELETE FROM car_tuning WHERE user_car_id IN (${inCars})`);
+    counts.cars = (await db.run(`DELETE FROM user_cars WHERE id IN (${inCars})`)).rowsAffected ?? cars.length;
+    for (const [t, col] of PERSONAL) {
+      if (!existing.has(t)) continue;
+      const r = await db.run(`DELETE FROM "${t}" WHERE "${col}" = :u`, { ':u': id });
+      counts[t] = (counts[t] ?? 0) + (r.rowsAffected ?? 0);
+    }
+    await db.run(`UPDATE users SET username = NULL, first_name = NULL, photo_url = NULL, tg_lang = NULL, tg_premium = 0, is_vip = 0, vip_since = NULL,
+        profile_bg = NULL, profile_frame = NULL, referred_by = NULL, containers_opened = 0, wins = 0, bids_made = 0, cars_obtained = 0, cars_sold = 0,
+        spent_total = 0, earned_total = 0, referrals_count = 0 WHERE id = :u`, { ':u': id });
+  } finally {
+    for (const t of triggers) await db.run(t.sql);
+  }
+  const after = (await db.get(`SELECT count(*) AS n FROM sqlite_master WHERE type = 'trigger'`)).n;
+  if (after !== before) throw new Error(`TRIGGERS_NOT_RESTORED ${before} → ${after}`);
+  return { id, removed: counts };
 }

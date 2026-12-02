@@ -61,9 +61,9 @@ export default async function (input, ctx) {
       // основной язык — английский; для русскоязычного Telegram — русские команды и описание
       const cmds = {
         en: [['start', 'Menu'], ['play', 'Auction — join a room'], ['bet', 'Bid: /bet 7500'], ['profile', 'Profile'], ['top', 'Leaderboard'],
-          ['bonus', 'Bonus'], ['promo', 'Promo code'], ['settings', 'Settings'], ['help', 'Help']],
+          ['bonus', 'Bonus'], ['promo', 'Promo code'], ['settings', 'Settings'], ['help', 'Help'], ['paysupport', 'Payment support']],
         ru: [['start', 'Меню'], ['play', 'Аукцион — войти в комнату'], ['bet', 'Ставка: /bet 7500'], ['profile', 'Профиль'], ['top', 'Топ игроков'],
-          ['bonus', 'Бонус'], ['promo', 'Промокод'], ['settings', 'Настройки'], ['help', 'Помощь']],
+          ['bonus', 'Бонус'], ['promo', 'Промокод'], ['settings', 'Настройки'], ['help', 'Помощь'], ['paysupport', 'Помощь с оплатой']],
       };
       const desc = {
         en: [`${APP_NAME} — cars from containers. Bid at live auctions, collect and tune your garage, race for money. The bot and the Mini App are one game.`,

@@ -341,6 +341,15 @@ function Users() {
               <button className="btn" onClick={async () => { await doAdm({ action: 'ban', id: u.user.id, ban: !u.user.is_banned, reason: 'админка' }); open(u.user.id); }}>{u.user.is_banned ? 'Разбанить' : 'Забанить'}</button>
               <button className="btn" onClick={async () => { await doAdm({ action: 'set_admin', to: String(u.user.id), admin: !u.user.is_admin }); open(u.user.id); }}>{u.user.is_admin ? 'Снять админа' : 'Сделать админом'}</button>
             </div>
+            {!u.user.is_admin && (
+              <div className="row-gap">
+                <button className="btn danger" onClick={async () => {
+                  const ok = window.prompt('Удалить аккаунт по запросу игрока? Машины, деньги, прогресс, друзья, настройки и обращения удалятся безвозвратно; платежи и журнал денег останутся обезличенными. Напиши УДАЛИТЬ:');
+                  if (ok?.trim().toUpperCase() !== 'УДАЛИТЬ') return;
+                  if (await doAdm({ action: 'delete_user', id: u.user.id, confirm: 'DELETE' }, 'Аккаунт удалён')) { setU(null); }
+                }}>Удалить аккаунт (по запросу)</button>
+              </div>
+            )}
             {catalog && (
               <div className="row-gap">
                 <select className="field grow" id="give-car">{catalog.cars.map((x: any) => <option key={x.id} value={x.id}>{RARITY[x.rarity]?.icon} {x.name}</option>)}</select>

@@ -62,3 +62,42 @@ test('сброс игры: данные игроков удалены, ката�
   await setClock(db, 10);
   assert.deepEqual(await E.audit(db), []);
 });
+
+test('удаление аккаунта по запросу: прогресс и личное удалены, журнал денег цел, другие игроки не задеты', async () => {
+  const { deleteAccount } = await import('../tgcloud/lib/reset.js');
+  const { saveUserSettings, addFriend } = await import('../tgcloud/lib/engine3.js');
+  const { acceptConsent } = await import('../tgcloud/lib/consent.js');
+  const db = makeDb(); E.dropSettingsCache(); await E.migrate(db);
+  let n = 0; const op = () => 'd' + ++n;
+  await E.ensureUser(db, { id: 9, username: 'adm' }, { admin: true });
+  await E.ensureUser(db, { id: 2, username: 'gone', first_name: 'Gone', language_code: 'ru', is_premium: true });
+  await E.ensureUser(db, { id: 3, username: 'stay', first_name: 'Stay' });
+  await E.adminAdjust(db, 9, 2, 2_000_000, 'тест', 's2');
+  const give = async (u) => {
+    const car = (await db.get('SELECT id FROM cars WHERE is_active = 1 AND price BETWEEN 15000 AND 60000 LIMIT 1')).id;
+    await db.run(`INSERT INTO car_grants (op_id, user_id, car_id, source, created_at) VALUES (:o, :u, :c, 'admin', (SELECT now FROM v_now))`, { ':o': op(), ':u': u, ':c': car });
+    return (await db.get('SELECT max(id) AS id FROM user_cars WHERE user_id = :u', { ':u': u })).id;
+  };
+  const c2 = await give(2), c3 = await give(3);
+  await T.tuneBuy(db, 2, c2, 'engine', op());
+  await saveUserSettings(db, 2, { lang: 'ru' }); await acceptConsent(db, 2);
+  await addFriend(db, 2, 3).catch(() => {});
+  const trg0 = (await db.get(`SELECT count(*) AS n FROM sqlite_master WHERE type = 'trigger'`)).n;
+  const ledger0 = (await db.get('SELECT count(*) AS n FROM ledger WHERE user_id = 2')).n;
+  await assert.rejects(deleteAccount(db, 9, 9, op()), /IS_ADMIN/, 'админа так не удалить');
+  const r = await deleteAccount(db, 2, 9, op());
+  assert.equal(r.removed.cars, 1);
+  const u = await E.getUser(db, 2);
+  assert.equal(u.balance, 0); assert.equal(u.username, null); assert.equal(u.first_name, null); assert.equal(u.tg_lang, null);
+  assert.equal((await db.get('SELECT count(*) AS n FROM user_cars WHERE user_id = 2')).n, 0, 'машин нет');
+  assert.equal((await db.get('SELECT count(*) AS n FROM car_tuning WHERE user_car_id = :c', { ':c': c2 })).n, 0, 'тюнинга нет');
+  for (const t of ['user_settings', 'consents']) assert.equal((await db.get(`SELECT count(*) AS n FROM ${t} WHERE user_id = 2`)).n, 0, t);
+  assert.equal((await db.get('SELECT count(*) AS n FROM friends WHERE user_id = 2 OR friend_id = 2')).n, 0, 'друзей нет');
+  assert.ok((await db.get('SELECT count(*) AS n FROM ledger WHERE user_id = 2')).n > ledger0, 'журнал денег цел, обнуление — проводкой');
+  assert.equal((await db.get('SELECT count(*) AS n FROM user_cars WHERE id = :c', { ':c': c3 })).n, 1, 'машина другого игрока на месте');
+  assert.equal((await db.get(`SELECT count(*) AS n FROM sqlite_master WHERE type = 'trigger'`)).n, trg0, 'триггеры восстановлены');
+  assert.deepEqual(await E.audit(db), [], 'балансы сходятся с журналом');
+  // вернулся — играет как новый, без старого прогресса
+  await E.ensureUser(db, { id: 2, username: 'gone', first_name: 'Gone' });
+  assert.equal((await E.getUser(db, 2)).first_name, 'Gone');
+});

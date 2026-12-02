@@ -9,6 +9,7 @@ import { SETTINGS_3 } from '../lib/ddl3.js';
 import { currentSeason, createSeason, setLevelReward, setSeasonCar } from '../lib/engine3.js';
 import { ADMIN_IDS } from '../lib/config.js';
 import { feedbackList, answerFeedback } from '../lib/stars.js';
+import { deleteAccount } from '../lib/reset.js';
 
 const RARITIES = ['common', 'rare', 'epic', 'mythic', 'mystic'];
 const int = (v, min = 0, max = 1e12) => {
@@ -215,6 +216,15 @@ async function handler(db, uid, input, extra) {
     await db.run('UPDATE room_members SET left_at = (SELECT now FROM v_now) WHERE user_id = :id AND left_at IS NULL', { ':id': id });
     await log({ id, ban: !!input.ban });
     return { ok: true };
+  }
+  // удаление аккаунта по запросу игрока (Политика конфиденциальности): прогресс и личные данные — безвозвратно
+  if (a === 'delete_user') {
+    const id = int(input.id, 1);
+    if (ADMIN_IDS.includes(id) || id === uid) throw new GameError('CANNOT_TARGET_OWNER');
+    if (input.confirm !== 'DELETE') throw new GameError('BAD_INPUT');
+    const r = await deleteAccount(db, id, uid, `del:${id}:${Date.now()}`).catch((e) => { if (e?.message === 'IS_ADMIN') throw new GameError('CANNOT_TARGET_OWNER'); throw e; });
+    await log({ id, deleted: r.removed });
+    return { ok: true, ...r };
   }
   if (a === 'vip') {
     const id = int(input.id, 1);

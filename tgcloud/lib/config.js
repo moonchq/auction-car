@@ -12,6 +12,6 @@ export const appLink = (param = '') => `https://t.me/${BOT_USERNAME}?startapp=${
 // сайт игры: условия использования и политика конфиденциальности (страницы лежат рядом с Mini App, web/public/cargoo/;
 // те же файлы — для binateam.site/cargoo/). Редакция документов: при изменении условий — поднять, и все примут заново.
 export const SITE_URL = ENV.SITE_URL ? ENV.SITE_URL.replace(/\/?$/, '/') : MINI_APP_URL + 'cargoo/';
-export const LEGAL_VERSION = 1;
+export const LEGAL_VERSION = 2; // 2 — условия и политика от 3 декабря 2026 (мультиаккаунты разрешены, /paysupport)
 export const termsUrl = (lang = 'en') => `${SITE_URL}${lang === 'ru' ? 'ru/' : ''}terms.html`;
 export const privacyUrl = (lang = 'en') => `${SITE_URL}${lang === 'ru' ? 'ru/' : ''}privacy.html`;

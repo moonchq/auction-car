@@ -50,7 +50,7 @@ const LEGACY = {
   '🛒 Магазин': 'shop', '🏆 Лидеры': 'top', '👥 Друзья': 'ref', '❓ Помощь': 'help',
 };
 // ответ на запрос бота (промокод, сообщение в поддержку): узнаём по тексту запроса на любом языке
-const PROMPT = { promo: ['en', 'ru'].map((l) => tr(l, 'promo_prompt')), support: ['en', 'ru'].map((l) => tr(l, 'support_prompt')) };
+const PROMPT = { promo: ['en', 'ru'].map((l) => tr(l, 'promo_prompt')), support: ['en', 'ru'].map((l) => tr(l, 'support_prompt')), pay: ['en', 'ru'].map((l) => tr(l, 'pay_prompt').replace(/<[^>]+>/g, '')) };
 const plain = (s) => String(s ?? '').replace(/\p{Extended_Pictographic}|️|‍/gu, '').trim();
 function promptKind(m) {
   const r = m.reply_to_message;
@@ -110,7 +110,7 @@ async function handle(m) {
   if (c) {
     if (c[2] && c[2].toLowerCase() !== '@' + BOT_USERNAME.toLowerCase()) return;
     cmd = c[1].toLowerCase(); args = (c[3] ?? '').trim();
-  } else if (prompt) { cmd = prompt === 'promo' ? 'promo' : 'report'; args = text; }
+  } else if (prompt) { cmd = prompt === 'promo' ? 'promo' : prompt === 'pay' ? 'paysupport' : 'report'; args = text; }
   else if (isPrivate && buttonAction(text)) cmd = 'kb:' + buttonAction(text);
   else if (isPrivate && LEGACY[text]) cmd = LEGACY[text];
   else if (/^(ставка|с|bet|b)\s+\d+$/i.test(text)) { cmd = 'bet'; args = text.split(/\s+/)[1]; }
@@ -197,6 +197,14 @@ async function handle(m) {
         if (!args) { await reply(m, L('support_prompt'), { reply_markup: { force_reply: true, input_field_placeholder: '…' } }); break; }
         await sendFeedback(db, uid, cmd === 'idea' ? 'idea' : 'bug', args);
         await reply(m, L('support_ok'));
+        break;
+      }
+      // помощь с оплатой (обязательна для продажи за Telegram Stars): обращение уходит разработчикам с пометкой
+      case 'paysupport': {
+        if (!isPrivate) { await reply(m, L('private_only', { bot: BOT_USERNAME })); break; }
+        if (!args) { await reply(m, L('pay_prompt'), { reply_markup: { force_reply: true, input_field_placeholder: '…' } }); break; }
+        await sendFeedback(db, uid, 'bug', '[оплата] ' + args);
+        await reply(m, L('pay_ok'));
         break;
       }
       case 'promo': {
