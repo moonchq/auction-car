@@ -262,8 +262,10 @@ import { SPECS } from './car_specs.js';
 import { priceBand } from './odds.js';
 export const PRICE_SCALE = 0.36, CONTAINER_MAX = 24_000;
 // цена машины по редкости: обычная до $25 000, редкая до $75 000, эпическая до $200 000,
-// легендарная до $600 000, мистическая — от $1 000 000 (цен между $600 000 и $1 000 000 нет)
-export const RARITY_PRICE = { common: [3_000, 25_000], rare: [25_100, 75_000], epic: [75_100, 200_000], mythic: [201_000, 600_000], mystic: [1_000_000, 3_000_000] };
+// легендарная до $600 000, мистическая — от $800 000 (цен между $600 000 и $800 000 нет); заводская цена мистической — от $1 000 000, с наценкой MYSTIC_BOOST
+export const RARITY_PRICE = { common: [3_000, 25_000], rare: [25_100, 75_000], epic: [75_100, 200_000], mythic: [201_000, 600_000], mystic: [800_000, 3_300_000] };
+// мистические (с миграции 61) — на 10% дороже заводской шкалы: верхушка коллекции, ради которой открывают контейнеры
+export const MYSTIC_BOOST = 1.1;
 // оценка, если завод не публикует: по мощности
 const estAccel = (hp) => Math.max(2.0, Math.min(30, +(14 - Math.log2(hp / 60) * 2.9).toFixed(1)));
 const estSpeed = (hp) => Math.round(Math.min(420, 110 + Math.sqrt(hp) * 8));
@@ -288,6 +290,7 @@ export function globalTable() {
     let p = x.msrp * PRICE_SCALE;
     if (p > 600_000 && p < 1_000_000) p = 520_000 + (p - 600_000) * 0.2;
     p = Math.max(3_000, p);
+    if (p >= 1_000_000) p *= MYSTIC_BOOST;
     x.price = Math.round(p / (p >= 200_000 ? 1000 : 100)) * (p >= 200_000 ? 1000 : 100);
     x.rarity = x.price <= 25_000 ? 'common' : x.price <= 75_000 ? 'rare' : x.price <= 200_000 ? 'epic' : x.price <= 600_000 ? 'mythic' : 'mystic';
   }

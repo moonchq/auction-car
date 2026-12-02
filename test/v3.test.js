@@ -28,8 +28,8 @@ test('9 контейнеров (с британским), у каждого фл
   assert.equal((await db.get('SELECT count(*) AS n FROM cars')).n, 64 + 42 * 6 + 29 + 40 + 13 + 1 + 33); // +13 новых британских (миграция 41), +1 VIP-машина (миграция 52), +33 новые (миграция 56)
   assert.equal((await db.get('SELECT count(*) AS n FROM cars WHERE is_active = 1 AND id IN (36, 37)')).n, 0, 'вне контейнеров — не выпадают');
   // Car Auction 2.0: цена = заводская цена × 0,36 (машина дороже в реальности — дороже и в игре),
-  // редкость — по цене: обычная до $25 000, редкая до $75 000, эпическая до $200 000, легендарная до $600 000, мистическая от $1 млн
-  const BAND = { common: [3_000, 25_000], rare: [25_100, 75_000], epic: [75_100, 200_000], mythic: [201_000, 600_000], mystic: [1_000_000, 3_000_000] };
+  // редкость — по цене: обычная до $25 000, редкая до $75 000, эпическая до $200 000, легендарная до $600 000, мистическая от $800 000
+  const BAND = { common: [3_000, 25_000], rare: [25_100, 75_000], epic: [75_100, 200_000], mythic: [201_000, 600_000], mystic: [800_000, 3_300_000] };
   const cars = await db.all('SELECT id, rarity, price FROM cars WHERE id IN (SELECT car_id FROM container_cars)');
   for (const c of cars) assert.ok(c.price >= BAND[c.rarity][0] && c.price <= BAND[c.rarity][1], `${c.rarity} ${c.price}`);
   const { WORLD } = await import('../tgcloud/lib/catalog_world.js');
@@ -40,7 +40,7 @@ test('9 контейнеров (с британским), у каждого фл
   let inv = 0;
   for (let i = 1; i < ids.length; i++) if (byId[ids[i]].price < byId[ids[i - 1]].price && msrp[ids[i]] > msrp[ids[i - 1]] * 1.2) inv++;
   assert.equal(inv, 0, 'машина заметно дороже в реальности не бывает дешевле в игре');
-  assert.equal(cars.filter((c) => c.price > 600_000 && c.price < 1_000_000).length, 0, 'цен между $600 000 и $1 000 000 нет');
+  assert.equal(cars.filter((c) => c.price > 600_000 && c.price < 800_000).length, 0, 'цен между $600 000 и $800 000 нет');
   const flags = (await db.all('SELECT flag FROM container_meta ORDER BY container_id')).map((r) => r.flag);
   assert.deepEqual(flags, ['jp', 'de', 'us', 'it', 'ru', 'cn', 'fr', 'world', 'uk']);
   const size = { 1: 54, 2: 54, 3: 54, 4: 54, 5: 36, 6: 52, 7: 52, 8: 73, 9: 36 }; // +4 новые в каждом (в России +1, она и в «Неизвестном»)

@@ -29,7 +29,7 @@ test('оплата валюты зачисляется один раз', async (
   await pay(2, 'm250', 250, 'c1');
   const again = await pay(2, 'm250', 250, 'c1');
   assert.equal(again.duplicate, true);
-  assert.equal(await bal(2), b0 + 900_000);
+  assert.equal(await bal(2), b0 + 810_000); // пакет 250 ⭐ — $810 000 (миграция 61)
   await ok();
 });
 

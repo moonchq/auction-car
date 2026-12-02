@@ -24,8 +24,8 @@ test('регистрация: стартовые $15 000, гараж на 15 м�
   assert.equal(await bal(2), 75_000);
   assert.equal((await E.getUser(db, 2)).garage_capacity, 15);
   await E.ensureUser(db, { id: 10, username: 'inv' }, { ref: 2 });
-  assert.equal(await bal(2), 125_000);
-  assert.equal(await bal(10), 100_000);
+  assert.equal(await bal(2), 120_000); // +$45 000 пригласившему (миграция 61)
+  assert.equal(await bal(10), 97_500); // +$22 500 приглашённому
   await E.ensureUser(db, { id: 11 }, { ref: 999 }); // несуществующий пригласивший — просто регистрация
   assert.equal(await bal(11), 75_000);
   await ok();

@@ -334,3 +334,15 @@ export const MIGRATION_60 = [
   // сообщение, к которому привязана клавиатура меню: его не удаляем, иначе клавиатура пропадает
   'ALTER TABLE bot_widgets ADD COLUMN kb_message_id INTEGER',
 ];
+
+// 61: баланс (правки не больше чем на 10%): мистические машины +10% (мистика — от $800 000, легендарные до $600 000),
+// реферальные награды −10%, пакеты игровых денег за Telegram Stars −10%. Цены остальных машин, контейнеры
+// (вилки пересчитываются под новые цены), гонки, бонусы, Battle Pass и цены VIP/BP в звёздах — без изменений.
+export const STAR_MONEY_61 = { m50: 135_000, m100: 300_000, m250: 810_000, m500: 1_800_000, m1000: 4_050_000, m2500: 10_800_000 };
+export const MIGRATION_61 = [
+  "UPDATE settings SET v = 45000 WHERE k = 'ref_inviter'",
+  "UPDATE settings SET v = 22500 WHERE k = 'ref_invited'",
+  "UPDATE settings SET v = 135000 WHERE k = 'ref_first_purchase'",
+  ...Object.entries(STAR_MONEY_61).map(([id, m]) => `UPDATE star_products SET money = ${m} WHERE id = '${id}' AND kind = 'money'`),
+  ...catalogSync({ specs: true, band: true }),
+];
