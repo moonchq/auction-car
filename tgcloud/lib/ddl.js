@@ -11,7 +11,7 @@ import { MIGRATION_20, MIGRATION_21 } from './ddl9.js';
 import { MIGRATION_25 } from './ddl10.js';
 import { migration28, migration31, migration32, migration34, migration36, migration38 } from './ddl11.js';
 import { MIGRATION_12, MIGRATION_13, MIGRATION_14, MIGRATION_15, MIGRATION_16, MIGRATION_17, MIGRATION_18, MIGRATION_19, MIGRATION_22, MIGRATION_23, MIGRATION_24, MIGRATION_26, MIGRATION_27, MIGRATION_29, MIGRATION_30, MIGRATION_33, MIGRATION_35, MIGRATION_37, MIGRATION_39, MIGRATION_40, MIGRATION_41 } from './ddl8.js';
-import { MIGRATION_42, MIGRATION_43, MIGRATION_44, MIGRATION_45, MIGRATION_46, MIGRATION_47, MIGRATION_48, MIGRATION_49, MIGRATION_50, MIGRATION_51, MIGRATION_52, MIGRATION_53 } from './ddl12.js';
+import { MIGRATION_42, MIGRATION_43, MIGRATION_44, MIGRATION_45, MIGRATION_46, MIGRATION_47, MIGRATION_48, MIGRATION_49, MIGRATION_50, MIGRATION_51, MIGRATION_52, MIGRATION_53, MIGRATION_54 } from './ddl12.js';
 
 export const SETTINGS = {
   start_balance: 15_000,
@@ -680,4 +680,6 @@ export const MIGRATIONS = [
   { id: 52, statements: MIGRATION_52 },
   // 53: тюнинг без облегчения и аэродинамики; Battle Pass — не больше уровня в день
   { id: 53, statements: MIGRATION_53 },
+  // 54: выход из аукциона при полном закрытии Mini App
+  { id: 54, statements: MIGRATION_54 },
 ];

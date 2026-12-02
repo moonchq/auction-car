@@ -64,6 +64,19 @@ export function App() {
     reload();
   }, [reload]);
 
+  // Аукцион: полностью закрыл Mini App — вышел из комнаты (ставка остаётся, выигрыш — в гараж).
+  // Свернул — остаёшься. Приложение раз в 20 с отмечается на сервере; свёрнутое (событие Telegram
+  // deactivated) — помечает себя «отошёл». Загрузилось с нуля — значит, его закрывали: выход сразу.
+  useEffect(() => {
+    let away = false;
+    const ping = () => call('app_room', { action: 'ping', away }).catch(() => {});
+    call('app_room', { action: 'start' }).catch(() => {});
+    const iv = setInterval(ping, 20_000);
+    const off = () => { away = true; ping(); }, on = () => { away = false; ping(); };
+    tg?.onEvent?.('deactivated', off); tg?.onEvent?.('activated', on);
+    return () => { clearInterval(iv); tg?.offEvent?.('deactivated', off); tg?.offEvent?.('activated', on); };
+  }, []);
+
   // Баланс в шапке всегда свежий: после каждого действия с деньгами, при возврате в приложение
   // и раз в 5 секунд, пока приложение открыто (возвраты ставок, итоги вызовов, переводы от друзей).
   useEffect(() => {

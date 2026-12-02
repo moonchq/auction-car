@@ -271,3 +271,12 @@ export const MIGRATION_53 = [
        WHERE user_id = NEW.user_id AND season = NEW.season AND NOT ${BP_BOUGHT};
    END`,
 ];
+
+// 54: выход из аукциона при полном закрытии Mini App (не при сворачивании). Открытое приложение раз в 20 с
+// отмечается (room_members.app_seen); свёрнутое — помечает себя «отошёл» на 10 минут, пока живо — продлевает (app_away).
+// Игрок из Mini App без отметки дольше 2 минут и не свёрнутый выходит из комнаты (lib/engine.js: tick).
+// Ставка при выходе остаётся: если она последняя — машина уходит в гараж. Игроки из чата с ботом не затрагиваются.
+export const MIGRATION_54 = [
+  'ALTER TABLE room_members ADD COLUMN app_seen INTEGER',
+  'ALTER TABLE room_members ADD COLUMN app_away INTEGER',
+];

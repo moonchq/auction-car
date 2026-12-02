@@ -201,6 +201,9 @@ async function sendOne(db, api, InputFile, o) {
   }
   if (o.kind === 'won') {
     const a = await db.get('SELECT * FROM auctions WHERE id = :a', { ':a': o.ref });
+    // играет в Mini App (или закрыл его) — выигрыш виден в приложении, машина уже в гараже: в бот не пишем
+    const m = a && await db.get('SELECT via FROM room_members WHERE room_id = :r AND user_id = :u', { ':r': a.room_id, ':u': a.leader_id });
+    if (m?.via === 'app') return;
     const uc = await db.get(`SELECT * FROM user_cars WHERE source = 'auction' AND source_ref = :a`, { ':a': o.ref });
     if (!a || !uc) return;
     const car = await db.get('SELECT * FROM cars WHERE id = :c', { ':c': uc.car_id });

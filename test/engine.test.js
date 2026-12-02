@@ -185,3 +185,37 @@ test('нельзя ставить, не войдя в комнату, и нел�
   assert.equal(await bal(2), 75_000 - a.initial_bid - 2500);
   await ok();
 });
+
+test('закрыл Mini App — вышел из комнаты; свернул — остался; ставка остаётся, выигрыш в гараже без сообщения в бот', async () => {
+  const room = await E.joinRoom(db, 2);           // из Mini App
+  await E.joinRoom(db, 3);
+  await E.joinRoom(db, 4, { via: 'bot' });        // из чата с ботом
+  const inRoom = async (u) => !!(await db.get('SELECT 1 FROM room_members WHERE room_id = :r AND user_id = :u AND left_at IS NULL', { ':r': room, ':u': u }));
+  const a = await active(room);
+  await E.bid(db, 2, room, { raise: 2500, opId: op() });
+  const b2 = await bal(2);
+  // игрок 3 свернул приложение, игрок 2 закрыл (отметок больше нет)
+  await E.appSeen(db, 3, { away: true });
+  await tick(E.APP_GONE_S + 5); await E.tick(db);
+  assert.equal(await inRoom(2), false, 'закрыл приложение — вышел из комнаты');
+  assert.equal(await inRoom(3), true, 'свернул — остался');
+  assert.equal(await inRoom(4), true, 'игрок из чата с ботом не затронут');
+  assert.equal(await bal(2), b2, 'ставка не вернулась — она в игре');
+  // торги закончились: последняя ставка — игрока 2, машина у него, сообщения в бот о выигрыше нет
+  await tick(60); await E.tick(db);
+  const done = await db.get('SELECT * FROM auctions WHERE id = :a', { ':a': a.id });
+  assert.equal(done.status, 'won'); assert.equal(done.leader_id, 2);
+  assert.ok(await db.get(`SELECT 1 FROM user_cars WHERE user_id = 2 AND source = 'auction' AND source_ref = :a`, { ':a': a.id }), 'машина в гараже');
+  const { deliverOutbox } = await import('../tgcloud/lib/live.js');
+  const sent = [];
+  const api = new Proxy({}, { get: (_, m) => async (x) => { sent.push([m, x?.chat_id]); return { message_id: 1 }; } });
+  await deliverOutbox(db, api, class {}).catch(() => {});
+  assert.ok(!sent.some(([, c]) => c === 2), 'уведомление о выигрыше в бот не отправлено');
+  // свёрнутый дольше 10 минут без отметок — тоже выходит; открыл заново — выход сразу
+  await tick(E.APP_AWAY_S + 5); await E.tick(db);
+  assert.equal(await inRoom(3), false);
+  const r2 = await E.joinRoom(db, 2);
+  assert.equal(await E.appRestart(db, 2), 1, 'приложение загрузилось заново — выход из комнаты');
+  assert.equal(!!(await db.get('SELECT 1 FROM room_members WHERE room_id = :r AND user_id = 2 AND left_at IS NULL', { ':r': r2 })), false);
+  await ok();
+});

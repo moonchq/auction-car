@@ -175,7 +175,8 @@ export async function joinRoom(db, uid, { scope = 'global', scopeId = 0, via = '
      WHERE m.user_id = :u AND m.left_at IS NULL AND r.scope = :s AND r.scope_id = :sid AND r.status = 'open' ORDER BY r.id DESC LIMIT 1`,
     { ':u': uid, ':s': scope, ':sid': scopeId });
   if (cur) {
-    if (via === 'bot') await db.run(`UPDATE room_members SET via = 'bot' WHERE room_id = :r AND user_id = :u`, { ':r': cur.id, ':u': uid });
+    if (via === 'bot') await db.run(`UPDATE room_members SET via = 'bot', app_seen = NULL, app_away = NULL WHERE room_id = :r AND user_id = :u`, { ':r': cur.id, ':u': uid });
+    else await appSeen(db, uid);
     await startNext(db, cur.id).catch(() => {});
     return cur.id;
   }
@@ -198,11 +199,35 @@ export async function joinRoom(db, uid, { scope = 'global', scopeId = 0, via = '
        ON CONFLICT (room_id, user_id) DO UPDATE SET left_at = NULL, missed = 0, kicked = 0, joined_at = excluded.joined_at, via = excluded.via`,
       { ':r': room.id, ':u': uid, ':v': via, ':mp': room.max_players });
     if (!r.rowsAffected) continue;
+    if (via === 'app') await appSeen(db, uid); else await db.run('UPDATE room_members SET app_seen = NULL, app_away = NULL WHERE room_id = :r AND user_id = :u', { ':r': room.id, ':u': uid });
     await db.run('UPDATE rooms SET rev = rev + 1 WHERE id = :r', { ':r': room.id });
     await startNext(db, room.id).catch(() => {});
     return room.id;
   }
   throw new GameError('ROOM_BUSY');
+}
+
+// ---------- присутствие в Mini App: полное закрытие приложения = выход из комнаты ----------
+export const APP_GONE_S = 120;   // нет отметки дольше — приложение закрыто
+export const APP_AWAY_S = 600;   // свёрнутое приложение не выкидывается столько (продлевается, пока оно живо)
+// отметка «приложение открыто» (away — свернули: не выкидывать, пока не вернётся или не пройдёт APP_AWAY_S)
+export async function appSeen(db, uid, { away = false } = {}) {
+  await db.run(`UPDATE room_members SET app_seen = ${NOW}, app_away = CASE WHEN :a = 1 THEN ${NOW} + ${APP_AWAY_S} ELSE NULL END
+    WHERE user_id = :u AND left_at IS NULL AND via = 'app'`, { ':u': uid, ':a': away ? 1 : 0 });
+}
+// приложение открыли заново (страница загрузилась с нуля) — значит, его закрывали полностью: выход из комнат,
+// куда игрок заходил из Mini App
+export async function appRestart(db, uid) {
+  const rows = await db.all(`SELECT room_id FROM room_members WHERE user_id = :u AND left_at IS NULL AND via = 'app'`, { ':u': uid });
+  for (const r of rows) await leaveRoom(db, uid, r.room_id);
+  return rows.length;
+}
+// кто закрыл приложение (нет отметки и не свёрнуто) — выходит из комнаты
+export async function sweepAppGone(db, limit = 20) {
+  const rows = await db.all(`SELECT room_id, user_id FROM room_members WHERE left_at IS NULL AND via = 'app' AND app_seen IS NOT NULL
+    AND app_seen < ${NOW} - ${APP_GONE_S} AND COALESCE(app_away, 0) < ${NOW} LIMIT :n`, { ':n': limit });
+  for (const r of rows) await leaveRoom(db, r.user_id, r.room_id);
+  return rows.length;
 }
 
 export async function leaveRoom(db, uid, roomId) {
@@ -268,6 +293,7 @@ export async function finalize(db, auctionId) {
 // Ленивое «тиканье» времени: вызывается при каждом обращении.
 export async function tick(db, { limit = 10 } = {}) {
   let n = 0;
+  try { await sweepAppGone(db); } catch (e) { console.warn('sweep', String(e?.message ?? e)); }
   const due = await db.all(`SELECT id FROM auctions WHERE status = 'active' AND ends_at <= ${NOW} ORDER BY ends_at LIMIT :n`, { ':n': limit });
   for (const a of due) { try { if (await finalize(db, a.id)) n++; } catch (e) { console.warn('finalize', a.id, String(e?.code ?? e?.message ?? e)); } }
   const rooms = await db.all(
