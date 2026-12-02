@@ -108,6 +108,8 @@ test('навык гонщика: 210 улучшений за $10 000 000, пок
 
 test('Battle Pass: опыт за действия, бесплатная награда, премиум после покупки', async () => {
   await E.claimBonus(db, 2); // +100 XP
+  // дневной лимит уровня (миграция 53) здесь не проверяется — снимаем его для теста
+  await db.run(`UPDATE bp_progress SET cap_day = ((SELECT now FROM v_now) + 10800) / 86400, cap_lvl = 99 WHERE user_id = 2`);
   await db.run(`UPDATE bp_progress SET xp = 5000 WHERE user_id = 2`);
   const r = await G.bpClaim(db, 2, 1, 'free');
   assert.equal(r.kind, 'money');
@@ -129,6 +131,25 @@ test('Battle Pass: опыт за действия, бесплатная нагр
   assert.equal(v.levels[14].premium.kind, 'car');
   assert.equal(v.levels[14].premium.value, 2, 'на 15-м уровне — эпическая машина');
   assert.equal(v.prem_car.rarity, 'epic'); assert.equal(v.dx_car.rarity, 'mythic');
+  await ok();
+});
+
+test('Battle Pass: не больше одного уровня в день за игру, купленные за звёзды уровни лимит не тратят', async () => {
+  const se = await G.currentSeason(db), L = se.xp_level;
+  const xp = async () => (await db.get('SELECT xp FROM bp_progress WHERE user_id = 2')).xp;
+  await E.claimBonus(db, 2);
+  for (let i = 0; i < 40; i++) await db.run(`UPDATE bp_progress SET xp = xp + 500 WHERE user_id = 2`); // много опыта за день
+  assert.equal(await xp(), 2 * L - 1, 'за день — уровень 1 и почти весь путь ко 2-му');
+  assert.equal((await G.bpView(db, 2)).level, 1);
+  assert.equal((await G.bpView(db, 2)).today_done, true);
+  // покупка уровня за звёзды проходит и не съедает дневной лимит
+  await S.deliver(db, 2, { invoice_payload: `st:bplvl:2:${se.id}`, total_amount: 5, telegram_payment_charge_id: 'lvl1' });
+  assert.equal(Math.floor((await xp()) / L), 2, 'купленный уровень засчитан');
+  // следующий день — ещё один уровень
+  await setClock(db, 86400);
+  for (let i = 0; i < 40; i++) await db.run(`UPDATE bp_progress SET xp = xp + 500 WHERE user_id = 2`);
+  assert.equal(Math.floor((await xp()) / L), 3, 'на следующий день — ещё уровень');
+  assert.equal(await xp(), 4 * L - 1);
   await ok();
 });
 

@@ -3,7 +3,7 @@ import { Store, Tag, X } from 'lucide-react';
 import { call, errorText, haptic, toast } from '../tg';
 import { money, RARITY, carNo } from '../format';
 import { CarArt, CarCard, RarityTag, Sheet, Stat } from '../components';
-import { AppBar, Sect, Nick, CarPicker, Empty, Kv } from '../ui';
+import { AppBar, Sect, Nick, CarPicker, Empty, Kv, useConfirm } from '../ui';
 import { useApp } from '../App';
 import { CarFilterBar, applyCarFilter, F0, type CarF } from '../carfilter';
 import { t } from '../i18n';
@@ -19,6 +19,7 @@ export function Market({ back = false }: { back?: boolean }) {
   const [car, setCar] = useState<any>(null);
   const [price, setPrice] = useState('');
   const [busy, setBusy] = useState(false);
+  const confirm = useConfirm(); // на рынке только эпические и выше — подтверждаем всегда
 
   const load = useCallback(() => call('app_market', { sort, mine }).then(setD, (e) => toast(errorText(e))), [sort, mine]);
   useEffect(() => { load(); }, [load]);
@@ -85,10 +86,14 @@ export function Market({ back = false }: { back?: boolean }) {
             <input className="inp big" inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value.replace(/\D/g, ''))} />
             <div className="chips">{[0.8, 1, 1.2, 1.5].map((k) => <button key={k} className="chip" onClick={() => setPrice(String(Math.round(car.price * k)))}>{k === 1 ? t('по каталогу') : `${k > 1 ? '+' : '−'}${Math.round(Math.abs(k - 1) * 100)}%`}</button>)}</div>
             <div className="sm muted">{t('Комиссия рынка {n}% — получишь {m}', { n: me.fees.player / 100, m: money(Math.floor((Number(price) || 0) * (1 - me.fees.player / 10000))) })}</div>
-            <button className="btn go xl w" disabled={busy || !price} onClick={async () => { if (await run({ action: 'sell', userCarId: car.user_car_id, price: Number(price) }, t('Машина выставлена'))) setSell(false); }}>{t('Выставить за {m}', { m: money(Number(price) || 0) })}</button>
+            <button className="btn go xl w" disabled={busy || !price} onClick={async () => {
+              if (!(await confirm.ask({ title: t('Точно выставить на рынок?'), ok: t('Да, выставить'), text: t('{c} — {r} машина. Выставить за {m}.', { c: car.name, r: (RARITY[car.rarity]?.name ?? '').toLowerCase(), m: money(Number(price) || 0) }) }))) return;
+              if (await run({ action: 'sell', userCarId: car.user_car_id, price: Number(price) }, t('Машина выставлена'))) setSell(false);
+            }}>{t('Выставить за {m}', { m: money(Number(price) || 0) })}</button>
           </>
         )}
       </Sheet>
+      {confirm.el}
     </>
   );
 }

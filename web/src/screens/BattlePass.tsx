@@ -48,6 +48,7 @@ export function BattlePass() {
     <>
       <AppBar title={bp.name ?? 'Battle Pass'} back={pop} help={<>
         <p>{t('Опыт сезона копится за игру. Каждые {n} опыта — новый уровень и награды.', { n: bp.per_level })}</p>
+        <p>{t('За игру можно получить не больше одного уровня в день (сутки — по Москве). Лишний опыт за день не засчитывается. Уровни за звёзды лимит не тратят.')}</p>
         {bp.xp_rules.map(([k, v]: any) => <p key={k}>{t(k)} — <b>+{v}</b></p>)}
         <p>{t('Верхняя дорожка — бесплатные награды, нижняя — премиум. Премиум открывает и уже пройденные уровни.')}</p>
       </>} />
@@ -59,6 +60,7 @@ export function BattlePass() {
               <div className="row between"><b>{done ? t('Сезон пройден') : t('До уровня {n}', { n: bp.level + 1 })}</b><span className="xs muted">{t('ещё {t}', { t: left(bp.left_s) })}</span></div>
               <div className="xp-bar"><i style={{ width: `${done ? 100 : (inLevel / bp.per_level) * 100}%` }} /></div>
               <span className="xs muted">{done ? t('Все {n} уровней открыты', { n: bp.levels.length }) : `${inLevel} / ${bp.per_level} XP`}</span>
+              {!done && bp.today_done && <span className="xs c-gold">{t('Уровень за сегодня получен — следующий через {t}', { t: left(bp.next_day_in) })}</span>}
             </div>
           </div>
           {claimable.length > 0 && <button className="btn go w" disabled={busy} onClick={claimAll}>{t('Забрать награды · {n}', { n: claimable.length })}</button>}

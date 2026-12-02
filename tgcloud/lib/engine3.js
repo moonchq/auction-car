@@ -135,7 +135,10 @@ export async function bpView(db, uid) {
   const se = await currentSeason(db);
   const t = await now(db);
   if (!se) return { season: null, now: t };
-  const pr = (await db.get('SELECT xp, premium, deluxe FROM bp_progress WHERE user_id = :u AND season = :s', { ':u': uid, ':s': se.id })) ?? { xp: 0, premium: 0, deluxe: 0 };
+  const pr = (await db.get('SELECT xp, premium, deluxe, cap_day, cap_lvl FROM bp_progress WHERE user_id = :u AND season = :s', { ':u': uid, ':s': se.id })) ?? { xp: 0, premium: 0, deluxe: 0 };
+  // лимит: один уровень в день (миграция 53). today_done — сегодня уровень уже получен, следующий — после полуночи по Москве
+  const day = Math.floor((t + 10800) / 86400), capLvl = pr.cap_day === day ? pr.cap_lvl : Math.floor(pr.xp / se.xp_level);
+  const todayDone = pr.cap_day === day && Math.floor(pr.xp / se.xp_level) >= capLvl + 1;
   const sp = Object.fromEntries((await db.all("SELECT id, stars FROM star_products WHERE is_active = 1 AND id IN ('bp', 'bpdx', 'bplvl')").catch(() => [])).map((r) => [r.id, r.stars]));
   const cars = Object.fromEntries((await db.all(`SELECT * FROM cars WHERE id IN (SELECT prem_value FROM bp_levels WHERE season = :s AND prem_kind = 'model'
     UNION SELECT free_value FROM bp_levels WHERE season = :s AND free_kind = 'model' UNION SELECT prem_car_id FROM bp_seasons WHERE id = :s UNION SELECT dx_car_id FROM bp_seasons WHERE id = :s)`, { ':s': se.id })).map((c) => [c.id, c]));
@@ -146,6 +149,7 @@ export async function bpView(db, uid) {
   return {
     season: se.id, name: se.name, ends_at: se.ends_at, left_s: Math.max(0, se.ends_at - t), now: t,
     xp: pr.xp, premium: pr.premium === 1, level: Math.min(levels.length, Math.floor(pr.xp / se.xp_level)), per_level: se.xp_level, price: se.price,
+    today_done: todayDone, next_day_in: (day + 1) * 86400 - 10800 - t,
     deluxe: pr.deluxe === 1, stars: sp.bp ?? null, deluxe_stars: sp.bpdx ?? null, level_stars: sp.bplvl ?? null, deluxe_levels: 5,
     prem_car: cars[se.prem_car_id] ?? null, dx_car: cars[se.dx_car_id] ?? null,
     levels: levels.map((l) => ({

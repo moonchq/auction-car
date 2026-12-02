@@ -153,3 +153,22 @@ export function CarPicker({ value, onPick, exclude = [] as number[], only, auto 
     </div>
   );
 }
+
+// Подтверждение действия в шторке: const c = useConfirm(); if (!(await c.ask({...}))) return; … {c.el}
+export const HIGH_RARITY = ['epic', 'mythic', 'mystic'];
+export function useConfirm() {
+  const [q, setQ] = useState<null | { title: string; text: ReactNode; ok: string; resolve: (v: boolean) => void }>(null);
+  const ask = (o: { title: string; text: ReactNode; ok: string }) => new Promise<boolean>((resolve) => setQ({ ...o, resolve }));
+  const close = (v: boolean) => { q?.resolve(v); setQ(null); };
+  const el = (
+    <Sheet open={!!q} onClose={() => close(false)} title={q?.title}>
+      {q && (
+        <>
+          <div className="sm muted">{q.text}</div>
+          <div className="grid2"><button className="btn" onClick={() => close(false)}>{t('Отмена')}</button><button className="btn go" onClick={() => close(true)}>{q.ok}</button></div>
+        </>
+      )}
+    </Sheet>
+  );
+  return { ask, el };
+}

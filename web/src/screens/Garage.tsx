@@ -2,9 +2,9 @@ import { Unboxing } from '../Unboxing';
 import { useCallback, useEffect, useState } from 'react';
 import { CarFront, Handshake, Zap, Landmark, Check, X, Store, Sparkles } from 'lucide-react';
 import { call, clientId, errorText, haptic, toast } from '../tg';
-import { money, who, carNo } from '../format';
+import { money, who, carNo, RARITY } from '../format';
 import { CarArt, CarCard, ContainerArt, RarityTag, Sheet, Stat } from '../components';
-import { AppBar, Sect, Li, Empty, Ic, FriendPicker, Kv } from '../ui';
+import { AppBar, Sect, Li, Empty, Ic, FriendPicker, Kv, useConfirm, HIGH_RARITY } from '../ui';
 import { useApp } from '../App';
 import { CarFilterBar, applyCarFilter, F0, type CarF } from '../carfilter';
 import { t } from '../i18n';
@@ -122,8 +122,14 @@ export function CarPage({ id }: { id: number }) {
     setBusy(true); const r = await act(name, input, ok); setBusy(false);
     if (r) { reload(); pop(); }
   };
+  const confirm = useConfirm();
   if (!car) return <><AppBar title={t('Машина')} back={pop} /><div className="page" /></>;
   const net = Math.floor((Number(price) || 0) * (1 - me.fees.player / 10000));
+  // эпические машины и выше — только после подтверждения
+  const sure = async (what: string, sum: number) => !HIGH_RARITY.includes(car.rarity) || confirm.ask({
+    title: t('Точно {w}?', { w: what }), ok: t('Да, {w}', { w: what }),
+    text: t('{c} — {r} машина. {w} за {m}.', { c: car.name, r: (RARITY[car.rarity]?.name ?? '').toLowerCase(), w: what.charAt(0).toUpperCase() + what.slice(1), m: money(sum) }),
+  });
   return (
     <>
       <AppBar title={car.name} back={pop} />
@@ -153,7 +159,7 @@ export function CarPage({ id }: { id: number }) {
               <Li icon={car.sale.quick ? Zap : Landmark} tone={car.sale.quick ? '' : 'blue'}
                 title={`${car.sale.quick ? t('Быстрая продажа') : t('Государству')} · ${money(car.sale.amount)}`}
                 sub={t('Сразу, комиссия {n}%', { n: car.sale.rate / 100 }) + (car.sale.quick ? t(' · первые {n} после получения', { n: (car.sale.window ?? 900) >= 3600 ? t('{h} ч', { h: car.sale.window / 3600 }) : t('{m} мин', { m: Math.round((car.sale.window ?? 900) / 60) }) }) : '')}
-                onClick={() => !busy && run('app_garage', { action: 'sell', id: car.user_car_id }, (r) => t('Продано за {m}', { m: money(r.sold.amount) }))} />
+                onClick={async () => { if (busy || !(await sure(t('продать'), car.sale.amount))) return; run('app_garage', { action: 'sell', id: car.user_car_id }, (r) => t('Продано за {m}', { m: money(r.sold.amount) })); }} />
               {['epic', 'mythic', 'mystic'].includes(car.rarity) && <Li icon={Store} tone="green" title={t('Выставить на рынок')} sub={t('Свою цену увидят все игроки')} onClick={() => setMode('market')} />}
               <Li icon={Handshake} tone="gold" title={t('Продать игроку')} sub={t('Предложение придёт ему в бот')} onClick={() => setMode('player')} />
             </div>
@@ -172,9 +178,10 @@ export function CarPage({ id }: { id: number }) {
         <div className="chips">{[0.8, 1, 1.2, 1.5].map((k) => <button key={k} className="chip" onClick={() => setPrice(String(Math.round(car.price * k)))}>{k === 1 ? t('по каталогу') : `${k > 1 ? '+' : '−'}${Math.round(Math.abs(k - 1) * 100)}%`}</button>)}</div>
         <div className="sm muted">{t('Комиссия {n}% — получишь {m}', { n: me.fees.player / 100, m: money(net) })}{mode === 'player' ? t(' · предложение действует 15 минут') : ''}</div>
         {mode === 'market'
-          ? <button className="btn go xl w" disabled={busy || !price} onClick={() => run('app_market', { action: 'sell', userCarId: car.user_car_id, price: Number(price) }, () => t('Машина выставлена на рынок'))}>{t('Выставить за {m}', { m: money(Number(price) || 0) })}</button>
-          : <button className="btn go xl w" disabled={busy || !to || !price} onClick={() => run('app_garage', { action: 'offer', id: car.user_car_id, to, price: Number(price) }, () => t('Предложение отправлено'))}>{t('Предложить за {m}', { m: money(Number(price) || 0) })}</button>}
+          ? <button className="btn go xl w" disabled={busy || !price} onClick={async () => { if (!(await sure(t('выставить на рынок'), Number(price) || 0))) return; run('app_market', { action: 'sell', userCarId: car.user_car_id, price: Number(price) }, () => t('Машина выставлена на рынок')); }}>{t('Выставить за {m}', { m: money(Number(price) || 0) })}</button>
+          : <button className="btn go xl w" disabled={busy || !to || !price} onClick={async () => { if (!(await sure(t('продать игроку'), Number(price) || 0))) return; run('app_garage', { action: 'offer', id: car.user_car_id, to, price: Number(price) }, () => t('Предложение отправлено')); }}>{t('Предложить за {m}', { m: money(Number(price) || 0) })}</button>}
       </Sheet>
+      {confirm.el}
     </>
   );
 }

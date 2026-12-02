@@ -88,8 +88,9 @@ export const MIGRATION_43 = [
 import { PART_IDS, LEVEL_PCT, MIN_STEP, MAX_LEVEL } from './tune.js';
 const PCT_SQL = (lvl, pcts) => `(CASE ${lvl} ${pcts.map((p, i) => `WHEN ${i + 1} THEN ${p}`).join(' ')} END)`;
 export const TUNE_PRICE_SQL = (carPrice, lvl, pcts = LEVEL_PCT, min = MIN_STEP) => `MAX(${min}, ROUND(${carPrice} * ${PCT_SQL(lvl, pcts)} / 100.0 / 100) * 100)`;
-const TUNE_BI = (pcts, min) => `CREATE TRIGGER IF NOT EXISTS tuning_buys_bi BEFORE INSERT ON tuning_buys BEGIN
-     SELECT RAISE(ABORT, 'USER_BANNED') WHERE (SELECT is_banned FROM users WHERE id = NEW.user_id) = 1;
+const TUNE_BI = (pcts, min, parts = null) => `CREATE TRIGGER IF NOT EXISTS tuning_buys_bi BEFORE INSERT ON tuning_buys BEGIN
+     SELECT RAISE(ABORT, 'USER_BANNED') WHERE (SELECT is_banned FROM users WHERE id = NEW.user_id) = 1;${parts ? `
+     SELECT RAISE(ABORT, 'BAD_TUNE') WHERE NEW.part NOT IN (${parts.map((p) => `'${p}'`).join(', ')});` : ''}
      SELECT RAISE(ABORT, 'CAR_NOT_FOUND') WHERE NOT EXISTS (SELECT 1 FROM user_cars WHERE id = NEW.user_car_id AND user_id = NEW.user_id AND status = 'owned');
      SELECT RAISE(ABORT, 'TUNE_MAX') WHERE ${CUR_LVL} >= ${MAX_LEVEL};
      SELECT RAISE(ABORT, 'BAD_TUNE') WHERE NEW.level <> ${CUR_LVL} + 1 OR NEW.created_at <> ${NOW}
@@ -243,4 +244,30 @@ export const MIGRATION_52 = [
      SELECT 'vipcar990:' || id, id, ${VIP_CAR_990.id}, 'shop', ${NOW} FROM users
      WHERE is_vip = 1 AND NOT EXISTS (SELECT 1 FROM user_cars WHERE user_id = users.id AND car_id = ${VIP_CAR_990.id})
        AND NOT EXISTS (SELECT 1 FROM car_grants WHERE op_id = 'vipcar990:' || users.id)`,
+];
+
+// 53: тюнинг — убраны «Облегчение» и «Аэродинамика» (их уровни на машинах удаляются, покупка закрыта в базе);
+// Battle Pass — не больше одного уровня в день за игру. Опыт копится как раньше, но сверх «следующий уровень
+// и часть пути к ещё одному» за сутки (по Москве) не засчитывается. Уровни, купленные за звёзды (делюкс,
+// «уровень»), лимит не тратят: он сдвигается вместе с покупкой.
+const BP_DAY = `((${NOW} + 10800) / 86400)`;
+const BP_L = 'COALESCE((SELECT xp_level FROM bp_seasons WHERE id = NEW.season), 1000)';
+const BP_BOUGHT = `EXISTS (SELECT 1 FROM star_payments WHERE user_id = NEW.user_id AND season = NEW.season AND kind IN ('bpdx', 'bplvl') AND created_at = ${NOW})`;
+export const MIGRATION_53 = [
+  "DELETE FROM car_tuning WHERE part IN ('aero', 'weight')",
+  'DROP TRIGGER IF EXISTS tuning_buys_bi',
+  TUNE_BI(LEVEL_PCT, MIN_STEP, PART_IDS),
+  'ALTER TABLE bp_progress ADD COLUMN cap_day INTEGER',
+  'ALTER TABLE bp_progress ADD COLUMN cap_lvl INTEGER',
+  `CREATE TRIGGER IF NOT EXISTS bp_daily_ai AFTER INSERT ON bp_progress BEGIN
+     UPDATE bp_progress SET cap_day = ${BP_DAY}, cap_lvl = 0, xp = MIN(xp, 2 * ${BP_L} - 1) WHERE user_id = NEW.user_id AND season = NEW.season;
+   END`,
+  `CREATE TRIGGER IF NOT EXISTS bp_daily_au AFTER UPDATE OF xp ON bp_progress WHEN NEW.xp > OLD.xp BEGIN
+     UPDATE bp_progress SET cap_day = ${BP_DAY}, cap_lvl = OLD.xp / ${BP_L}
+       WHERE user_id = NEW.user_id AND season = NEW.season AND cap_day IS NOT ${BP_DAY};
+     UPDATE bp_progress SET cap_lvl = cap_lvl + (NEW.xp / ${BP_L} - OLD.xp / ${BP_L})
+       WHERE user_id = NEW.user_id AND season = NEW.season AND ${BP_BOUGHT};
+     UPDATE bp_progress SET xp = MAX(OLD.xp, MIN(NEW.xp, (cap_lvl + 2) * ${BP_L} - 1))
+       WHERE user_id = NEW.user_id AND season = NEW.season AND NOT ${BP_BOUGHT};
+   END`,
 ];
