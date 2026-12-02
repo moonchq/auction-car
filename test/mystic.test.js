@@ -10,7 +10,7 @@ test('миграция 28: cars пересобрана без потерь, ми
   const db = makeDb(); E.dropSettingsCache();
   // база «как сейчас на сервере»: все миграции до 27
   await db.run('CREATE TABLE IF NOT EXISTS schema_migrations (id INTEGER PRIMARY KEY, applied_at INTEGER NOT NULL)');
-  await db.run('INSERT INTO schema_migrations (id, applied_at) VALUES (28, 0), (29, 0), (30, 0), (31, 0), (32, 0), (33, 0), (34, 0), (35, 0), (36, 0), (37, 0), (38, 0), (39, 0), (40, 0), (41, 0), (42, 0), (43, 0), (44, 0), (45, 0), (46, 0), (47, 0), (48, 0), (49, 0), (50, 0), (51, 0), (52, 0), (53, 0), (54, 0), (55, 0), (56, 0), (57, 0), (58, 0), (59, 0), (60, 0), (61, 0)');
+  await db.run('INSERT INTO schema_migrations (id, applied_at) VALUES (28, 0), (29, 0), (30, 0), (31, 0), (32, 0), (33, 0), (34, 0), (35, 0), (36, 0), (37, 0), (38, 0), (39, 0), (40, 0), (41, 0), (42, 0), (43, 0), (44, 0), (45, 0), (46, 0), (47, 0), (48, 0), (49, 0), (50, 0), (51, 0), (52, 0), (53, 0), (54, 0), (55, 0), (56, 0), (57, 0), (58, 0), (59, 0), (60, 0), (61, 0), (62, 0)');
   await E.migrate(db);
   await E.ensureUser(db, { id: 2, username: 'u2' });
   await db.run(`INSERT INTO car_grants (op_id, user_id, car_id, source, created_at) VALUES ('g1', 2, 57, 'admin', (SELECT now FROM v_now))`);
@@ -28,7 +28,7 @@ test('миграция 28: cars пересобрана без потерь, ми
   assert.deepEqual(await db.all('SELECT * FROM user_cars ORDER BY id'), gBefore, 'гаражи не изменились');
   assert.deepEqual(await E.audit(db), []);
   await db.run('DELETE FROM schema_migrations WHERE id >= 30');
-  assert.deepEqual(await E.migrate(db), [29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61]);
+  assert.deepEqual(await E.migrate(db), [29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62]);
   // мистическая: записывается, падает из контейнера с шансом, выставляется на рынок
   await db.run("UPDATE cars SET rarity = 'epic' WHERE rarity = 'mystic'");
   await db.run("UPDATE cars SET rarity = 'mystic' WHERE id = 57"); // единственная мистическая в контейнере
@@ -87,16 +87,17 @@ test('цена контейнера в своей вилке (не выше $24 
   for (const c of [1, 2, 3, 4, 6, 7, 8, 9]) {
     const ct = await db.get('SELECT c.price, m.min_price, m.max_price, m.t_top_pm FROM containers c JOIN container_meta m ON m.container_id = c.id WHERE c.id = :c', { ':c': c });
     assert.ok(ct.min_price <= ct.price && ct.price <= ct.max_price && ct.max_price <= CONTAINER_MAX, `контейнер ${c}: ${ct.min_price} ≤ ${ct.price} ≤ ${ct.max_price}`);
-    // контейнер — честная сделка: внизу вилки средняя машина ≈ цене (±$1 000), вверху — не дешевле цены
+    // контейнер — честная сделка: при стартовой цене средняя машина из него стоит столько же (±10%, баланс миграции 62)
     const cars = containerCars(c);
-    assert.ok(Math.abs(expectedValue(cars, 0) - ct.min_price) <= 1000, `контейнер ${c}: низ вилки ≈ средней машине`);
-    assert.ok(expectedValue(cars, 1) >= ct.max_price - 500, `контейнер ${c}: верх вилки не дороже средней машины`);
+    const ev = expectedValue(cars, tOf(ct.price, ct.min_price, ct.max_price, ct.t_top_pm / 1000));
+    assert.ok(Math.abs(ev - ct.price) <= ct.price * 0.1, `контейнер ${c}: цена ${ct.price} ≈ средней машине ${Math.round(ev)}`);
     const lo = await E.chances(db, c, ct.min_price), hi = await E.chances(db, c, ct.max_price);
     const myst = cars.some((x) => x.rarity === 'mystic') ? 1 : 0; // мистическая — 1 из 1000, если она есть в контейнере
     assert.equal(lo.mystic, myst); assert.equal(hi.mystic, myst);
     assert.equal(['common', 'rare', 'epic', 'mythic', 'mystic'].reduce((s2, r) => s2 + lo[r], 0), 1000);
     assert.ok(hi.common < lo.common && hi.epic >= lo.epic, `контейнер ${c}: дороже — выше шанс редких`);
-    if (lo.rare) { assert.equal(lo.rare, 40); assert.equal(hi.rare, 120); }
+    // шанс редкой растёт к верху вилки; tTop (миграция 62) ослабляет рост у части контейнеров
+    if (lo.rare) { assert.equal(lo.rare, 40); assert.ok(hi.rare > 40 && hi.rare <= 120); if (ct.t_top_pm === 1000) assert.equal(hi.rare, 120); }
   }
 });
 

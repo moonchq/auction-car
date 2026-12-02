@@ -37,9 +37,14 @@ test('9 контейнеров (с британским), у каждого фл
   const msrp = {}; for (const c of Object.keys(WORLD)) worldIds(+c).forEach((id, k) => { msrp[id] = WORLD[c].cars[k][4]; });
   const byId = Object.fromEntries(cars.map((c) => [c.id, c]));
   const ids = Object.keys(msrp).filter((id) => byId[id]).sort((a, b) => msrp[a] - msrp[b]);
-  let inv = 0;
-  for (let i = 1; i < ids.length; i++) if (byId[ids[i]].price < byId[ids[i - 1]].price && msrp[ids[i]] > msrp[ids[i - 1]] * 1.2) inv++;
-  assert.equal(inv, 0, 'машина заметно дороже в реальности не бывает дешевле в игре');
+  // цены — по балансу миграции 62: внутри редкости 65% заводская цена + 35% сила, редкости не пересекаются по цене
+  const ORDER = ['common', 'rare', 'epic', 'mythic', 'mystic'];
+  for (let k = 1; k < ORDER.length; k++) {
+    const lowMax = Math.max(...cars.filter((c) => c.rarity === ORDER[k - 1]).map((c) => c.price));
+    const highMin = Math.min(...cars.filter((c) => c.rarity === ORDER[k]).map((c) => c.price));
+    assert.ok(lowMax < highMin, `${ORDER[k - 1]} дешевле ${ORDER[k]}: ${lowMax} < ${highMin}`);
+  }
+  void ids;
   assert.equal(cars.filter((c) => c.price > 600_000 && c.price < 800_000).length, 0, 'цен между $600 000 и $800 000 нет');
   const flags = (await db.all('SELECT flag FROM container_meta ORDER BY container_id')).map((r) => r.flag);
   assert.deepEqual(flags, ['jp', 'de', 'us', 'it', 'ru', 'cn', 'fr', 'world', 'uk']);

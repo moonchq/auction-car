@@ -58,7 +58,7 @@ test('заезд с ботом: залог при старте, итог по п
   const f = await R.driveFinish(db, 2, { driveId: d.id, inputs: p.inputs });
   assert.equal(f.race.host_ms, p.ms, 'время — пересчёт сервера');
   const won = f.race.winner_id === 2;
-  assert.equal(await bal(2), 75_000 + (won ? 900 : -1000));
+  assert.equal(await bal(2), 75_000 + (won ? 750 : -1000)); // победа над ботом +75% ставки (миграция 62)
   const again = await R.driveFinish(db, 2, { driveId: d.id, inputs: [] });
   assert.equal(again.race.id, f.race.id, 'повторная отправка ничего не меняет');
   const rp = await R.raceReplay(db, f.race.id);

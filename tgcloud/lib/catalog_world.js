@@ -259,13 +259,14 @@ export const EXCLUSIVE = {
 // поэтому сильная машина никогда не дешевле слабой, а общий уровень цен не меняется.
 // Редкость — по месту в общем списке: 5 мистических, 15 легендарных, 40 эпических, 100 редких, остальные обычные.
 import { SPECS } from './car_specs.js';
+import { CAR_PRICES } from './car_prices.js';
 import { priceBand } from './odds.js';
 export const PRICE_SCALE = 0.36, CONTAINER_MAX = 24_000;
 // цена машины по редкости: обычная до $25 000, редкая до $75 000, эпическая до $200 000,
 // легендарная до $600 000, мистическая — от $800 000 (цен между $600 000 и $800 000 нет); заводская цена мистической — от $1 000 000, с наценкой MYSTIC_BOOST
 export const RARITY_PRICE = { common: [3_000, 25_000], rare: [25_100, 75_000], epic: [75_100, 200_000], mythic: [201_000, 600_000], mystic: [800_000, 3_300_000] };
 // мистические (с миграции 61) — на 10% дороже заводской шкалы: верхушка коллекции, ради которой открывают контейнеры
-export const MYSTIC_BOOST = 1.1;
+export const MYSTIC_BOOST = 1.1; // для машин без цены в car_prices.js
 // оценка, если завод не публикует: по мощности
 const estAccel = (hp) => Math.max(2.0, Math.min(30, +(14 - Math.log2(hp / 60) * 2.9).toFixed(1)));
 const estSpeed = (hp) => Math.round(Math.min(420, 110 + Math.sqrt(hp) * 8));
@@ -279,7 +280,10 @@ let TABLE = null;
 export function globalTable() {
   if (TABLE) return TABLE;
   const all = [];
-  for (const cid of Object.keys(WORLD).map(Number)) WORLD[cid].cars.forEach((c, i) => all.push({ cid, i, msrp: c[4], sp: specsOf(c[0], c[2]) }));
+  for (const cid of Object.keys(WORLD).map(Number)) {
+    let next = WORLD[cid].base;
+    WORLD[cid].cars.forEach((c, i) => all.push({ cid, i, id: c[5] ?? next++, msrp: c[4], sp: specsOf(c[0], c[2]) }));
+  }
   for (const x of all) x.st = strength(x.sp);
   // Car Auction 2.0 — единая шкала: игровая цена = заводская цена (MSRP, USD) × PRICE_SCALE.
   // Поэтому машина дороже в реальности всегда дороже и в игре (раньше редкость считалась внутри
@@ -292,6 +296,8 @@ export function globalTable() {
     p = Math.max(3_000, p);
     if (p >= 1_000_000) p *= MYSTIC_BOOST;
     x.price = Math.round(p / (p >= 200_000 ? 1000 : 100)) * (p >= 200_000 ? 1000 : 100);
+    // с миграции 62 — цены из баланса (car_prices.js): заводская цена + сила внутри редкости; редкость та же
+    if (CAR_PRICES[x.id]) x.price = CAR_PRICES[x.id];
     x.rarity = x.price <= 25_000 ? 'common' : x.price <= 75_000 ? 'rare' : x.price <= 200_000 ? 'epic' : x.price <= 600_000 ? 'mythic' : 'mystic';
   }
   TABLE = {};
@@ -329,8 +335,20 @@ export const CHANCES = { common: 740, rare: 215, epic: 40, mythic: 4, mystic: 1 
 export function containerCars(cid) {
   return [cid, ...(CONTAINER_EXTRA[cid] ?? [])].flatMap((c) => globalTable()[c].map((x) => ({ rarity: x.rarity, price: Math.max(100, Math.round(x.price / 100) * 100) })));
 }
-export function containerBand(cid) { return priceBand(containerCars(cid), CONTAINER_MAX); }
+// с миграции 62 — вилки и стартовые цены контейнеров из баланса (Cargoo_balance_proposal_v1): цена ≈ ожидаемая стоимость
+// машины из контейнера, tTop — насколько растут шансы редких машин к верху вилки (1 — как рассчитано, меньше — слабее)
+export const CONTAINER_BALANCE = {
+  1: { lo: 18_400, hi: 24_000, tTop: 1, price: 21_500 }, 2: { lo: 20_500, hi: 24_000, tTop: 0.389, price: 23_500 },
+  3: { lo: 21_500, hi: 24_000, tTop: 1, price: 21_500 }, 4: { lo: 17_500, hi: 23_500, tTop: 1, price: 20_500 },
+  6: { lo: 16_500, hi: 22_500, tTop: 0.494, price: 19_500 }, 7: { lo: 13_000, hi: 18_000, tTop: 1, price: 16_000 },
+  8: { lo: 16_000, hi: 22_000, tTop: 0.758, price: 19_000 }, 9: { lo: 21_000, hi: 24_000, tTop: 0.415, price: 24_000 },
+};
+export function containerBand(cid) {
+  const b = CONTAINER_BALANCE[cid];
+  return b ? { lo: b.lo, hi: b.hi, tTop: b.tTop } : priceBand(containerCars(cid), CONTAINER_MAX);
+}
 export function containerPrice(cid) {
+  if (CONTAINER_BALANCE[cid]) return CONTAINER_BALANCE[cid].price;
   const { lo, hi } = containerBand(cid);
   return Math.round((lo + hi) / 2 / 500) * 500;
 }

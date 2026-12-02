@@ -346,3 +346,20 @@ export const MIGRATION_61 = [
   ...Object.entries(STAR_MONEY_61).map(([id, m]) => `UPDATE star_products SET money = ${m} WHERE id = '${id}' AND kind = 'money'`),
   ...catalogSync({ specs: true, band: true }),
 ];
+
+// 62: баланс по Cargoo_balance_proposal_v1: цены машин внутри редкости — 65% заводская цена + 35% сила (car_prices.js),
+// мистические от $800 000; вилки и цены контейнеров по ожидаемой стоимости машины (CONTAINER_BALANCE);
+// рефералы $25 000 / $15 000 / $75 000; победа над ботом в гонке +75% ставки (было +90%);
+// Stars: VIP 199 ⭐, Battle Pass премиум 69 ⭐, делюкс 59 ⭐, пакеты денег меньше. Бонусы, тюнинг, апгрейдер, Battle Pass — без изменений.
+export const STAR_MONEY_62 = { m50: 100_000, m100: 220_000, m250: 600_000, m500: 1_300_000, m1000: 2_800_000, m2500: 7_500_000 };
+export const MIGRATION_62 = [
+  "UPDATE settings SET v = 25000 WHERE k = 'ref_inviter'",
+  "UPDATE settings SET v = 15000 WHERE k = 'ref_invited'",
+  "UPDATE settings SET v = 75000 WHERE k = 'ref_first_purchase'",
+  "UPDATE settings SET v = 7500 WHERE k = 'race_bot_win_bps'",
+  ...Object.entries(STAR_MONEY_62).map(([id, m]) => `UPDATE star_products SET money = ${m} WHERE id = '${id}' AND kind = 'money'`),
+  "UPDATE star_products SET stars = 199 WHERE id = 'vip'",
+  "UPDATE star_products SET stars = 69, was_stars = 99 WHERE id = 'bp'",
+  "UPDATE star_products SET stars = 59 WHERE id = 'bpdx'",
+  ...catalogSync({ specs: true, band: true }),
+];
