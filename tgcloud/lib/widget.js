@@ -1,18 +1,39 @@
-// lib/widget.js — карточки разделов в чате с ботом. В чате живёт одна карточка: при открытии нового раздела
-// прошлая удаляется (bot_widgets), чтобы переписка не разрасталась. Нажатие кнопки клавиатуры тоже убирается.
+// lib/widget.js — карточки разделов в чате с ботом. В чате живёт одна карточка: новая отправляется сразу,
+// прошлая карточка и нажатие кнопки убираются уже после неё (переписка не разрастается, пустого экрана нет).
+// Баннер загружается в Telegram один раз, дальше — по file_id (banner_files): карточка приходит мгновенно.
 import { widgetParams } from './botui.js';
 
-export async function showWidget(db, api, chatId, screen, lang) {
+const fileKey = (screen, lang) => `${screen.banner ?? 'menu'}-${lang === 'ru' ? 'ru' : 'en'}`;
+
+export async function showWidget(db, api, chatId, screen, lang, { remove = [] } = {}) {
   const prev = await db.get('SELECT message_id FROM bot_widgets WHERE chat_id = :c', { ':c': chatId }).catch(() => null);
-  if (prev) await api.deleteMessage({ chat_id: chatId, message_id: prev.message_id }).catch(() => {});
-  let m;
-  try { m = await api.sendPhoto({ chat_id: chatId, ...widgetParams(screen, lang) }); }
-  catch (e) {
-    console.warn('widget photo', String(e?.description ?? e?.message ?? e));
+  const key = fileKey(screen, lang);
+  const cached = await db.get('SELECT file_id FROM banner_files WHERE key = :k', { ':k': key }).catch(() => null);
+  const params = widgetParams(screen, lang);
+  let m = null;
+  for (const photo of cached ? [cached.file_id, params.photo] : [params.photo]) {
+    try { m = await api.sendPhoto({ chat_id: chatId, ...params, photo }); break; }
+    catch (e) { console.warn('widget photo', String(e?.description ?? e?.message ?? e)); }
+  }
+  if (m?.photo?.length && !cached) {
+    await db.run(`INSERT INTO banner_files (key, file_id, updated_at) VALUES (:k, :f, (SELECT now FROM v_now))
+      ON CONFLICT (key) DO UPDATE SET file_id = excluded.file_id, updated_at = excluded.updated_at`, { ':k': key, ':f': m.photo[m.photo.length - 1].file_id }).catch(() => {});
+  }
+  if (!m) {
     const rm = screen.keyboard ?? screen.reply_markup;
     m = await api.sendMessage({ chat_id: chatId, text: screen.text, parse_mode: 'HTML', ...(rm ? { reply_markup: rm } : {}) });
   }
-  await db.run(`INSERT INTO bot_widgets (chat_id, message_id, updated_at) VALUES (:c, :m, (SELECT now FROM v_now))
-    ON CONFLICT (chat_id) DO UPDATE SET message_id = excluded.message_id, updated_at = excluded.updated_at`, { ':c': chatId, ':m': m.message_id }).catch(() => {});
+  if (m?.message_id) {
+    await db.run(`INSERT INTO bot_widgets (chat_id, message_id, updated_at) VALUES (:c, :m, (SELECT now FROM v_now))
+      ON CONFLICT (chat_id) DO UPDATE SET message_id = excluded.message_id, updated_at = excluded.updated_at`, { ':c': chatId, ':m': m.message_id }).catch(() => {});
+  }
+  const gone = [...remove, prev?.message_id].filter((x) => x && x !== m?.message_id);
+  await Promise.all(gone.map((id) => api.deleteMessage({ chat_id: chatId, message_id: id }).catch(() => {})));
   return m;
+}
+
+// журнал обработки: что нажали, за сколько ответили, ошибка (последние записи смотрит оператор: ops bot_log)
+export async function logBot(db, row) {
+  await db.run(`INSERT INTO bot_log (user_id, kind, what, ms, error, created_at) VALUES (:u, :k, :w, :ms, :e, (SELECT now FROM v_now))`,
+    { ':u': row.user ?? null, ':k': row.kind, ':w': String(row.what ?? '').slice(0, 100), ':ms': row.ms ?? null, ':e': row.error ? String(row.error).slice(0, 500) : null }).catch(() => {});
 }

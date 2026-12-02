@@ -18,7 +18,7 @@ import { errText } from '../lib/texts.js';
 import { tr, langOf, chatLang } from '../lib/bot_i18n.js';
 import { hasConsent, acceptConsent } from '../lib/consent.js';
 import { wrapApi } from '../lib/tgout.js';
-import { showWidget } from '../lib/widget.js';
+import { showWidget, logBot } from '../lib/widget.js';
 import {
   consentScreen, menuScreen, settingsScreen, howtoScreen, helpScreen, rulesScreen, statsScreen, groupsScreen, supportScreen,
   profileScreen, topScreen, refScreen, bannerUrl,
@@ -75,6 +75,13 @@ async function section(name, uid, lang) {
 }
 
 export default async function (q) {
+  const t0 = Date.now();
+  let error = null;
+  try { await handle(q); } catch (e) { error = e; throw e; }
+  finally { await logBot(db, { user: q.from?.id, kind: 'cb', what: q.data, ms: Date.now() - t0, error: error ? (error.description ?? error.message ?? error) : null }); }
+}
+
+async function handle(q) {
   const data = String(q.data ?? '');
   const [kind, x, y] = data.split(':');
   const uid = await ensureUser(db, q.from, { admin: ADMIN_IDS.includes(Number(q.from?.id)) });

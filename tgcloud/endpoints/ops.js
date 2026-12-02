@@ -130,6 +130,9 @@ export default async function (input, ctx) {
       try { return { ok: await api.setMyProfilePhoto({ photo: { type: 'static', photo: new InputFile(bytes, 'avatar.jpg', { type: 'image/jpeg' }) } }) }; }
       catch (e) { return { error: String(e?.description ?? e?.message ?? e) }; }
     }
+    // журнал нажатий бота: последние записи (что нажали, за сколько ответили, ошибки)
+    case 'bot_log':
+      return { rows: await db.all('SELECT * FROM bot_log ORDER BY id DESC LIMIT :n', { ':n': Math.min(200, Number(input.limit) || 40) }) };
     // вызов метода Bot API (только оператор): проверка возможностей бота, наборы эмодзи и т. п.
     case 'tg': {
       const m = String(input.method ?? '');

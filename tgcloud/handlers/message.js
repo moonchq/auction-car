@@ -12,7 +12,7 @@ import {
   greetScreen, langScreen, consentScreen, menuScreen, settingsScreen, howtoScreen, helpScreen, rulesScreen, statsScreen,
   groupsScreen, supportScreen, profileScreen, topScreen, refScreen, buttonAction,
 } from '../lib/botui.js';
-import { showWidget } from '../lib/widget.js';
+import { showWidget, logBot } from '../lib/widget.js';
 import { saveUserSettings } from '../lib/engine3.js';
 import { ADMIN_IDS, BOT_USERNAME, MINI_APP_URL, SITE_URL } from '../lib/config.js';
 import { deliver, deliveredText, sendFeedback } from '../lib/stars.js';
@@ -22,9 +22,13 @@ const reply = (m, text, extra = {}) => api.sendMessage({
   chat_id: m.chat.id, text, parse_mode: 'HTML', ...(m.message_thread_id ? { message_thread_id: m.message_thread_id } : {}), ...extra,
 });
 // в личке раздел — карточка (прошлая удаляется), в группе — обычное сообщение
-const show = (m, screen, lang = 'en') => (m.chat.type === 'private'
-  ? showWidget(db, api, m.chat.id, screen, lang)
-  : reply(m, screen.text, screen.reply_markup ? { reply_markup: screen.reply_markup } : {}));
+// нажатие кнопки клавиатуры (m._tap) убирается из чата вместе с прошлой карточкой — после новой
+const show = (m, screen, lang = 'en') => {
+  if (m.chat.type !== 'private') return reply(m, screen.text, screen.reply_markup ? { reply_markup: screen.reply_markup } : {});
+  const remove = m._tap ? [m.message_id] : [];
+  m._tap = false;
+  return showWidget(db, api, m.chat.id, screen, lang, { remove });
+};
 
 async function registerGroup(chat) {
   await db.run(
@@ -77,6 +81,15 @@ async function gate(m, uid, lang, { fresh = false } = {}) {
 }
 
 export default async function (m) {
+  const t0 = Date.now();
+  let error = null;
+  try { await handle(m); } catch (e) { error = e; throw e; }
+  finally {
+    if (m?.chat?.type === 'private' && !m.from?.is_bot) await logBot(db, { user: m.from?.id, kind: 'msg', what: m.text ?? (m.successful_payment ? 'payment' : ''), ms: Date.now() - t0, error: error ? (error.description ?? error.message ?? error) : null });
+  }
+}
+
+async function handle(m) {
   if (!m.from || m.from.is_bot) return;
   // оплата звёздами прошла — выдать товар (раньше любых команд)
   if (m.successful_payment) {
@@ -98,6 +111,7 @@ export default async function (m) {
     if (c[2] && c[2].toLowerCase() !== '@' + BOT_USERNAME.toLowerCase()) return;
     cmd = c[1].toLowerCase(); args = (c[3] ?? '').trim();
   } else if (prompt) { cmd = prompt === 'promo' ? 'promo' : 'report'; args = text; }
+  else if (isPrivate && buttonAction(text)) cmd = 'kb:' + buttonAction(text);
   else if (isPrivate && LEGACY[text]) cmd = LEGACY[text];
   else if (/^(ставка|с|bet|b)\s+\d+$/i.test(text)) { cmd = 'bet'; args = text.split(/\s+/)[1]; }
   if (!cmd) return;
@@ -117,7 +131,7 @@ export default async function (m) {
     if (isPrivate && await gate(m, uid, lang, { fresh: cmd === 'start' })) return;
     // кнопка клавиатуры: само нажатие убираем из чата, раздел открываем карточкой
     if (cmd.startsWith('kb:')) {
-      await api.deleteMessage({ chat_id: m.chat.id, message_id: m.message_id }).catch(() => {});
+      m._tap = true;
       cmd = cmd.slice(3);
       if (cmd === 'lang') {
         const next = lang === 'ru' ? 'en' : 'ru';
@@ -209,6 +223,7 @@ export default async function (m) {
     if (!ge) throw e;
     await reply(m, L('error', { e: esc(errText(ge, await settings(db), lang)) }));
   }
+  if (m._tap) await api.deleteMessage({ chat_id: m.chat.id, message_id: m.message_id }).catch(() => {});
   await sync(db, api, InputFile, { roomId: roomTouched, limit: 3 });
 }
 

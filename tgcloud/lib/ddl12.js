@@ -314,3 +314,13 @@ export const MIGRATION_58 = [
      chat_id INTEGER PRIMARY KEY, message_id INTEGER NOT NULL, updated_at INTEGER NOT NULL
    )`,
 ];
+
+// 59: баннеры карточек бота загружаются в Telegram один раз (banner_files: file_id) — дальше карточка
+// приходит мгновенно; bot_log — журнал обработки нажатий (раздел, время ответа, ошибка) для разбора проблем.
+export const MIGRATION_59 = [
+  `CREATE TABLE IF NOT EXISTS banner_files (key TEXT PRIMARY KEY, file_id TEXT NOT NULL, updated_at INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS bot_log (
+     id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, kind TEXT NOT NULL, what TEXT, ms INTEGER, error TEXT, created_at INTEGER NOT NULL
+   )`,
+  `CREATE INDEX IF NOT EXISTS idx_bot_log_t ON bot_log (created_at)`,
+];

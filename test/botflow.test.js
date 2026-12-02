@@ -1,0 +1,57 @@
+// Сценарий бота целиком: настоящие обработчики, поддельный Telegram API (записывает вызовы).
+// /start → язык → согласие → каждая кнопка клавиатуры на обоих языках открывает свою карточку.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+test('бот: онбординг и все кнопки клавиатуры отвечают карточкой', async () => {
+  const calls = []; let mid = 1000;
+  const srv = http.createServer(async (req, res) => {
+    let body = ''; for await (const c of req) body += c;
+    const method = req.url.split('/').pop();
+    let p = {}; try { p = JSON.parse(body); } catch { /* form-data */ }
+    calls.push([method, p]);
+    const msg = { message_id: ++mid, chat: { id: p.chat_id, type: 'private' }, date: 0, ...(method === 'sendPhoto' ? { photo: [{ file_id: 'F' + mid }] } : {}) };
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ ok: true, result: /^(send|edit)/.test(method) ? msg : true }));
+  });
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  Object.assign(process.env, { BOT_TOKEN: '1:test', TELEGRAM_API: `http://127.0.0.1:${srv.address().port}`, DB_PATH: join(mkdtempSync(join(tmpdir(), 'botflow-')), 'db.sqlite') });
+  for (const k of ['HTTPS_PROXY', 'HTTP_PROXY', 'https_proxy', 'http_proxy', 'NODE_USE_ENV_PROXY']) delete process.env[k];
+  const { default: onMessage } = await import('../tgcloud/handlers/message.js');
+  const { default: onCb } = await import('../tgcloud/handlers/callback_query.js');
+  const { db } = await import('sdk');
+  await (await import('../tgcloud/lib/engine.js')).migrate(db);
+  const from = { id: 4242, is_bot: false, first_name: 'T', username: 'tester' }, chat = { id: 4242, type: 'private' };
+  let n = 1;
+  const run = async (f) => { calls.length = 0; await f(); return calls.filter(([m]) => m !== 'answerCallbackQuery'); };
+  const say = (text, extra = {}) => run(() => onMessage({ message_id: ++n, date: 0, chat, from, text, ...extra }));
+  const tap = (data) => run(() => onCb({ id: 'q' + ++n, from, data, message: { message_id: mid, chat, photo: [{}] } }));
+  const caption = (c) => (c.filter(([m]) => m === 'sendPhoto').pop()?.[1].caption ?? '').replace(/<[^>]+>/g, '');
+  const kbOf = (c) => c.find(([, p]) => p.reply_markup?.keyboard)?.[1].reply_markup.keyboard.flat().map((b) => b.text);
+  try {
+    let c = await say('/start');
+    assert.match(caption(c), /Choose your language/, 'сначала выбор языка');
+    c = await tap('lang:ru');
+    assert.equal(c[0][0], 'editMessageMedia', 'выбор языка → карточка согласия на месте');
+    c = await tap('consent');
+    assert.deepEqual(kbOf(c), ['Играть', 'Аукцион', 'Топ', 'Профиль', 'Рефералы', 'Настройки'], 'после согласия — меню на клавиатуре');
+    const expect = { 'Топ': /Самые богатые/, 'Профиль': /Баланс/, 'Рефералы': /Приглашай друзей/, 'Настройки': /Настройки/, 'Как играть?': /Как играть/,
+      'Помощь': /Команды/, 'Правила': /Один игрок/, 'Статистика': /Статистика/, 'Группы': /Группы/, 'Поддержка': /Поддержка/, 'Аукцион': /комната №/ };
+    for (const [t, re] of Object.entries(expect)) {
+      c = await say(t);
+      assert.match(caption(c), re, `кнопка «${t}» открывает свою карточку`);
+      assert.ok(c.some(([m, p]) => m === 'deleteMessage' && p.message_id === n), `нажатие «${t}» убрано из чата`);
+    }
+    c = await say('Промокод');
+    assert.ok(c.some(([m, p]) => m === 'sendMessage' && p.reply_markup?.force_reply), 'промокод — запрос ответа');
+    c = await say('Язык: Русский');
+    assert.equal(kbOf(c)[0], 'Language: English', 'смена языка — клавиатура настроек на новом языке');
+    for (const t of ['Top', 'Profile', 'Referral', 'Statistics', 'Back']) assert.ok(caption(await say(t)), `английская кнопка «${t}»`);
+    c = await tap('top:wins');
+    assert.equal(c[0][0], 'editMessageCaption', 'вкладки топа меняют карточку на месте');
+  } finally { srv.close(); }
+});
