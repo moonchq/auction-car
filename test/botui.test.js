@@ -32,7 +32,7 @@ test('онбординг: английский по умолчанию, выбо
   assert.equal(await hasConsent(db, 5), true);
 });
 
-test('меню и разделы: оба языка, кликабельные ники, только премиум-эмодзи', async () => {
+test('меню и разделы: клавиатура, карточки с баннером, оба языка, кликабельные ники, только премиум-эмодзи', async () => {
   const db = makeDb(); E.dropSettingsCache(); await E.migrate(db);
   for (const [id, u] of [[2, 'alpha'], [3, null]]) await E.ensureUser(db, { id, username: u, first_name: 'P' + id });
   await E.ensureUser(db, { id: 9, username: 'adm' }, { admin: true });
@@ -40,18 +40,26 @@ test('меню и разделы: оба языка, кликабельные н
   for (const lang of ['en', 'ru']) {
     const screens = [
       await UI.menuScreen(db, 2, lang), UI.settingsScreen(lang), UI.howtoScreen(lang), UI.helpScreen(lang), UI.rulesScreen(lang), UI.supportScreen(lang),
-      await UI.statsScreen(db, 2, lang), await UI.groupsScreen(db, lang), await UI.profileScreen(db, 2, lang), await UI.topScreen(db, lang, 'balance'), await UI.refScreen(db, 2, lang),
+      await UI.statsScreen(db, 2, lang), await UI.groupsScreen(db, lang), await UI.profileScreen(db, 2, lang), await UI.topScreen(db, lang, 'balance'),
+      await UI.refScreen(db, 2, lang), UI.consentScreen(lang), UI.langScreen(),
     ];
     for (const s of screens) {
-      assert.ok(s.text && s.reply_markup?.inline_keyboard?.length, 'у экрана есть текст и кнопки');
+      assert.ok(s.text && s.banner, 'у карточки есть текст и баннер');
+      assert.match(UI.widgetParams(s, lang).photo, new RegExp(`/cargoo/w/${s.banner}-(en|ru)\\.jpg$`));
+      const visible = s.text.replace(/<[^>]+>/g, '').replace(/&[a-z]+;/g, '&');
+      assert.ok(visible.length <= 1024, `подпись карточки ${s.banner} — не длиннее 1024 символов (${visible.length})`);
       assert.ok(allEmojiPremium(s.text), 'в тексте только эмодзи из премиум-набора: ' + s.text.slice(0, 40));
-      for (const b of s.reply_markup.inline_keyboard.flat()) assert.ok(allEmojiPremium(b.text), 'кнопка: ' + b.text);
+      const rows = (s.keyboard ?? s.reply_markup)?.keyboard ?? (s.keyboard ?? s.reply_markup)?.inline_keyboard ?? [];
+      for (const b of rows.flat()) assert.ok(allEmojiPremium(b.text), 'кнопка: ' + b.text);
     }
-    const menu = screens[0];
-    assert.deepEqual(menu.reply_markup.inline_keyboard.slice(1).flat().map((b) => b.callback_data), ['m:auction', 'm:top', 'm:profile', 'm:ref', 'm:settings']);
-    const st = screens[1].reply_markup.inline_keyboard.flat().map((b) => b.callback_data);
-    for (const k of ['m:howto', 'm:promo', 'm:help', 'm:rules', 'm:stats', 'm:groups', 'm:support']) assert.ok(st.includes(k), k);
-    assert.match(screens[1].reply_markup.inline_keyboard[0][0].text, lang === 'en' ? /Language: English/ : /Язык: Русский/);
+    // меню и настройки — клавиатура под полем ввода, нажатие узнаётся по подписи на любом языке
+    const kb = screens[0].keyboard.keyboard.flat();
+    assert.ok(kb[0].web_app, 'первая кнопка открывает игру');
+    const acts = kb.slice(1).map((b) => UI.buttonAction(prep('sendMessage', { reply_markup: { keyboard: [[b]] } }).reply_markup.keyboard[0][0].text));
+    assert.deepEqual(acts, ['auction', 'top', 'profile', 'ref', 'settings']);
+    const st = screens[1].keyboard.keyboard.flat().map((b) => UI.buttonAction(b.text));
+    assert.deepEqual(st, ['lang', 'howto', 'promo', 'help', 'rules', 'stats', 'groups', 'support', 'menu']);
+    assert.match(screens[1].keyboard.keyboard[0][0].text, lang === 'en' ? /Language: English/ : /Язык: Русский/);
   }
   const top = await UI.topScreen(db, 'en', 'balance');
   assert.match(top.text, /<a href="https:\/\/t\.me\/alpha">@alpha<\/a>/, 'ник с username — ссылка на t.me');

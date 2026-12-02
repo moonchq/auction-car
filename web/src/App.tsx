@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { Home as HomeIcon, Flag, Gavel, CarFront, UserRound } from 'lucide-react';
 import { call, tg, haptic } from './tg';
 import { Toasts } from './components';
+import { Logo } from './Logo';
 import { Home } from './screens/Home';
 import { Auction } from './screens/Auction';
 import { Race } from './screens/Race';
@@ -99,8 +100,9 @@ export function App() {
   const pop = useCallback(() => setStack((s) => s.slice(0, -1)), []);
   const open = useCallback((id: number) => push({ name: 'player', id }), [push]);
 
-  if (err && !me) return <Splash error={err} />;
-  if (!me) return <Splash />;
+  // экран загрузки — в index.html (вне React): убрать, когда игра готова; ошибку показать на нём же
+  useEffect(() => { if (me) (window as any).__splash?.done?.(); else if (err) (window as any).__splash?.error?.(err); }, [me, err]);
+  if (!me) return null;
   if (me.legal && !me.legal.consent) return <Consent legal={me.legal} lang={me.settings?.lang} reload={reload} />;
 
   const top = stack[stack.length - 1];
@@ -136,7 +138,7 @@ function Consent({ legal, lang, reload }: { legal: any; lang?: string; reload: (
         <button className={lang !== 'ru' ? 'on' : ''} onClick={() => switchLang('en')}>EN</button>
         <button className={lang === 'ru' ? 'on' : ''} onClick={() => switchLang('ru')}>RU</button>
       </div>
-      <div className="splash-logo">carg<span className="w" /><span className="w" /></div>
+      <Logo size={52} />
       <div className="consent-card">
         <div className="h3">{t('Последний шаг')}</div>
         <p className="muted sm">{t('Ознакомься с условиями использования и политикой конфиденциальности бота и Mini App Cargoo. Нажми «Принять», чтобы подтвердить согласие с ними.')}</p>
@@ -148,14 +150,6 @@ function Consent({ legal, lang, reload }: { legal: any; lang?: string; reload: (
   );
 }
 
-function Splash({ error }: { error?: string }) {
-  return (
-    <div className="splash">
-      <div className="splash-logo">carg<span className="w" /><span className="w" /></div>
-      {error ? <div className="splash-err">{error}</div> : <><div className="splash-tag">{t('машины из контейнеров')}</div><div className="splash-road"><i /></div></>}
-    </div>
-  );
-}
 
 function Page({ r }: { r: Route }) {
   switch (r.name) {

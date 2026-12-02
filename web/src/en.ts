@@ -1,7 +1,7 @@
 // en.ts — английский словарь интерфейса (ключ — русская строка из кода).
 export const EN: Record<string, string> = {
   // ---------- добавлено: английский — основной язык ----------
-  'Великобритания': 'United Kingdom',
+  'Великобритания': 'United Kingdom', 'Германия': 'Germany', 'Италия': 'Italy', 'Россия': 'Russia', 'Китай': 'China', 'Франция': 'France', 'Британский контейнер': 'British container',
   'машины из контейнеров': 'cars from containers', 'Погода меняется: {w}': 'Weather changes: {w}', 'Итог': 'Result',
   'Показать · {n}': 'Show · {n}', 'Поиск': 'Search', 'Очистить': 'Clear',
   'Тюнинг {n}': 'Tuning {n}', 'Подсказка': 'Tip', 'Как это работает': 'How it works',

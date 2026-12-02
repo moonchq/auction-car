@@ -18,15 +18,29 @@ import { errText } from '../lib/texts.js';
 import { tr, langOf, chatLang } from '../lib/bot_i18n.js';
 import { hasConsent, acceptConsent } from '../lib/consent.js';
 import { wrapApi } from '../lib/tgout.js';
+import { showWidget } from '../lib/widget.js';
 import {
   consentScreen, menuScreen, settingsScreen, howtoScreen, helpScreen, rulesScreen, statsScreen, groupsScreen, supportScreen,
-  profileScreen, topScreen, refScreen,
+  profileScreen, topScreen, refScreen, bannerUrl,
 } from '../lib/botui.js';
 import { ADMIN_IDS, BOT_USERNAME, MINI_APP_URL } from '../lib/config.js';
 import { invoiceParams } from '../lib/stars.js';
 
 const api = wrapApi(rawApi);
 const answer = (q, text, alert = false) => api.answerCallbackQuery({ callback_query_id: q.id, text, show_alert: alert }).catch(() => {});
+
+// карточка на месте другой: новый баннер и подпись (выбор языка → согласие)
+async function editWidget(q, screen, lang) {
+  const msg = q.message;
+  if (!msg) return;
+  if (msg.photo && screen.banner) {
+    try {
+      await api.editMessageMedia({ chat_id: msg.chat.id, message_id: msg.message_id, media: { type: 'photo', media: bannerUrl(screen.banner, lang), caption: screen.text, parse_mode: 'HTML' }, reply_markup: screen.reply_markup });
+      return;
+    } catch (e) { if (/not modified/i.test(String(e?.description ?? ''))) return; }
+  }
+  return showWidget(db, api, msg.chat.id, screen, lang);
+}
 
 async function editScreen(q, screen) {
   const msg = q.message;
@@ -77,21 +91,23 @@ export default async function (q) {
       lang = x === 'ru' ? 'ru' : 'en';
       await saveUserSettings(db, uid, { lang });
       await answer(q, tr(lang, 'lang_set'));
-      if (y === 's') return editScreen(q, settingsScreen(lang));
-      return editScreen(q, (await hasConsent(db, uid)) ? await menuScreen(db, uid, lang) : consentScreen(lang));
+      if (y === 's') return showWidget(db, api, chat.id, settingsScreen(lang), lang);
+      if (await hasConsent(db, uid)) return showWidget(db, api, chat.id, await menuScreen(db, uid, lang), lang);
+      return editWidget(q, consentScreen(lang), lang);
     }
     if (kind === 'consent') {
       await acceptConsent(db, uid);
       await answer(q, L('consent_ok').replace(/<[^>]+>/g, ''));
+      // карточка согласия уходит, приходит меню с клавиатурой
       const menu = await menuScreen(db, uid, lang);
-      return editScreen(q, { ...menu, text: L('consent_ok') + '\n\n' + menu.text });
+      return showWidget(db, api, chat.id, { ...menu, text: L('consent_ok') + '\n\n' + menu.text }, lang);
     }
     // без согласия с условиями играть нельзя: в личке — показать условия, в группе — подсказка
     if (!(await hasConsent(db, uid))) {
       const pl = await langOf(db, uid);
       if (isGroup) return answer(q, tr(pl, 'need_consent', { bot: BOT_USERNAME }), true);
       await answer(q);
-      return editScreen(q, consentScreen(pl));
+      return editWidget(q, consentScreen(pl), pl);
     }
 
     if (kind === 'm') {
@@ -107,7 +123,7 @@ export default async function (q) {
       } else {
         const s = await section(x, uid, lang);
         await answer(q);
-        if (s) await editScreen(q, s);
+        if (s) await showWidget(db, api, chat.id, s, lang);
       }
     } else if (kind === 'ask') {
       await answer(q);

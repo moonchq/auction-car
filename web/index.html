@@ -1,36 +1,85 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="dark" />
     <title>Cargoo</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Exo+2:ital,wght@1,800&display=block" rel="stylesheet" />
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
-    <!-- экран загрузки: виден сразу, до загрузки скриптов; React заменяет его своим таким же (App.tsx → Splash) -->
+    <!-- Экран загрузки: виден сразу, до скриптов. Слово «carg» заполняется по мере загрузки, вместо «oo» — колёса:
+         чем быстрее идёт заполнение, тем быстрее они крутятся. Когда игра готова (window.__splash.done()), слово
+         дозаполняется рывком, колёса раскручиваются, экран тает. Ошибка — window.__splash.error(текст). -->
     <style>
       html, body { margin: 0; background: #0b0b0d; }
-      .splash { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
-        background: radial-gradient(90% 60% at 50% 42%, #1a1a20, #0b0b0d 70%); color: #f5f5f7; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
-      .splash-logo { display: flex; align-items: flex-end; font-size: 58px; font-weight: 800; letter-spacing: -2px; line-height: 1; }
-      .splash-logo .w { position: relative; width: .62em; height: .62em; margin: 0 0 .03em .05em; border-radius: 50%; box-sizing: border-box;
-        border: .11em solid #ff6a2b; background: conic-gradient(from 0deg, #f5f5f7 0 6deg, transparent 6deg 60deg, #f5f5f7 60deg 66deg, transparent 66deg 120deg,
-          #f5f5f7 120deg 126deg, transparent 126deg 180deg, #f5f5f7 180deg 186deg, transparent 186deg 240deg, #f5f5f7 240deg 246deg, transparent 246deg 300deg, #f5f5f7 300deg 306deg, transparent 306deg);
-        -webkit-mask: radial-gradient(circle, #000 0 18%, transparent 19% 24%, #000 25%); mask: radial-gradient(circle, #000 0 18%, transparent 19% 24%, #000 25%);
-        animation: splash-spin .9s linear infinite; }
-      .splash-logo .w + .w { animation-delay: -.3s; }
-      .splash-tag { font-size: 14px; color: #9a9aa3; letter-spacing: .2px; }
-      .splash-road { width: 160px; height: 4px; border-radius: 2px; background: #28282d; overflow: hidden; }
-      .splash-road i { display: block; width: 40%; height: 100%; border-radius: 2px; background: #ff6a2b; animation: splash-go 1.1s ease-in-out infinite; }
-      .splash-err { max-width: 280px; text-align: center; font-size: 15px; line-height: 1.45; color: #f5f5f7; }
-      @keyframes splash-spin { to { transform: rotate(360deg); } }
-      @keyframes splash-go { 0% { transform: translateX(-100%); } 100% { transform: translateX(250%); } }
-      @media (prefers-reduced-motion: reduce) { .splash-logo .w, .splash-road i { animation: none; } }
+      #splash { position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
+        background: radial-gradient(80% 50% at 50% 46%, #22130b, #0b0b0d 70%); color: #f5f5f7; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        transition: opacity .35s ease, transform .35s ease; }
+      #splash.out { opacity: 0; transform: scale(1.04); pointer-events: none; }
+      .sp-logo { display: flex; align-items: flex-end; gap: .04em; font: italic 800 64px/1 'Exo 2', system-ui, sans-serif; letter-spacing: -1.5px; }
+      .sp-word { position: relative; padding-right: .06em; }
+      .sp-word b { font-weight: inherit; }
+      .sp-word .base { color: #24242a; -webkit-text-stroke: 1px rgba(255, 255, 255, .07); }
+      .sp-word .fill { position: absolute; left: 0; top: 0; color: #f5f5f7; clip-path: inset(-20% calc((1 - var(--p, 0)) * 112% - 12%) -30% -10%);
+        text-shadow: 0 0 18px rgba(255, 106, 43, calc(var(--p, 0) * .45)); }
+      .sp-wheel { width: .8em; height: .8em; margin-bottom: -.02em; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .55)); }
+      .sp-tag { font-size: 14px; color: #8d8d96; letter-spacing: .3px; min-height: 18px; }
+      .sp-err { max-width: 280px; text-align: center; font-size: 15px; line-height: 1.45; color: #f5f5f7; }
     </style>
   </head>
   <body>
-    <div id="root">
-      <div class="splash"><div class="splash-logo">carg<span class="w"></span><span class="w"></span></div><div class="splash-tag">машины из контейнеров</div><div class="splash-road"><i></i></div></div>
+    <div id="splash">
+      <div class="sp-logo"><span class="sp-word"><b class="base">carg</b><b class="fill">carg</b></span><svg class="sp-wheel" viewBox="0 0 100 100"></svg><svg class="sp-wheel" viewBox="0 0 100 100"></svg></div>
+      <div class="sp-tag"></div>
     </div>
+    <div id="root"></div>
+    <script>
+      (function () {
+        var el = document.getElementById('splash'), word = el.querySelector('.sp-word'), tag = el.querySelector('.sp-tag');
+        var lang = 'en'; try { lang = localStorage.getItem('lang') === 'ru' ? 'ru' : 'en'; } catch (e) {}
+        tag.textContent = lang === 'ru' ? 'машины из контейнеров' : 'cars from containers';
+        // колесо: шина с протектором, тормозной диск, неподвижный суппорт, диск с пятью сдвоенными спицами
+        var tread = '', i;
+        for (i = 0; i < 28; i++) tread += '<rect x="48.6" y="1.2" width="2.8" height="5" rx=".8" fill="#2b2b31" transform="rotate(' + (i * 360 / 28) + ' 50 50)"/>';
+        var spokes = '';
+        for (i = 0; i < 5; i++) spokes += '<g transform="rotate(' + (i * 72) + ' 50 50)"><path d="M47.2 42 L45.6 16.5 Q46.6 15.6 48 15.8 L49.4 42 Z" fill="url(#sk)"/><path d="M52.8 42 L54.4 16.5 Q53.4 15.6 52 15.8 L50.6 42 Z" fill="url(#sk)"/></g>';
+        var svg = '<defs><radialGradient id="rim" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#f4f4f8"/><stop offset=".55" stop-color="#a9a9b2"/><stop offset="1" stop-color="#4b4b52"/></radialGradient>' +
+          '<linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fafafc"/><stop offset="1" stop-color="#9c9ca5"/></linearGradient>' +
+          '<radialGradient id="blur" cx="50%" cy="50%" r="50%"><stop offset=".25" stop-color="#c8c8d0" stop-opacity=".0"/><stop offset=".7" stop-color="#c8c8d0" stop-opacity=".55"/><stop offset="1" stop-color="#c8c8d0" stop-opacity="0"/></radialGradient></defs>' +
+          '<g class="rot"><circle cx="50" cy="50" r="49" fill="#141417"/>' + tread + '<circle cx="50" cy="50" r="41" fill="none" stroke="#202025" stroke-width="2"/></g>' +
+          '<circle cx="50" cy="50" r="37.5" fill="url(#rim)"/><circle cx="50" cy="50" r="34.5" fill="#17171b"/>' +
+          '<g class="rot"><circle cx="50" cy="50" r="27" fill="#34343a"/><circle cx="50" cy="50" r="20" fill="#26262b"/></g>' +
+          '<path d="M27.5 36 A26 26 0 0 1 40 25 L43 31 A19 19 0 0 0 33.5 39.5 Z" fill="#ff6a2b"/>' +
+          '<g class="rot">' + spokes + '<circle cx="50" cy="50" r="8.5" fill="#2c2c32"/><circle cx="50" cy="50" r="5" fill="#ff6a2b"/></g>' +
+          '<circle class="blur" cx="50" cy="50" r="34" fill="url(#blur)" opacity="0"/>';
+        var wheels = el.querySelectorAll('.sp-wheel');
+        wheels[0].innerHTML = svg; wheels[1].innerHTML = svg.replace(/id="(rim|sk|blur)"/g, 'id="$1b"').replace(/url\(#(rim|sk|blur)\)/g, 'url(#$1b)');
+        var rots = el.querySelectorAll('.rot'), blurs = el.querySelectorAll('.blur');
+        var p = 0, target = 0.82, rate = 1.1, ang = 0, done = false, failed = false, last = performance.now(), finish = 0;
+        function frame(now) {
+          var dt = Math.min(0.05, (now - last) / 1000); last = now;
+          var prev = p;
+          if (!failed) p += (target - p) * Math.min(1, dt * rate);
+          var v = (p - prev) / (dt || 0.016);           // скорость заполнения
+          var spin = 120 + v * 2600;                     // град/с: быстрее заполнение — быстрее колёса
+          ang = (ang + spin * dt) % 360;
+          for (var k = 0; k < rots.length; k++) rots[k].setAttribute('transform', 'rotate(' + ang + ' 50 50)');
+          var b = Math.max(0, Math.min(0.9, (spin - 500) / 1400));
+          for (k = 0; k < blurs.length; k++) blurs[k].setAttribute('opacity', b.toFixed(2));
+          word.style.setProperty('--p', p.toFixed(4));
+          if (done && p > 0.995 && !finish) { finish = now; }
+          if (finish && now - finish > 220) { el.className = 'out'; setTimeout(function () { el.remove(); }, 380); return; }
+          requestAnimationFrame(frame);
+        }
+        requestAnimationFrame(frame);
+        window.__splash = {
+          done: function () { if (done || failed) return; done = true; target = 1.002; rate = 7; },
+          error: function (msg) { failed = true; tag.className = 'sp-err'; tag.textContent = msg; },
+        };
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -234,17 +234,19 @@ export async function setLevelReward(db, { season, level, track, kind, value }) 
 const SETTING_KEYS = ['lang', 'sound', 'haptics', 'n_auction', 'n_deals', 'n_races'];
 export async function userSettings(db, uid) {
   return (await db.get('SELECT * FROM user_settings WHERE user_id = :u', { ':u': uid }))
-    ?? { user_id: uid, lang: 'en', sound: 1, haptics: 1, n_auction: 1, n_deals: 1, n_races: 1 };
+    ?? { user_id: uid, lang: 'en', sound: 1, haptics: 1, n_auction: 1, n_deals: 1, n_races: 1, lang_chosen: 0 };
 }
 export async function saveUserSettings(db, uid, patch) {
   const cur = await userSettings(db, uid);
   const next = { ...cur };
-  for (const k of SETTING_KEYS) if (k in (patch ?? {})) next[k] = k === 'lang' ? (patch.lang === 'en' ? 'en' : 'ru') : patch[k] ? 1 : 0;
-  await db.run(`INSERT INTO user_settings (user_id, lang, sound, haptics, n_auction, n_deals, n_races) VALUES (:u, :l, :s, :h, :a, :d, :r)
+  for (const k of SETTING_KEYS) if (k in (patch ?? {})) next[k] = k === 'lang' ? (patch.lang === 'ru' ? 'ru' : 'en') : patch[k] ? 1 : 0;
+  // язык, выбранный игроком (в боте или в Mini App), больше не спрашиваем
+  const chosen = 'lang' in (patch ?? {}) ? 1 : (cur.lang_chosen ?? 0);
+  await db.run(`INSERT INTO user_settings (user_id, lang, sound, haptics, n_auction, n_deals, n_races, lang_chosen) VALUES (:u, :l, :s, :h, :a, :d, :r, :c)
     ON CONFLICT (user_id) DO UPDATE SET lang = excluded.lang, sound = excluded.sound, haptics = excluded.haptics,
-      n_auction = excluded.n_auction, n_deals = excluded.n_deals, n_races = excluded.n_races`,
-    { ':u': uid, ':l': next.lang, ':s': next.sound, ':h': next.haptics, ':a': next.n_auction, ':d': next.n_deals, ':r': next.n_races });
-  return next;
+      n_auction = excluded.n_auction, n_deals = excluded.n_deals, n_races = excluded.n_races, lang_chosen = excluded.lang_chosen`,
+    { ':u': uid, ':l': next.lang, ':s': next.sound, ':h': next.haptics, ':a': next.n_auction, ':d': next.n_deals, ':r': next.n_races, ':c': chosen });
+  return { ...next, lang_chosen: chosen };
 }
 
 // ---------- друзья ----------

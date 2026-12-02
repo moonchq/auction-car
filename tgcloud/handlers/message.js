@@ -10,8 +10,10 @@ import { hasConsent, hasLang } from '../lib/consent.js';
 import { wrapApi } from '../lib/tgout.js';
 import {
   greetScreen, langScreen, consentScreen, menuScreen, settingsScreen, howtoScreen, helpScreen, rulesScreen, statsScreen,
-  groupsScreen, supportScreen, profileScreen, topScreen, refScreen,
+  groupsScreen, supportScreen, profileScreen, topScreen, refScreen, buttonAction,
 } from '../lib/botui.js';
+import { showWidget } from '../lib/widget.js';
+import { saveUserSettings } from '../lib/engine3.js';
 import { ADMIN_IDS, BOT_USERNAME, MINI_APP_URL, SITE_URL } from '../lib/config.js';
 import { deliver, deliveredText, sendFeedback } from '../lib/stars.js';
 
@@ -19,7 +21,10 @@ const api = wrapApi(rawApi);
 const reply = (m, text, extra = {}) => api.sendMessage({
   chat_id: m.chat.id, text, parse_mode: 'HTML', ...(m.message_thread_id ? { message_thread_id: m.message_thread_id } : {}), ...extra,
 });
-const show = (m, screen, extra = {}) => reply(m, screen.text, { reply_markup: screen.reply_markup, ...extra });
+// в личке раздел — карточка (прошлая удаляется), в группе — обычное сообщение
+const show = (m, screen, lang = 'en') => (m.chat.type === 'private'
+  ? showWidget(db, api, m.chat.id, screen, lang)
+  : reply(m, screen.text, screen.reply_markup ? { reply_markup: screen.reply_markup } : {}));
 
 async function registerGroup(chat) {
   await db.run(
@@ -62,11 +67,12 @@ async function greet(m) {
 
 // онбординг: без выбранного языка — выбор языка, без согласия — согласие; иначе false (можно играть)
 async function gate(m, uid, lang, { fresh = false } = {}) {
+  const chosen = await hasLang(db, uid);
   const consent = await hasConsent(db, uid);
-  if (consent) return false;
-  if (fresh) await greet(m);
-  if (!(await hasLang(db, uid))) await show(m, langScreen());
-  else await show(m, consentScreen(lang));
+  if (chosen && consent) return false;
+  if (fresh && !consent) await greet(m);
+  if (!chosen) await show(m, langScreen(), 'en');
+  else await show(m, consentScreen(lang), lang);
   return true;
 }
 
@@ -109,18 +115,29 @@ export default async function (m) {
   try {
     // в личке без согласия с условиями — сначала онбординг
     if (isPrivate && await gate(m, uid, lang, { fresh: cmd === 'start' })) return;
+    // кнопка клавиатуры: само нажатие убираем из чата, раздел открываем карточкой
+    if (cmd.startsWith('kb:')) {
+      await api.deleteMessage({ chat_id: m.chat.id, message_id: m.message_id }).catch(() => {});
+      cmd = cmd.slice(3);
+      if (cmd === 'lang') {
+        const next = lang === 'ru' ? 'en' : 'ru';
+        await saveUserSettings(db, uid, { lang: next });
+        await show(m, settingsScreen(next), next);
+        return;
+      }
+    }
     switch (cmd) {
       case 'start': case 'menu':
         if (!isPrivate) break;
-        await show(m, await menuScreen(db, uid, lang));
+        await show(m, await menuScreen(db, uid, lang), lang);
         break;
-      case 'settings': if (isPrivate) await show(m, settingsScreen(lang)); break;
-      case 'help': await show(m, helpScreen(lang)); break;
-      case 'rules': await show(m, rulesScreen(lang)); break;
-      case 'stats': if (isPrivate) await show(m, await statsScreen(db, uid, lang)); break;
-      case 'groups': await show(m, await groupsScreen(db, lang)); break;
-      case 'howto': await show(m, howtoScreen(lang)); break;
-      case 'support': if (isPrivate) await show(m, supportScreen(lang)); break;
+      case 'settings': if (isPrivate) await show(m, settingsScreen(lang), lang); break;
+      case 'help': await show(m, helpScreen(lang), lang); break;
+      case 'rules': await show(m, rulesScreen(lang), lang); break;
+      case 'stats': if (isPrivate) await show(m, await statsScreen(db, uid, lang), lang); break;
+      case 'groups': await show(m, await groupsScreen(db, lang), lang); break;
+      case 'howto': await show(m, howtoScreen(lang), lang); break;
+      case 'support': if (isPrivate) await show(m, supportScreen(lang), lang); break;
       case 'play': case 'auction': case 'аукцион': {
         if (!isPrivate && !isGroup) break;
         const roomId = await joinRoom(db, uid, { ...scope, via: 'bot' });
@@ -153,7 +170,7 @@ export default async function (m) {
         break;
       }
       case 'lang': {
-        if (isPrivate) { await show(m, settingsScreen(lang)); break; }
+        if (isPrivate) { await show(m, settingsScreen(lang), lang); break; }
         if (!isGroup) break;
         if (!(await isChatAdmin(m.chat.id, uid)) && !u.is_admin) { await reply(m, L('stop_admins')); break; }
         const next = args === 'ru' || args === 'en' ? args : lang === 'ru' ? 'en' : 'ru';
@@ -197,9 +214,9 @@ export default async function (m) {
 
 async function personal(m, uid, cmd, args, lang) {
   const L = (k, v) => tr(lang, k, v);
-  if (cmd === 'profile') return show(m, await profileScreen(db, uid, lang));
-  if (cmd === 'top') return show(m, await topScreen(db, lang));
-  if (cmd === 'ref' || cmd === 'friends' || cmd === 'referral') return show(m, await refScreen(db, uid, lang));
+  if (cmd === 'profile') return show(m, await profileScreen(db, uid, lang), lang);
+  if (cmd === 'top') return show(m, await topScreen(db, lang), lang);
+  if (cmd === 'ref' || cmd === 'friends' || cmd === 'referral') return show(m, await refScreen(db, uid, lang), lang);
   // гараж и магазин — в Mini App
   if (cmd === 'garage' || cmd === 'shop') {
     return reply(m, cmd === 'garage' ? L('b_garage') : '🛒', { reply_markup: { inline_keyboard: [[{ text: L('b_open'), web_app: { url: MINI_APP_URL + '#' + cmd }, style: 'primary' }]] } });

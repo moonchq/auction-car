@@ -303,3 +303,14 @@ export const MIGRATION_57 = [
    )`,
   "ALTER TABLE groups ADD COLUMN lang TEXT NOT NULL DEFAULT 'en'",
 ];
+
+// 58: основной язык — английский. Язык, сохранённый раньше по умолчанию, не был выбором игрока:
+// всем ставится английский, lang_chosen = 0 — бот один раз предложит выбрать язык (выбор ставит lang_chosen = 1).
+// bot_widgets — последняя карточка раздела в чате с ботом: при открытии нового раздела она удаляется.
+export const MIGRATION_58 = [
+  'ALTER TABLE user_settings ADD COLUMN lang_chosen INTEGER NOT NULL DEFAULT 0',
+  "UPDATE user_settings SET lang = 'en', lang_chosen = 0",
+  `CREATE TABLE IF NOT EXISTS bot_widgets (
+     chat_id INTEGER PRIMARY KEY, message_id INTEGER NOT NULL, updated_at INTEGER NOT NULL
+   )`,
+];

@@ -13,5 +13,5 @@ export async function acceptConsent(db, uid) {
 }
 // выбрал ли игрок язык (в боте или в Mini App)
 export async function hasLang(db, uid) {
-  return !!(await db.get('SELECT 1 AS x FROM user_settings WHERE user_id = :u', { ':u': uid }).catch(() => null));
+  return !!(await db.get('SELECT 1 AS x FROM user_settings WHERE user_id = :u AND lang_chosen = 1', { ':u': uid }).catch(() => null));
 }

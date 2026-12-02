@@ -136,7 +136,7 @@ export async function catalogView(db) {
 }
 
 // ---------- тексты для бота ----------
-import { tr, rarityName } from './bot_i18n.js';
+import { tr, rarityName, nameL } from './bot_i18n.js';
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 export { esc };
 
@@ -154,7 +154,7 @@ export const carNo = (c) => '№' + String(c?.code ?? c?.id ?? 0).padStart(3, '0
 export function carCardText(c, { sale = null, autoSold = null, lang = 'en' } = {}) {
   const r = RARITY[c.rarity] ?? RARITY.common;
   const L = (k, v) => tr(lang, k, v);
-  let t = `${r.icon} <b>${esc(c.name)}</b> · ${carNo(c)}${c.exclusive ? L('car_exclusive') : ''}\n<i>${rarityName(lang, c.rarity)}${c.country ? ' · ' + esc(c.country) : ''}</i>\n\n`;
+  let t = `${r.icon} <b>${esc(c.name)}</b> · ${carNo(c)}${c.exclusive ? L('car_exclusive') : ''}\n<i>${rarityName(lang, c.rarity)}${c.country ? ' · ' + esc(nameL(lang, c.country)) : ''}</i>\n\n`;
   t += L('car_speed', { v: c.max_speed, a: (c.accel_x100 / 100).toFixed(1) }) + '\n';
   t += L('car_power', { p: c.power, h: c.handling, r: c.reliability }) + '\n';
   t += L('car_price', { m: money(c.price) });
@@ -172,14 +172,14 @@ export function roomText(v, { group = false, lang = 'en' } = {}) {
   const ch = a.chances;
   const chanceLine = `🩶 ${ch.common}% · 💙 ${ch.rare}% · 💜 ${ch.epic}% · 💛 ${ch.mythic}%${ch.mystic ? ` · ❤️‍🔥 ${ch.mystic}%` : ''}`;
   if (a.status === 'active') {
-    let t = head + `\n🎁 <b>${esc(c.name)}</b>\n${chanceLine}\n\n`;
+    let t = head + `\n🎁 <b>${esc(nameL(lang, c.name))}</b>\n${chanceLine}\n\n`;
     t += (a.leader ? L('room_bid', { m: money(a.current), nick: nick(a.leader) }) : L('room_start', { m: money(a.current) })) + '\n';
     t += L('room_left', { s: a.left, m: money(a.min_bid) }) + '\n';
     if (a.bids.length > 1) t += '\n' + a.bids.slice(1, 4).map((b) => `· ${nick(b)} — ${money(b.amount)}`).join('\n') + '\n';
     t += '\n' + (group ? L('room_hint_group') : L('room_hint', { k: v.kick_after }));
     return t;
   }
-  let t = head + `\n🎁 ${esc(c.name)} — `;
+  let t = head + `\n🎁 ${esc(nameL(lang, c.name))} — `;
   const carLine = (key) => { const r = RARITY[a.car.rarity] ?? RARITY.common; return L(key, { icon: r.icon, car: esc(a.car.name), rarity: rarityName(lang, a.car.rarity), price: money(a.car.price), nick: nick(a.leader), m: money(a.current) }); };
   if (a.status === 'won' && a.car) t += '\n' + carLine('room_sold') + '\n';
   else if (a.status === 'no_bids') { t += L('room_nobids') + '\n'; if (a.car) t += carLine('room_nobids_car') + '\n'; }
