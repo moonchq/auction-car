@@ -363,3 +363,15 @@ export const MIGRATION_62 = [
   "UPDATE star_products SET stars = 59 WHERE id = 'bpdx'",
   ...catalogSync({ specs: true, band: true }),
 ];
+
+// 63: живые торги без внешнего таймера. На платформе нет cron, поэтому после нажатия в боте обработчик ещё ~24 с
+// «ведёт» комнаты (lib/driver.js): обновляет таймер, закрывает торги и сразу запускает следующий контейнер.
+// Чтобы закрытие всегда попадало в это окно, торги идут 20 с (поздняя ставка продлевает до 10 с), пауза между
+// контейнерами — 3 с. room_driver — аренда: ведёт один, самый свежий обработчик.
+export const MIGRATION_63 = [
+  `CREATE TABLE IF NOT EXISTS room_driver (k INTEGER PRIMARY KEY CHECK (k = 1), token TEXT NOT NULL, chat_id INTEGER, until INTEGER NOT NULL)`,
+  // сколько миллисекунд обработчик может вести комнаты (0 — выключено); выключается сам, если нажатия начинают ждать
+  "INSERT OR IGNORE INTO settings (k, v) VALUES ('driver_ms', 23000)",
+  "UPDATE settings SET v = 20 WHERE k = 'auction_timer_s'",
+  "UPDATE settings SET v = 3 WHERE k = 'next_delay_s'",
+];

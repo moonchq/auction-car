@@ -134,7 +134,7 @@ export default async function (input, ctx) {
     // каталог как в Mini App: контейнеры с шансами, машины с контейнерами (только чтение)
     case 'catalog':
       return { b64: b64json(await catalogView(db)) };
-    // журнал нажатий бота: последние записи (что нажали, за сколько ответили, ошибки)
+    // проверка: может ли обработчик ждать (таймеры платформы) — служебное
     case 'bot_log':
       return { rows: await db.all('SELECT * FROM bot_log ORDER BY id DESC LIMIT :n', { ':n': Math.min(200, Number(input.limit) || 40) }) };
     // вызов метода Bot API (только оператор): проверка возможностей бота, наборы эмодзи и т. п.

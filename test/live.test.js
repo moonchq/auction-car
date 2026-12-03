@@ -78,3 +78,30 @@ test('марки вымышленные: в каталоге нет реальн
 test('base64 картинок декодируется без atob', () => {
   assert.deepEqual([...b64('data:image/png;base64,iVBORw0KGgo=')], [137, 80, 78, 71, 13, 10, 26, 10]);
 });
+
+test('ведущий: без нажатий торги закрываются сами и стартует новый контейнер; выключатель driver_ms', async () => {
+  const { drive, guardLag } = await import('../tgcloud/lib/driver.js');
+  const st = await E.settings(db, { fresh: true });
+  assert.equal(st.auction_timer_s, 20, 'торги 20 с — закрытие попадает в окно ведущего');
+  assert.equal(st.next_delay_s, 3);
+  const room = await E.joinRoom(db, 2, { via: 'bot' });
+  await postRoom(db, api, InputFile, room, 2, { userId: 2 });
+  await E.bid(db, 2, room, { raise: 500, opId: 'x' + ++seq });
+  const first = (await roomView(db, room)).auction.id;
+  assert.equal(await drive(db, api, InputFile, {}), 0, 'в Node (свой сервер, тесты) ведущий не нужен');
+  await tick(21);
+  assert.ok(await drive(db, api, InputFile, { force: true, stepMs: 2, budgetMs: 40, chatId: 2 }) > 0);
+  assert.equal((await roomView(db, room)).auction.status, 'won', 'торги закрыты без нажатий');
+  await tick(3);
+  await drive(db, api, InputFile, { force: true, stepMs: 2, budgetMs: 40, chatId: 2 });
+  const v = await roomView(db, room);
+  assert.notEqual(v.auction.id, first, 'новый контейнер стартовал сам');
+  assert.equal(v.auction.status, 'active');
+  assert.ok(v.auction.prev, 'итог прошлого лота в карточке');
+  // нажатие пришло с опозданием, пока этот чат вёл торги, — ведущий выключается
+  await db.run('UPDATE room_driver SET until = (SELECT now FROM v_now)');
+  await guardLag(db, 2, clock - 10);
+  E.dropSettingsCache();
+  assert.equal((await E.settings(db, { fresh: true })).driver_ms, 0);
+  assert.equal(await drive(db, api, InputFile, { force: true, stepMs: 2, budgetMs: 40 }), 0);
+});

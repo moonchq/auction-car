@@ -16,7 +16,9 @@ export function mainKeyboard(lang) {
   const b = (k) => ({ text: tr(lang, k) });
   return {
     keyboard: [
-      [{ text: tr(lang, 'b_play'), web_app: { url: MINI_APP_URL }, style: 'primary' }],
+      // не web_app: Mini App с кнопки клавиатуры открывается без initData (без входа) — кнопка присылает карточку
+      // с инлайн-кнопкой запуска, оттуда игра открывается как надо
+      [{ text: tr(lang, 'b_play'), style: 'primary' }],
       [b('b_auction'), b('b_top')],
       [b('b_profile'), b('b_ref')],
       [b('b_settings')],
@@ -40,7 +42,7 @@ export function settingsKeyboard(lang) {
 // подпись кнопки клавиатуры (без эмодзи — у кнопок он иконкой) → раздел; оба языка
 const plainText = (s) => String(s ?? '').replace(/\p{Extended_Pictographic}|️|‍|[\u{1F1E6}-\u{1F1FF}]/gu, '').trim().toLowerCase();
 const KEYS = { b_auction: 'auction', b_top: 'top', b_profile: 'profile', b_ref: 'ref', b_settings: 'settings', b_lang: 'lang', b_howto: 'howto',
-  b_promo: 'promo', b_help: 'help', b_rules: 'rules', b_stats: 'stats', b_groups: 'groups', b_support: 'support', b_back: 'menu', b_play: 'menu' };
+  b_promo: 'promo', b_help: 'help', b_rules: 'rules', b_stats: 'stats', b_groups: 'groups', b_support: 'support', b_back: 'menu', b_play: 'app' };
 const BUTTONS = new Map();
 for (const l of ['en', 'ru']) for (const [k, v] of Object.entries(KEYS)) BUTTONS.set(plainText(tr(l, k)), v);
 export const buttonAction = (text) => BUTTONS.get(plainText(text)) ?? null;
@@ -79,6 +81,7 @@ export function settingsScreen(lang) {
 }
 const card = (banner, lang, key, vars = {}, rows = []) => ({ banner, text: tr(lang, key, vars), reply_markup: inline(rows) });
 export const howtoScreen = (lang) => card('howto', lang, 'howto', {}, [[{ ...app(lang, '', 'b_play'), style: 'primary' }]]);
+export const playScreen = (lang) => card('menu', lang, 'play_card', {}, [[{ ...app(lang, '', 'b_play_open'), style: 'primary' }]]);
 export const helpScreen = (lang) => card('help', lang, 'help');
 export const rulesScreen = (lang) => card('rules', lang, 'rules', { terms: termsUrl(lang), privacy: privacyUrl(lang) },
   [[{ text: tr(lang, 'b_terms'), url: termsUrl(lang) }, { text: tr(lang, 'b_privacy'), url: privacyUrl(lang) }]]);

@@ -10,9 +10,10 @@ import { hasConsent, hasLang } from '../lib/consent.js';
 import { wrapApi } from '../lib/tgout.js';
 import {
   greetScreen, langScreen, consentScreen, menuScreen, settingsScreen, howtoScreen, helpScreen, rulesScreen, statsScreen,
-  groupsScreen, supportScreen, profileScreen, topScreen, refScreen, buttonAction,
+  groupsScreen, supportScreen, profileScreen, topScreen, refScreen, playScreen, buttonAction,
 } from '../lib/botui.js';
 import { showWidget, logBot } from '../lib/widget.js';
+import { drive, guardLag } from '../lib/driver.js';
 import { saveUserSettings } from '../lib/engine3.js';
 import { ADMIN_IDS, BOT_USERNAME, MINI_APP_URL, SITE_URL } from '../lib/config.js';
 import { deliver, deliveredText, sendFeedback } from '../lib/stars.js';
@@ -83,10 +84,13 @@ async function gate(m, uid, lang, { fresh = false } = {}) {
 export default async function (m) {
   const t0 = Date.now();
   let error = null;
+  await guardLag(db, m?.chat?.id, m?.date);
   try { await handle(m); } catch (e) { error = e; throw e; }
   finally {
     if (m?.chat?.type === 'private' && !m.from?.is_bot) await logBot(db, { user: m.from?.id, kind: 'msg', what: m.text ?? (m.successful_payment ? 'payment' : ''), ms: Date.now() - t0, error: error ? (error.description ?? error.message ?? error) : null });
   }
+  // ответ уже отправлен — ещё немного «ведём» торги, чтобы таймер шёл и новый контейнер стартовал сам
+  if (m?.from && !m.from.is_bot) await drive(db, api, InputFile, { startedAt: t0, chatId: m.chat?.id ?? null }).catch((e) => console.warn('drive', String(e?.message ?? e)));
 }
 
 async function handle(m) {
@@ -151,6 +155,7 @@ async function handle(m) {
       case 'stats': if (isPrivate) await show(m, await statsScreen(db, uid, lang), lang); break;
       case 'groups': await show(m, await groupsScreen(db, lang), lang); break;
       case 'howto': await show(m, howtoScreen(lang), lang); break;
+      case 'app': if (isPrivate) await show(m, playScreen(lang), lang); break;
       case 'support': if (isPrivate) await show(m, supportScreen(lang), lang); break;
       case 'play': case 'auction': case 'аукцион': {
         if (!isPrivate && !isGroup) break;

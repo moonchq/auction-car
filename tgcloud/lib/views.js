@@ -46,6 +46,15 @@ export async function roomView(db, roomId, uid = null) {
       ends_at: a.ends_at, left: Math.max(0, a.ends_at - t), min_bid: Math.max(st.min_bid ?? 0, a.current_bid + st.bet_step), extend: st.bid_extend_s ?? null, bids, car,
       chances: await chances(db, a.container_id, a.initial_bid),
     };
+    // идут новые торги — итог прошлого лота строкой в карточке (пауза между контейнерами короткая)
+    if (a.status === 'active') {
+      const p = await db.get(`SELECT id, status, current_bid, car_id, leader_id FROM auctions WHERE room_id = :r AND id < :a ORDER BY id DESC LIMIT 1`, { ':r': roomId, ':a': a.id });
+      if (p?.status === 'won' && p.car_id) {
+        const pc = await db.get('SELECT name, rarity FROM cars WHERE id = :c', { ':c': p.car_id });
+        const pl = await db.get(`SELECT ${USER_COLS} FROM users WHERE id = :u`, { ':u': p.leader_id });
+        if (pc && pl) auction.prev = { amount: p.current_bid, car: pc, leader: pl };
+      }
+    }
   }
   const me = uid ? members.find((m) => m.id === uid) : null;
   // выкинут за пропуски (и ещё не вернулся)

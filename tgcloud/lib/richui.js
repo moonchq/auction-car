@@ -40,31 +40,41 @@ const pct = (pm, lang) => { const v = (Number(pm) || 0) / 10; const s = Number.i
 const ICON = { common: '🩶', rare: '💙', epic: '💜', mythic: '💛', mystic: '❤️‍🔥' };
 
 // ---------- комната аукциона ----------
+// таблица «ключ — значение» без заголовка
+const kv = (rows) => '<table compact>' + rows.map(([k, v]) => `<tr><td>${k}</td><td align="right">${v}</td></tr>`).join('') + '</table>';
+const mmss = (s) => { const x = Math.max(0, Math.floor(s)); return `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`; };
+
+// Живая карточка комнаты (как макет): картинка, «АУКЦИОН #N · LIVE», контейнер и игроки, крупная текущая ставка,
+// лидер, следующая ставка и таймер; шансы спрятаны в раскрывающийся блок.
 export function roomRich(v, { group = false, lang = 'en', imageUrl = null } = {}) {
   const L = (k, x) => tr(lang, k, x);
   const a = v.auction;
-  let h = img(imageUrl) + `<h3>🔥 ${L('rr_title', { n: v.number })}</h3>`;
-  if (!a) return h + `<p>👥 ${v.count}/${v.max} · ${L('rr_wait')}</p>`;
+  const players = `👥 ${String(v.count).padStart(2, '0')}/${v.max}`;
+  let h = img(imageUrl);
+  if (!a) return h + `<h3>🔥 ${L('rr_title', { n: v.number })}</h3><p>${players} · ${L('rr_wait')}</p>`;
   const c = a.container;
-  h += `<p>👥 ${v.count}/${v.max} · 🎁 <b>${esc(nameL(lang, c.name))}</b></p>`;
-  if (a.status === 'active') {
+  const live = a.status === 'active';
+  h += `<h3>🔥 ${L('rr_title', { n: v.number })} · <mark>${live ? 'LIVE' : L('rr_done')}</mark></h3>`;
+  h += `<p>🎁 <b>${esc(nameL(lang, c.name))}</b> · ${players}</p><hr/>`;
+  if (live) {
     const rows = [[L('rr_rarity'), L('rr_chance')], ...['common', 'rare', 'epic', 'mythic', 'mystic'].filter((r) => a.chances[r] > 0)
       .map((r) => [`${ICON[r]} ${rarityName(lang, r)}`, `<b>${pct(a.chances[r], lang)}</b>`])];
-    h += table(rows, ['left', 'right']);
-    h += '<blockquote>' + (a.leader
-      ? [L('rr_bid', { m: money(a.current) }), L('rr_leader', { nick: nick(a.leader) }), L('rr_left', { s: a.left }), L('rr_next', { m: money(a.min_bid) })]
-      : [L('rr_start', { m: money(a.current) }), L('rr_first'), L('rr_left', { s: a.left })]).join('<br>') + '</blockquote>';
+    h += `<details><summary>🎯 ${L('rr_chances')}</summary>${table(rows, ['left', 'right'])}</details>`;
+    h += `<p><i>${L(a.leader ? 'rr_current' : 'rr_start_label')}</i></p><h2>${money(a.current)}</h2>`;
+    h += a.leader ? `<p>👑 ${nick(a.leader)} · <mark>${L('rr_leader_badge')}</mark></p>` : `<p>${L('rr_first')}</p>`;
+    h += kv([[L('rr_next_label'), `<b>${money(a.min_bid)}</b>`], [`⏳ ${L('rr_ends')}`, `<b>${mmss(a.left)}</b>`]]);
     if (a.bids.length > 1) h += `<details><summary>${L('rr_bids', { n: a.bids_count ?? a.bids.length })}</summary><ul>${a.bids.slice(0, 6).map((b) => `<li>${nick(b)} — <b>${money(b.amount)}</b></li>`).join('')}</ul></details>`;
-    h += `<footer>${group ? L('rr_hint_group') : L('rr_hint', { k: v.kick_after })}</footer>`;
+    if (a.prev) h += `<p><i>${L('rr_prev', { icon: (RARITY[a.prev.car.rarity] ?? RARITY.common).icon, car: esc(a.prev.car.name), m: money(a.prev.amount), nick: nick(a.prev.leader) })}</i></p>`;
+    h += `<hr/><footer>${group ? L('rr_hint_group') : L('rr_hint', { k: v.kick_after })}</footer>`;
     return h;
   }
   if (a.car) {
     const r = RARITY[a.car.rarity] ?? RARITY.common;
-    h += '<blockquote>' + (a.status === 'won'
-      ? [L('rr_sold', { nick: nick(a.leader), m: money(a.current) }), `${r.icon} <b>${esc(a.car.name)}</b>`, L('rr_value', { rarity: rarityName(lang, a.car.rarity), m: money(a.car.price) })]
-      : [L('rr_nobids'), `${r.icon} <b>${esc(a.car.name)}</b>`, L('rr_value', { rarity: rarityName(lang, a.car.rarity), m: money(a.car.price) })]).join('<br>') + '</blockquote>';
-  } else h += `<blockquote>${a.status === 'no_bids' ? L('rr_nobids') : L('room_cancel').replace(/<[^>]+>/g, '')}</blockquote>`;
-  h += `<p>${v.status === 'open' ? L('room_next', { s: Math.max(0, v.next_at - v.now) }) : L('room_closed')}</p>`;
+    if (a.status === 'won') h += `<p><i>${L('rr_won_label')}</i></p><h2>${money(a.current)}</h2><p>👑 ${nick(a.leader)} · <mark>${L('rr_winner_badge')}</mark></p>`;
+    else h += `<p>${L('rr_nobids')}</p>`;
+    h += `<blockquote>${r.icon} <b>${esc(a.car.name)}</b><br>${L('rr_value', { rarity: rarityName(lang, a.car.rarity), m: money(a.car.price) })}</blockquote>`;
+  } else h += `<p>${a.status === 'no_bids' ? L('rr_nobids') : L('room_cancel').replace(/<[^>]+>/g, '')}</p>`;
+  h += `<hr/><footer>${v.status === 'open' ? L('room_next', { s: Math.max(0, v.next_at - v.now) }).replace(/<\/?b>/g, '') : L('room_closed')}</footer>`;
   return h;
 }
 

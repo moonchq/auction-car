@@ -19,6 +19,7 @@ import { tr, langOf, chatLang } from '../lib/bot_i18n.js';
 import { hasConsent, acceptConsent } from '../lib/consent.js';
 import { wrapApi } from '../lib/tgout.js';
 import { showWidget, logBot } from '../lib/widget.js';
+import { drive, guardLag } from '../lib/driver.js';
 import { cardHtml, carRich } from '../lib/richui.js';
 import {
   consentScreen, menuScreen, settingsScreen, howtoScreen, helpScreen, rulesScreen, statsScreen, groupsScreen, supportScreen,
@@ -28,7 +29,9 @@ import { ADMIN_IDS, BOT_USERNAME, MINI_APP_URL } from '../lib/config.js';
 import { invoiceParams } from '../lib/stars.js';
 
 const api = wrapApi(rawApi);
-const answer = (q, text, alert = false) => api.answerCallbackQuery({ callback_query_id: q.id, text, show_alert: alert }).catch(() => {});
+// «query is too old» — нажатие ждало дольше ~15 с: если в это время этот же чат «вёл» торги, ведущего выключаем
+const answer = (q, text, alert = false) => api.answerCallbackQuery({ callback_query_id: q.id, text, show_alert: alert })
+  .catch((e) => { if (/too old/i.test(String(e?.description ?? e?.message ?? e))) return guardLag(db, q.message?.chat?.id ?? q.from?.id, 1); });
 
 // карточка на месте другой: новый баннер и подпись (выбор языка → согласие)
 async function editWidget(q, screen, lang) {
@@ -88,6 +91,8 @@ export default async function (q) {
   let error = null;
   try { await handle(q); } catch (e) { error = e; throw e; }
   finally { await logBot(db, { user: q.from?.id, kind: 'cb', what: q.data, ms: Date.now() - t0, error: error ? (error.description ?? error.message ?? error) : null }); }
+  // ответ уже отправлен — ещё немного «ведём» торги, чтобы таймер шёл и новый контейнер стартовал сам
+  await drive(db, api, InputFile, { startedAt: t0, chatId: q.message?.chat?.id ?? q.from?.id ?? null }).catch((e) => console.warn('drive', String(e?.message ?? e)));
 }
 
 async function handle(q) {

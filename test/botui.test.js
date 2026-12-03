@@ -54,9 +54,9 @@ test('меню и разделы: клавиатура, карточки с ба
     }
     // меню и настройки — клавиатура под полем ввода, нажатие узнаётся по подписи на любом языке
     const kb = screens[0].keyboard.keyboard.flat();
-    assert.ok(kb[0].web_app, 'первая кнопка открывает игру');
-    const acts = kb.slice(1).map((b) => UI.buttonAction(prep('sendMessage', { reply_markup: { keyboard: [[b]] } }).reply_markup.keyboard[0][0].text));
-    assert.deepEqual(acts, ['auction', 'top', 'profile', 'ref', 'settings']);
+    assert.ok(!kb[0].web_app, 'с кнопки клавиатуры Mini App открылся бы без входа — кнопка присылает карточку с запуском');
+    const acts = kb.map((b) => UI.buttonAction(prep('sendMessage', { reply_markup: { keyboard: [[b]] } }).reply_markup.keyboard[0][0].text));
+    assert.deepEqual(acts, ['app', 'auction', 'top', 'profile', 'ref', 'settings']);
     const st = screens[1].keyboard.keyboard.flat().map((b) => UI.buttonAction(b.text));
     assert.deepEqual(st, ['lang', 'howto', 'promo', 'help', 'rules', 'stats', 'groups', 'support', 'menu']);
     assert.match(screens[1].keyboard.keyboard[0][0].text, lang === 'en' ? /Language: English/ : /Язык: Русский/);

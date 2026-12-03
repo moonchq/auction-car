@@ -39,13 +39,13 @@ test('аукцион: залог, возврат перебитому, позд�
   await assert.rejects(E.bid(db, 2, room, { amount: a.initial_bid, opId: op() }), { code: 'BID_TOO_LOW' });
   await E.bid(db, 2, room, { amount: a.initial_bid + 2500, opId: op() });
   assert.equal(await bal(2), 75_000 - a.initial_bid - 2500);
-  await tick(20);
+  await tick(10);
   await E.bid(db, 3, room, { raise: 5000, opId: op() });
   assert.equal(await bal(2), 75_000, 'перебитому вернули залог');
   assert.equal(await bal(3), 75_000 - a.initial_bid - 7500);
   await E.bid(db, 3, room, { raise: 2500, opId: op() }); // лидер повышает — доплачивает разницу
   assert.equal(await bal(3), 75_000 - a.initial_bid - 10000);
-  // торги 30 с от старта; ставка за 5 с до конца продлевает их до 10 с (bid_extend_s), раньше — не меняет
+  // торги 20 с от старта; ставка за 5 с до конца продлевает их до 10 с (bid_extend_s), раньше — не меняет
   assert.equal((await active(room)).ends_at, a.ends_at, 'ставки за 10 с до конца и раньше не двигают конец');
   await tick(5);
   await E.bid(db, 3, room, { raise: 2500, opId: op() });
