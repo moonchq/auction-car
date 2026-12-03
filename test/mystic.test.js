@@ -87,17 +87,18 @@ test('цена контейнера в своей вилке (не выше $24 
   for (const c of [1, 2, 3, 4, 6, 7, 8, 9]) {
     const ct = await db.get('SELECT c.price, m.min_price, m.max_price, m.t_top_pm FROM containers c JOIN container_meta m ON m.container_id = c.id WHERE c.id = :c', { ':c': c });
     assert.ok(ct.min_price <= ct.price && ct.price <= ct.max_price && ct.max_price <= CONTAINER_MAX, `контейнер ${c}: ${ct.min_price} ≤ ${ct.price} ≤ ${ct.max_price}`);
-    // контейнер — честная сделка: при стартовой цене средняя машина из него стоит столько же (±10%, баланс миграции 62)
+    // при стартовой цене средняя машина из контейнера не дешевле его и не дороже на 15% (шансы редких и эпических
+    // подняты 03.12.2026 — небольшой перевес в пользу игрока, торги поднимают цену дальше)
     const cars = containerCars(c);
     const ev = expectedValue(cars, tOf(ct.price, ct.min_price, ct.max_price, ct.t_top_pm / 1000));
-    assert.ok(Math.abs(ev - ct.price) <= ct.price * 0.1, `контейнер ${c}: цена ${ct.price} ≈ средней машине ${Math.round(ev)}`);
+    assert.ok(ev >= ct.price && ev <= ct.price * 1.15, `контейнер ${c}: цена ${ct.price}, средняя машина ${Math.round(ev)}`);
     const lo = await E.chances(db, c, ct.min_price), hi = await E.chances(db, c, ct.max_price);
     const myst = cars.some((x) => x.rarity === 'mystic') ? 1 : 0; // мистическая — 1 из 1000, если она есть в контейнере
     assert.equal(lo.mystic, myst); assert.equal(hi.mystic, myst);
     assert.equal(['common', 'rare', 'epic', 'mythic', 'mystic'].reduce((s2, r) => s2 + lo[r], 0), 1000);
     assert.ok(hi.common < lo.common && hi.epic >= lo.epic, `контейнер ${c}: дороже — выше шанс редких`);
     // шанс редкой растёт к верху вилки; tTop (миграция 62) ослабляет рост у части контейнеров
-    if (lo.rare) { assert.equal(lo.rare, 40); assert.ok(hi.rare > 40 && hi.rare <= 120); if (ct.t_top_pm === 1000) assert.equal(hi.rare, 120); }
+    if (lo.rare) { assert.equal(lo.rare, 50); assert.ok(hi.rare > 50 && hi.rare <= 140); if (ct.t_top_pm === 1000) assert.equal(hi.rare, 140); }
   }
 });
 

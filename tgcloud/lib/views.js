@@ -163,27 +163,35 @@ export function carCardText(c, { sale = null, autoSold = null, lang = 'en' } = {
   return t;
 }
 
+// шанс из тысячных → проценты: 907 → «90,7%», 1 → «0,1%» (через запятую по-русски, через точку по-английски)
+const pct = (pm, lang) => {
+  const v = (Number(pm) || 0) / 10;
+  const str = Number.isInteger(v) ? String(v) : v.toFixed(1);
+  return (lang === 'ru' ? str.replace('.', ',') : str) + '%';
+};
+
+// живое сообщение комнаты — карточка: шапка, контейнер с шансами, торги, последние ставки, подсказка
 export function roomText(v, { group = false, lang = 'en' } = {}) {
   const L = (k, x) => tr(lang, k, x);
   const a = v.auction;
-  const head = L('room_head', { n: v.number, count: v.count, max: v.max }) + '\n';
-  if (!a) return head + '\n' + L('room_wait');
-  const c = a.container;
-  const ch = a.chances;
-  const chanceLine = `🩶 ${ch.common}% · 💙 ${ch.rare}% · 💜 ${ch.epic}% · 💛 ${ch.mythic}%${ch.mystic ? ` · ❤️‍🔥 ${ch.mystic}%` : ''}`;
+  const head = L('room_head', { n: v.number, count: v.count, max: v.max });
+  if (!a) return head + '\n\n' + L('room_wait');
+  const c = a.container, ch = a.chances;
+  const chances = [['common', '🩶'], ['rare', '💙'], ['epic', '💜'], ['mythic', '💛'], ['mystic', '❤️‍🔥']]
+    .filter(([r]) => ch[r] > 0).map(([r, icon]) => `${icon} ${pct(ch[r], lang)}`).join('  ');
+  let t = head + '\n\n' + L('room_box', { name: esc(nameL(lang, c.name)), chances });
   if (a.status === 'active') {
-    let t = head + `\n🎁 <b>${esc(nameL(lang, c.name))}</b>\n${chanceLine}\n\n`;
-    t += (a.leader ? L('room_bid', { m: money(a.current), nick: nick(a.leader) }) : L('room_start', { m: money(a.current) })) + '\n';
-    t += L('room_left', { s: a.left, m: money(a.min_bid) }) + '\n';
-    if (a.bids.length > 1) t += '\n' + a.bids.slice(1, 4).map((b) => `· ${nick(b)} — ${money(b.amount)}`).join('\n') + '\n';
+    t += '\n' + (a.leader
+      ? L('room_live', { m: money(a.current), nick: nick(a.leader), s: a.left, next: money(a.min_bid) })
+      : L('room_live_none', { m: money(a.current), s: a.left }));
+    if (a.bids.length > 1) t += '\n' + L('room_bids', { items: a.bids.slice(1, 4).map((b) => `· ${nick(b)} — ${money(b.amount)}`).join('\n') }) + '\n';
     t += '\n' + (group ? L('room_hint_group') : L('room_hint', { k: v.kick_after }));
     return t;
   }
-  let t = head + `\n🎁 ${esc(nameL(lang, c.name))} — `;
-  const carLine = (key) => { const r = RARITY[a.car.rarity] ?? RARITY.common; return L(key, { icon: r.icon, car: esc(a.car.name), rarity: rarityName(lang, a.car.rarity), price: money(a.car.price), nick: nick(a.leader), m: money(a.current) }); };
-  if (a.status === 'won' && a.car) t += '\n' + carLine('room_sold') + '\n';
-  else if (a.status === 'no_bids') { t += L('room_nobids') + '\n'; if (a.car) t += carLine('room_nobids_car') + '\n'; }
-  else t += L('room_cancel') + '\n';
+  const carVars = () => { const r = RARITY[a.car.rarity] ?? RARITY.common; return { icon: r.icon, car: esc(a.car.name), rarity: rarityName(lang, a.car.rarity), price: money(a.car.price), nick: nick(a.leader), m: money(a.current) }; };
+  if (a.status === 'won' && a.car) t += '\n' + L('room_sold', carVars());
+  else if (a.status === 'no_bids') t += '\n' + (a.car ? L('room_nobids_car', carVars()) : L('room_nobids'));
+  else t += '\n' + L('room_cancel');
   t += '\n' + (v.status === 'open' ? L('room_next', { s: Math.max(0, v.next_at - v.now) }) : L('room_closed'));
   return t;
 }
