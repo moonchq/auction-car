@@ -4,6 +4,7 @@
 import { profileView, topView, money, esc, nick, RARITY } from './views.js';
 import { settings, getUser } from './engine.js';
 import { tr } from './bot_i18n.js';
+import { table } from './richui.js';
 import { MINI_APP_URL, BOT_USERNAME, SITE_URL, termsUrl, privacyUrl } from './config.js';
 
 export const bannerUrl = (key, lang) => `${SITE_URL}w/${key}-${lang === 'ru' ? 'ru' : 'en'}.jpg`;
@@ -86,14 +87,22 @@ export const supportScreen = (lang) => card('support', lang, 'support', {}, [[{ 
 export async function statsScreen(db, uid, lang) {
   const u = await getUser(db, uid);
   const n = async (q) => (await db.get(q).catch(() => null))?.n ?? 0;
-  return card('stats', lang, 'stats', {
+  const vars = {
     bids: u.bids_made, wins: u.wins, opened: u.containers_opened, got: u.cars_obtained, sold: u.cars_sold,
     earned: money(u.earned_total), spent: money(u.spent_total), refs: u.referrals_count,
     players: await n('SELECT count(*) AS n FROM users WHERE id > 0'),
     cars: await n("SELECT count(*) AS n FROM user_cars WHERE status = 'owned'"),
     auctions: await n("SELECT count(*) AS n FROM auctions WHERE status = 'won'"),
     races: await n("SELECT count(*) AS n FROM races WHERE status = 'done'") + await n("SELECT count(*) AS n FROM drives WHERE status = 'done'"),
-  });
+  };
+  // rich-карточка: две таблицы — «Ты» и «Игра»
+  const L = (key) => tr(lang, key);
+  const me = [['🔥', L('st_bids'), vars.bids], ['🏆', L('st_wins'), vars.wins], ['🎁', L('st_opened'), vars.opened], ['🚗', L('st_got'), vars.got],
+    ['💸', L('st_sold'), vars.sold], ['💰', L('st_earned'), vars.earned], ['🛒', L('st_spent'), vars.spent], ['🤝', L('st_refs'), vars.refs]];
+  const game = [['👥', L('st_players'), vars.players], ['🚗', L('st_cars'), vars.cars], ['🔥', L('st_auctions'), vars.auctions], ['🏁', L('st_races'), vars.races]];
+  const richHtml = `<h3>📊 ${L('b_stats').replace(/^\S+\s/, '')}</h3>` + table([[L('st_you'), ''], ...me.map(([i, t, v]) => [`${i} ${t}`, `<b>${v}</b>`])], ['left', 'right'])
+    + table([[L('st_game'), ''], ...game.map(([i, t, v]) => [`${i} ${t}`, `<b>${v}</b>`])], ['left', 'right']);
+  return { ...card('stats', lang, 'stats', vars), richHtml };
 }
 
 export async function groupsScreen(db, lang) {
@@ -121,8 +130,11 @@ export async function topScreen(db, lang, kind = 'balance') {
   const medal = (i) => ['🥇', '🥈', '🥉'][i] ?? `${i + 1}.`;
   const lines = list.slice(0, 10).map((u, i) => `${medal(i)} ${nick(u)}${u.is_vip ? ' 👑' : ''} · <b>${k === 'wins' ? u.value : money(u.value)}</b>`);
   const tab = (t) => ({ text: tr(lang, 'b_t_' + t), callback_data: 'top:' + t, ...(t === k ? { style: 'primary' } : {}) });
+  // в rich-карточке — таблица: место, игрок (имя ссылкой), значение
+  const rows = list.slice(0, 10).map((u, i) => [medal(i), `${nick(u)}${u.is_vip ? ' 👑' : ''}`, `<b>${k === 'wins' ? u.value : money(u.value)}</b>`]);
+  const richHtml = `<h3>${tr(lang, 'top_' + k).replace(/<\/?b>/g, '')}</h3>` + (rows.length ? table([['#', tr(lang, 'rr_top_player'), tr(lang, 'rr_top_value')], ...rows], ['center', 'left', 'right']) : `<p>${tr(lang, 'top_empty')}</p>`);
   return {
-    banner: 'top',
+    banner: 'top', richHtml,
     text: tr(lang, 'top_' + k) + '\n<blockquote>' + (lines.join('\n') || tr(lang, 'top_empty')) + '</blockquote>',
     reply_markup: { inline_keyboard: [[tab('balance'), tab('garage'), tab('wins')], [app(lang, 'top')]] },
   };

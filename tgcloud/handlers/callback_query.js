@@ -19,6 +19,7 @@ import { tr, langOf, chatLang } from '../lib/bot_i18n.js';
 import { hasConsent, acceptConsent } from '../lib/consent.js';
 import { wrapApi } from '../lib/tgout.js';
 import { showWidget, logBot } from '../lib/widget.js';
+import { cardHtml, carRich } from '../lib/richui.js';
 import {
   consentScreen, menuScreen, settingsScreen, howtoScreen, helpScreen, rulesScreen, statsScreen, groupsScreen, supportScreen,
   profileScreen, topScreen, refScreen, bannerUrl,
@@ -33,6 +34,12 @@ const answer = (q, text, alert = false) => api.answerCallbackQuery({ callback_qu
 async function editWidget(q, screen, lang) {
   const msg = q.message;
   if (!msg) return;
+  if (msg.rich_message && screen.banner) {
+    try {
+      await api.editMessageText({ chat_id: msg.chat.id, message_id: msg.message_id, rich_message: { html: cardHtml(screen, bannerUrl(screen.banner, lang)) }, reply_markup: screen.reply_markup });
+      return;
+    } catch (e) { if (/not modified/i.test(String(e?.description ?? ''))) return; }
+  }
   if (msg.photo && screen.banner) {
     try {
       await api.editMessageMedia({ chat_id: msg.chat.id, message_id: msg.message_id, media: { type: 'photo', media: bannerUrl(screen.banner, lang), caption: screen.text, parse_mode: 'HTML' }, reply_markup: screen.reply_markup });
@@ -42,12 +49,14 @@ async function editWidget(q, screen, lang) {
   return showWidget(db, api, msg.chat.id, screen, lang);
 }
 
-async function editScreen(q, screen) {
+async function editScreen(q, screen, lang = 'en') {
   const msg = q.message;
   if (!msg) return;
   const params = { chat_id: msg.chat.id, message_id: msg.message_id, parse_mode: 'HTML', reply_markup: screen.reply_markup };
   try {
-    if (msg.photo) await api.editMessageCaption({ ...params, caption: screen.text });
+    // rich-карточка перерисовывается целиком (баннер, таблицы) — editMessageText с rich_message
+    if (msg.rich_message) await api.editMessageText({ chat_id: msg.chat.id, message_id: msg.message_id, rich_message: { html: cardHtml(screen, bannerUrl(screen.banner ?? 'menu', lang)) }, reply_markup: screen.reply_markup });
+    else if (msg.photo) await api.editMessageCaption({ ...params, caption: screen.text });
     else await api.editMessageText({ ...params, text: screen.text });
   } catch (e) {
     if (!/not modified/i.test(String(e?.description ?? ''))) {
@@ -172,7 +181,8 @@ async function handle(q) {
       await answer(q, `${RARITY[car.rarity]?.icon ?? ''} ${car.name}!`);
       const caption = L('cont_open') + '\n\n' + carCardText(car, { lang, autoSold: uc.status === 'sold' ? uc.sold_amount : null });
       const kb = uc.status === 'owned' ? { inline_keyboard: [[{ text: L('b_sell'), callback_data: `s:${uc.id}` }, { text: L('b_garage'), web_app: { url: MINI_APP_URL + '#garage' } }]] } : undefined;
-      await sendCar(db, api, InputFile, chat.id, car.id, caption, kb);
+      await sendCar(db, api, InputFile, chat.id, car.id, caption, kb,
+        (url) => carRich(car, { lang, imageUrl: url, title: L('cont_open').replace(/<\/?b>/g, ''), autoSold: uc.status === 'sold' ? uc.sold_amount : null }));
     } else if (kind === 'oa' || kind === 'od') {
       const o = await answerOffer(db, uid, Number(x), kind === 'oa');
       await answer(q, kind === 'oa' ? L('cb_offer_ok', { m: money(o.price) }) : L('cb_offer_no'), true);
@@ -180,7 +190,7 @@ async function handle(q) {
     } else if (kind === 'bonus') {
       const b = await claimBonus(db, uid);
       await answer(q, `🎁 +${money(b.amount)}`, true);
-      await editScreen(q, await profileScreen(db, uid, lang));
+      await editScreen(q, await profileScreen(db, uid, lang), lang);
     } else if (kind === 'vip') {
       await buyVip(db, uid);
       await answer(q, L('cb_vip'), true);
@@ -193,7 +203,7 @@ async function handle(q) {
       await api.sendInvoice({ chat_id: chat.id, ...inv });
     } else if (kind === 'top') {
       await answer(q);
-      await editScreen(q, await topScreen(db, lang, x));
+      await editScreen(q, await topScreen(db, lang, x), lang);
     } else {
       await answer(q);
     }

@@ -8,6 +8,7 @@
 import { tick, sellRate } from './engine.js';
 import { roomView, roomText, roomKeyboard, carCardText, money, esc, nick, RARITY } from './views.js';
 import { tr, chatLang, langOf } from './bot_i18n.js';
+import { roomRich, carRich } from './richui.js';
 import { MINI_APP_URL, appLink } from './config.js';
 import { ART } from './art_manifest.js';
 import { PHOTOS } from './photo_manifest.js';
@@ -37,9 +38,10 @@ export async function registerRoomMsg(db, { chatId, messageId, roomId, userId = 
 
 const isGroupChat = (chatId) => Number(chatId) < 0;
 
-export function renderRoom(v, chatId, lang = 'en') {
+export function renderRoom(v, chatId, lang = 'en', imageUrl = null) {
   const group = isGroupChat(chatId);
   return {
+    rich: roomRich(v, { group, lang, imageUrl }),
     text: roomText(v, { group, lang }),
     reply_markup: roomKeyboard(v, { group, lang, appUrl: MINI_APP_URL, appLink: appLink(group ? `g${-Number(chatId)}` : 'play') }),
   };
@@ -86,20 +88,29 @@ async function roomImage(db, InputFile, v) {
   return imageFor(db, InputFile, 'container', a.container.id);
 }
 
-// Отправить новое живое сообщение комнаты в чат (с картинкой, если она есть).
+// Отправить новое живое сообщение комнаты в чат. Основной вид — Rich Message (картинка контейнера или машины,
+// таблица шансов, блок ставки); не принял Telegram — прежнее фото с подписью или текст.
+const urlOf = (img) => (img && typeof img.media === 'string' && /^https?:\/\//.test(img.media) ? img.media : null);
 export async function postRoom(db, api, InputFile, roomId, chatId, { userId = null, threadId = null } = {}) {
   const v = await roomView(db, roomId, userId);
-  const r = renderRoom(v, chatId, await chatLang(db, chatId));
+  const lang = await chatLang(db, chatId);
   const thread = threadId ? { message_thread_id: threadId } : {};
   const img = await roomImage(db, InputFile, v).catch(() => null);
-  let m;
+  const r = renderRoom(v, chatId, lang, urlOf(img));
+  let m = null;
+  try { m = await api.sendRichMessage({ chat_id: chatId, rich_message: { html: r.rich }, reply_markup: r.reply_markup, ...thread }); }
+  catch (e) { console.warn('room rich', String(e?.description ?? e?.message ?? e)); m = null; }
+  if (m) {
+    await registerRoomMsg(db, { chatId, messageId: m.message_id, roomId, userId, rev: v.rev, media: 'rich' });
+    return m;
+  }
   if (img) {
     try {
       m = await api.sendPhoto({ chat_id: chatId, photo: img.media, caption: r.text, parse_mode: 'HTML', reply_markup: r.reply_markup, ...thread });
       await rememberFileId(db, img, m);
     } catch (e) { console.warn('room photo', String(e?.description ?? e)); m = null; }
   }
-  if (!m) m = await api.sendMessage({ chat_id: chatId, parse_mode: 'HTML', ...r, ...thread });
+  if (!m) m = await api.sendMessage({ chat_id: chatId, parse_mode: 'HTML', text: r.text, reply_markup: r.reply_markup, ...thread });
   await registerRoomMsg(db, { chatId, messageId: m.message_id, roomId, userId, rev: v.rev, media: m.photo ? (img?.key ?? 'photo') : null });
   return m;
 }
@@ -109,11 +120,17 @@ async function editRow(db, api, InputFile, row, v) {
     'UPDATE room_msgs SET shown_rev = :rev, shown_at = (SELECT now FROM v_now) WHERE chat_id = :c AND message_id = :m AND shown_at = :at',
     { ':rev': v.rev, ':c': row.chat_id, ':m': row.message_id, ':at': row.shown_at });
   if (!claim.rowsAffected) return false; // уже обновляет другой запрос
-  const r = renderRoom(v, row.chat_id, await chatLang(db, row.chat_id));
   const target = { chat_id: row.chat_id, message_id: row.message_id };
   try {
+    if (row.media === 'rich') {
+      const img = await roomImage(db, InputFile, v).catch(() => null);
+      const r = renderRoom(v, row.chat_id, await chatLang(db, row.chat_id), urlOf(img));
+      await api.editMessageText({ ...target, rich_message: { html: r.rich }, reply_markup: r.reply_markup });
+      return true;
+    }
+    const r = renderRoom(v, row.chat_id, await chatLang(db, row.chat_id));
     if (!row.media) {
-      await api.editMessageText({ ...target, parse_mode: 'HTML', ...r });
+      await api.editMessageText({ ...target, parse_mode: 'HTML', text: r.text, reply_markup: r.reply_markup });
     } else {
       const img = await roomImage(db, InputFile, v).catch(() => null);
       if (img && img.key !== row.media) {
@@ -160,8 +177,13 @@ export async function refreshMessages(db, api, InputFile, { roomId = null, limit
   return n;
 }
 
-async function sendCar(db, api, InputFile, chatId, carId, caption, markup) {
+async function sendCar(db, api, InputFile, chatId, carId, caption, markup, rich = null) {
   const img = await imageFor(db, InputFile, 'car', carId).catch(() => null);
+  // rich-карточка машины: фото, характеристики таблицей, цена; rich(url) собирает разметку
+  if (rich) {
+    try { return await api.sendRichMessage({ chat_id: chatId, rich_message: { html: rich(urlOf(img)) }, ...(markup ? { reply_markup: markup } : {}) }); }
+    catch (e) { console.warn('car rich', String(e?.description ?? e?.message ?? e)); }
+  }
   if (img) {
     try {
       const m = await api.sendPhoto({ chat_id: chatId, photo: img.media, caption, parse_mode: 'HTML', reply_markup: markup });
@@ -218,7 +240,8 @@ async function sendOne(db, api, InputFile, o) {
     const kb = uc.status === 'owned'
       ? { inline_keyboard: [[{ text: L('b_sell_for', { m: money(sale?.amount ?? 0) }), callback_data: `s:${uc.id}` }, { text: L('b_to_garage'), web_app: { url: MINI_APP_URL + '#garage' } }]] }
       : undefined;
-    await sendCar(db, api, InputFile, o.chat_id, car.id, caption, kb);
+    await sendCar(db, api, InputFile, o.chat_id, car.id, caption, kb,
+      (url) => carRich(car, { lang, imageUrl: url, title: L('n_won', { m: money(a.current_bid), icon: r.icon }).split('\n')[0].replace(/<\/?b>/g, ''), sale, autoSold: uc.status === 'sold' ? uc.sold_amount : null }));
   } else if (o.kind === 'kicked') {
     await send(L('n_kicked'));
   } else if (o.kind === 'offer') {

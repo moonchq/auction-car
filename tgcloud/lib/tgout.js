@@ -38,12 +38,13 @@ export function prep(method, p) {
   if (html && typeof out.text === 'string') out.text = pe(out.text);
   if (html && typeof out.caption === 'string') out.caption = pe(out.caption);
   if (out.media && out.media.parse_mode === 'HTML' && typeof out.media.caption === 'string') out.media = { ...out.media, caption: pe(out.media.caption) };
+  if (out.rich_message?.html) out.rich_message = { ...out.rich_message, html: pe(out.rich_message.html) };
   if (out.reply_markup) out.reply_markup = kb(out.reply_markup);
-  if ((method === 'sendMessage' || method === 'editMessageText') && !out.link_preview_options) out.link_preview_options = NO_PREVIEW;
+  if ((method === 'sendMessage' || method === 'editMessageText') && !out.link_preview_options && !out.rich_message) out.link_preview_options = NO_PREVIEW;
   return out;
 }
 
-const METHODS = new Set(['sendMessage', 'editMessageText', 'editMessageCaption', 'editMessageMedia', 'editMessageReplyMarkup', 'sendPhoto', 'sendAnimation', 'sendVideo', 'sendInvoice']);
+const METHODS = new Set(['sendRichMessage', 'sendMessage', 'editMessageText', 'editMessageCaption', 'editMessageMedia', 'editMessageReplyMarkup', 'sendPhoto', 'sendAnimation', 'sendVideo', 'sendInvoice']);
 // обёртка над api платформы: те же методы, но с оформлением
 export function wrapApi(api) {
   return new Proxy(api, {

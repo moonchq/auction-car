@@ -31,13 +31,14 @@ test('бот: онбординг и все кнопки клавиатуры о�
   const run = async (f) => { calls.length = 0; await f(); return calls.filter(([m]) => m !== 'answerCallbackQuery'); };
   const say = (text, extra = {}) => run(() => onMessage({ message_id: ++n, date: 0, chat, from, text, ...extra }));
   const tap = (data) => run(() => onCb({ id: 'q' + ++n, from, data, message: { message_id: mid, chat, photo: [{}] } }));
-  const caption = (c) => (c.filter(([m]) => m === 'sendPhoto').pop()?.[1].caption ?? '').replace(/<[^>]+>/g, '');
+  // текст карточки: rich-сообщение (основной вид) или подпись к фото (запасной)
+  const caption = (c) => { const x = c.filter(([m]) => m === 'sendRichMessage' || m === 'sendPhoto').pop()?.[1]; return (x?.rich_message?.html ?? x?.caption ?? '').replace(/<[^>]+>/g, ''); };
   const kbOf = (c) => c.find(([, p]) => p.reply_markup?.keyboard)?.[1].reply_markup.keyboard.flat().map((b) => b.text);
   try {
     let c = await say('/start');
     assert.match(caption(c), /Choose your language/, 'сначала выбор языка');
     c = await tap('lang:ru');
-    assert.equal(c[0][0], 'editMessageMedia', 'выбор языка → карточка согласия на месте');
+    assert.ok(['editMessageMedia', 'editMessageText'].includes(c[0][0]), 'выбор языка → карточка согласия на месте');
     c = await tap('consent');
     assert.deepEqual(kbOf(c), ['Играть', 'Аукцион', 'Топ', 'Профиль', 'Рефералы', 'Настройки'], 'после согласия — меню на клавиатуре');
     const menuMsg = mid;
@@ -60,6 +61,6 @@ test('бот: онбординг и все кнопки клавиатуры о�
     assert.equal(kbOf(c)[0], 'Language: English', 'смена языка — клавиатура настроек на новом языке');
     for (const t of ['Top', 'Profile', 'Referral', 'Statistics', 'Back']) assert.ok(caption(await say(t)), `английская кнопка «${t}»`);
     c = await tap('top:wins');
-    assert.equal(c[0][0], 'editMessageCaption', 'вкладки топа меняют карточку на месте');
+    assert.ok(['editMessageCaption', 'editMessageText'].includes(c[0][0]), 'вкладки топа меняют карточку на месте');
   } finally { srv.close(); }
 });

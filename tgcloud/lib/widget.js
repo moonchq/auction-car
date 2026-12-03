@@ -2,7 +2,8 @@
 // оно остаётся в чате, пока не придёт новое с клавиатурой (удалишь его — клавиатура пропадёт). Карточка раздела —
 // одна: новая отправляется сразу, прошлая и нажатие кнопки убираются после неё (пустого экрана нет).
 // Баннер загружается в Telegram один раз, дальше — по file_id (banner_files): карточка приходит мгновенно.
-import { widgetParams } from './botui.js';
+import { widgetParams, bannerUrl } from './botui.js';
+import { cardHtml } from './richui.js';
 
 const fileKey = (screen, lang) => `${screen.banner ?? 'menu'}-${lang === 'ru' ? 'ru' : 'en'}`;
 
@@ -12,7 +13,12 @@ export async function showWidget(db, api, chatId, screen, lang, { remove = [] } 
   const cached = await db.get('SELECT file_id FROM banner_files WHERE key = :k', { ':k': key }).catch(() => null);
   const params = widgetParams(screen, lang);
   let m = null;
-  for (const photo of cached ? [cached.file_id, params.photo] : [params.photo]) {
+  // основной вид — Rich Message (картинка, заголовок, таблицы, цитаты); не принял Telegram — прежняя карточка с фото
+  const rm = screen.keyboard ?? screen.reply_markup;
+  try {
+    m = await api.sendRichMessage({ chat_id: chatId, rich_message: { html: cardHtml(screen, bannerUrl(screen.banner ?? 'menu', lang)) }, ...(rm ? { reply_markup: rm } : {}) });
+  } catch (e) { console.warn('widget rich', String(e?.description ?? e?.message ?? e)); m = null; }
+  if (!m) for (const photo of cached ? [cached.file_id, params.photo] : [params.photo]) {
     try { m = await api.sendPhoto({ chat_id: chatId, ...params, photo }); break; }
     catch (e) { console.warn('widget photo', String(e?.description ?? e?.message ?? e)); }
   }
@@ -21,7 +27,6 @@ export async function showWidget(db, api, chatId, screen, lang, { remove = [] } 
       ON CONFLICT (key) DO UPDATE SET file_id = excluded.file_id, updated_at = excluded.updated_at`, { ':k': key, ':f': m.photo[m.photo.length - 1].file_id }).catch(() => {});
   }
   if (!m) {
-    const rm = screen.keyboard ?? screen.reply_markup;
     m = await api.sendMessage({ chat_id: chatId, text: screen.text, parse_mode: 'HTML', ...(rm ? { reply_markup: rm } : {}) });
   }
   const withKb = !!screen.keyboard?.keyboard;
