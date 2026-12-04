@@ -10,6 +10,7 @@ import { currentSeason, createSeason, setLevelReward, setSeasonCar } from '../li
 import { ADMIN_IDS } from '../lib/config.js';
 import { feedbackList, answerFeedback } from '../lib/stars.js';
 import { deleteAccount } from '../lib/reset.js';
+import { CONTAINER_MAX as CONTAINER_PRICE_CAP } from '../lib/catalog_world.js';
 
 const RARITIES = ['common', 'rare', 'epic', 'mythic', 'mystic'];
 const int = (v, min = 0, max = 1e12) => {
@@ -146,7 +147,7 @@ async function handler(db, uid, input, extra) {
     const c = input.container ?? {};
     const ch = (r) => opt(c['chance_' + r], (x) => int(x, 0, 100000));
     const f = {
-      ':name': str(c.name), ':country': opt(c.country, (x) => str(x, 40)), ':emoji': opt(c.emoji, (x) => str(x, 8)), ':price': int(c.price, 1),
+      ':name': str(c.name), ':country': opt(c.country, (x) => str(x, 40)), ':emoji': opt(c.emoji, (x) => str(x, 8)), ':price': int(c.price, 1, CONTAINER_PRICE_CAP),
       ':en': c.is_enabled === 0 ? 0 : 1, ':cc': ch('common'), ':cr': ch('rare'), ':ce': ch('epic'), ':cm': ch('mythic'), ':cy': ch('mystic'),
     };
     let id = c.id ? int(c.id, 1) : null;

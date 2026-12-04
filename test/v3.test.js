@@ -75,7 +75,7 @@ test('динамическая цена: торги с соперниками п
   for (let i = 0; i < 14; i++) { await tick(9); await E.joinRoom(db, 2); await E.tick(db); await tick(31); await E.tick(db); }
   const rows = await db.all('SELECT c.price, m.min_price, m.max_price FROM containers c JOIN container_meta m ON m.container_id = c.id WHERE c.is_enabled = 1');
   assert.ok(rows.some((r) => r.price < r.max_price), 'хоть один контейнер подешевел');
-  for (const r of rows) assert.ok(r.price >= r.min_price && r.price <= r.max_price && r.max_price <= 24_000, `${r.price} в вилке ${r.min_price}–${r.max_price}`);
+  for (const r of rows) assert.ok(r.price >= r.min_price && r.price <= r.max_price && r.max_price <= 19_900, `${r.price} в вилке ${r.min_price}–${r.max_price}`);
   await ok();
 });
 

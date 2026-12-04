@@ -10,7 +10,7 @@ test('миграция 28: cars пересобрана без потерь, ми
   const db = makeDb(); E.dropSettingsCache();
   // база «как сейчас на сервере»: все миграции до 27
   await db.run('CREATE TABLE IF NOT EXISTS schema_migrations (id INTEGER PRIMARY KEY, applied_at INTEGER NOT NULL)');
-  await db.run('INSERT INTO schema_migrations (id, applied_at) VALUES (28, 0), (29, 0), (30, 0), (31, 0), (32, 0), (33, 0), (34, 0), (35, 0), (36, 0), (37, 0), (38, 0), (39, 0), (40, 0), (41, 0), (42, 0), (43, 0), (44, 0), (45, 0), (46, 0), (47, 0), (48, 0), (49, 0), (50, 0), (51, 0), (52, 0), (53, 0), (54, 0), (55, 0), (56, 0), (57, 0), (58, 0), (59, 0), (60, 0), (61, 0), (62, 0), (63, 0)');
+  await db.run('INSERT INTO schema_migrations (id, applied_at) VALUES (28, 0), (29, 0), (30, 0), (31, 0), (32, 0), (33, 0), (34, 0), (35, 0), (36, 0), (37, 0), (38, 0), (39, 0), (40, 0), (41, 0), (42, 0), (43, 0), (44, 0), (45, 0), (46, 0), (47, 0), (48, 0), (49, 0), (50, 0), (51, 0), (52, 0), (53, 0), (54, 0), (55, 0), (56, 0), (57, 0), (58, 0), (59, 0), (60, 0), (61, 0), (62, 0), (63, 0), (64, 0)');
   await E.migrate(db);
   await E.ensureUser(db, { id: 2, username: 'u2' });
   await db.run(`INSERT INTO car_grants (op_id, user_id, car_id, source, created_at) VALUES ('g1', 2, 57, 'admin', (SELECT now FROM v_now))`);
@@ -28,7 +28,7 @@ test('миграция 28: cars пересобрана без потерь, ми
   assert.deepEqual(await db.all('SELECT * FROM user_cars ORDER BY id'), gBefore, 'гаражи не изменились');
   assert.deepEqual(await E.audit(db), []);
   await db.run('DELETE FROM schema_migrations WHERE id >= 30');
-  assert.deepEqual(await E.migrate(db), [29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63]);
+  assert.deepEqual(await E.migrate(db), [29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64]);
   // мистическая: записывается, падает из контейнера с шансом, выставляется на рынок
   await db.run("UPDATE cars SET rarity = 'epic' WHERE rarity = 'mystic'");
   await db.run("UPDATE cars SET rarity = 'mystic' WHERE id = 57"); // единственная мистическая в контейнере
@@ -79,7 +79,7 @@ test('машины сезона Battle Pass после пересчёта: пр�
   }
 });
 
-test('цена контейнера в своей вилке (не выше $24 000) и равна средней машине из него; шансы растут с ценой; мистическая всегда 1 из 1000', async () => {
+test('цена контейнера в своей вилке (не выше $19 900) и равна средней машине из него; шансы растут с ценой; мистическая всегда 1 из 1000', async () => {
   const db = makeDb(); E.dropSettingsCache();
   await E.migrate(db);
   const { containerCars, CONTAINER_MAX } = await import('../tgcloud/lib/catalog_world.js');
@@ -87,11 +87,11 @@ test('цена контейнера в своей вилке (не выше $24 
   for (const c of [1, 2, 3, 4, 6, 7, 8, 9]) {
     const ct = await db.get('SELECT c.price, m.min_price, m.max_price, m.t_top_pm FROM containers c JOIN container_meta m ON m.container_id = c.id WHERE c.id = :c', { ':c': c });
     assert.ok(ct.min_price <= ct.price && ct.price <= ct.max_price && ct.max_price <= CONTAINER_MAX, `контейнер ${c}: ${ct.min_price} ≤ ${ct.price} ≤ ${ct.max_price}`);
-    // при стартовой цене средняя машина из контейнера не дешевле его и не дороже на 15% (шансы редких и эпических
-    // подняты 03.12.2026 — небольшой перевес в пользу игрока, торги поднимают цену дальше)
+    // при стартовой цене средняя машина из контейнера не дешевле его; с 04.12.2026 контейнеры не дороже $19 900
+    // при тех же шансах — перевес в пользу игрока до +40%, торги поднимают цену дальше
     const cars = containerCars(c);
     const ev = expectedValue(cars, tOf(ct.price, ct.min_price, ct.max_price, ct.t_top_pm / 1000));
-    assert.ok(ev >= ct.price && ev <= ct.price * 1.15, `контейнер ${c}: цена ${ct.price}, средняя машина ${Math.round(ev)}`);
+    assert.ok(ev >= ct.price && ev <= ct.price * 1.4, `контейнер ${c}: цена ${ct.price}, средняя машина ${Math.round(ev)}`);
     const lo = await E.chances(db, c, ct.min_price), hi = await E.chances(db, c, ct.max_price);
     const myst = cars.some((x) => x.rarity === 'mystic') ? 1 : 0; // мистическая — 1 из 1000, если она есть в контейнере
     assert.equal(lo.mystic, myst); assert.equal(hi.mystic, myst);

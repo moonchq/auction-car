@@ -135,6 +135,7 @@ export const MIGRATION_44 = [
 // (вилка цены = средняя машина из контейнера, шансы ниже). Балансы и машины игроков не меняются.
 import { catalogSync } from './ddl8.js';
 import { CAR_CODES } from './car_codes.js';
+import { CONTAINER_BALANCE, CONTAINER_MAX, containerBand, containerPrice } from './catalog_world.js';
 export const MIGRATION_45 = catalogSync({ band: true });
 
 // 46: тюнинг 2.0 — реальные доработки и потолок прироста (lib/tune.js), ступени дороже:
@@ -374,4 +375,20 @@ export const MIGRATION_63 = [
   "INSERT OR IGNORE INTO settings (k, v) VALUES ('driver_ms', 23000)",
   "UPDATE settings SET v = 20 WHERE k = 'auction_timer_s'",
   "UPDATE settings SET v = 3 WHERE k = 'next_delay_s'",
+];
+
+// 64: контейнер не дороже $19 900. Вилка цены каждого контейнера сжимается пропорционально (catalog_world.js, fit):
+// место стартовой цены в вилке — а значит и шансы выпадения — не меняется; плавающая цена начинает с базовой. Контейнеры без вилки (из админки) просто ограничиваются $19 900.
+export const MIGRATION_64 = [
+  ...Object.keys(CONTAINER_BALANCE).flatMap((cid) => {
+    const { lo, hi, tTop } = containerBand(+cid);
+    return [
+      `UPDATE container_meta SET min_price = ${lo}, max_price = ${hi}, t_top_pm = ${Math.round(tTop * 1000)}, base_price = ${containerPrice(+cid)},
+         market = ${Math.round(containerPrice(+cid) * 100 / 55)}, prev_price = ${containerPrice(+cid)} WHERE container_id = ${cid}`,
+      `UPDATE containers SET price = ${containerPrice(+cid)} WHERE id = ${cid}`,
+    ];
+  }),
+  `UPDATE containers SET price = ${CONTAINER_MAX} WHERE price > ${CONTAINER_MAX}`,
+  `UPDATE container_meta SET max_price = ${CONTAINER_MAX} WHERE max_price > ${CONTAINER_MAX}`,
+  `UPDATE container_meta SET min_price = ${CONTAINER_MAX} - 1000 WHERE min_price >= ${CONTAINER_MAX}`,
 ];

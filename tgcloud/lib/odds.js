@@ -50,7 +50,7 @@ export function expectedValue(cars, t) {
 
 // Шансы идут по всей вилке: внизу — самые слабые, вверху — самые сильные (tTop = 1).
 // Вилка цены контейнера = средняя машина из него: низ — при худших шансах, верх — при лучших (не дороже cap).
-export function priceBand(cars, cap = 24_000) {
+export function priceBand(cars, cap = 19_900) {
   const hi = Math.min(cap, Math.max(4_000, Math.round(expectedValue(cars, 1) / 500) * 500));
   const lo = Math.min(hi - 1_000, Math.max(2_000, Math.round(expectedValue(cars, 0) / 500) * 500));
   return { lo, hi, tTop: 1 };

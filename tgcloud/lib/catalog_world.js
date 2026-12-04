@@ -261,7 +261,8 @@ export const EXCLUSIVE = {
 import { SPECS } from './car_specs.js';
 import { CAR_PRICES } from './car_prices.js';
 import { priceBand } from './odds.js';
-export const PRICE_SCALE = 0.36, CONTAINER_MAX = 24_000;
+// CONTAINER_MAX — верх вилки цены контейнера (с миграции 64 — $19 900)
+export const PRICE_SCALE = 0.36, CONTAINER_MAX = 19_900;
 // цена машины по редкости: обычная до $25 000, редкая до $75 000, эпическая до $200 000,
 // легендарная до $600 000, мистическая — от $800 000 (цен между $600 000 и $800 000 нет); заводская цена мистической — от $1 000 000, с наценкой MYSTIC_BOOST
 export const RARITY_PRICE = { common: [3_000, 25_000], rare: [25_100, 75_000], epic: [75_100, 200_000], mythic: [201_000, 600_000], mystic: [800_000, 3_300_000] };
@@ -326,7 +327,7 @@ export const RENAMED_CONTAINERS = { 8: { name: 'Контейнер «Неизв�
 // новые контейнеры: создаются миграцией
 export const NEW_CONTAINERS = { 9: { name: 'Британский контейнер', country: 'Великобритания', emoji: '🇬🇧', flag: 'uk' } };
 
-// Цена контейнера = средняя цена машины внутри с учётом шансов редкостей (кратно $500), не больше $24 000.
+// Цена контейнера = средняя цена машины внутри с учётом шансов редкостей (кратно $500), не больше $19 900 (миграция 64).
 // Быстрая продажа возвращает 90 % цены машины, поэтому в среднем контейнер чуть в минус,
 // а редкие машины дают выигрыш. (Раньше старт был ≈55 % от средней машины — контейнеры «печатали» деньги.)
 export const CHANCES = { common: 740, rare: 215, epic: 40, mythic: 4, mystic: 1 };
@@ -343,12 +344,15 @@ export const CONTAINER_BALANCE = {
   6: { lo: 16_500, hi: 22_500, tTop: 0.494, price: 19_500 }, 7: { lo: 13_000, hi: 18_000, tTop: 1, price: 16_000 },
   8: { lo: 16_000, hi: 22_000, tTop: 0.758, price: 19_000 }, 9: { lo: 21_000, hi: 24_000, tTop: 0.415, price: 24_000 },
 };
+// 64: контейнер не дороже $19 900 — вилка и цена сжимаются пропорционально (место цены в вилке и шансы те же)
+const fit = (b) => { const k = Math.min(1, CONTAINER_MAX / b.hi); const r = (x) => Math.round((x * k) / 100) * 100;
+  return { lo: r(b.lo), hi: Math.min(CONTAINER_MAX, r(b.hi)), tTop: b.tTop, price: Math.min(CONTAINER_MAX, r(b.price)) }; };
 export function containerBand(cid) {
   const b = CONTAINER_BALANCE[cid];
-  return b ? { lo: b.lo, hi: b.hi, tTop: b.tTop } : priceBand(containerCars(cid), CONTAINER_MAX);
+  return b ? (({ lo, hi, tTop }) => ({ lo, hi, tTop }))(fit(b)) : priceBand(containerCars(cid), CONTAINER_MAX);
 }
 export function containerPrice(cid) {
-  if (CONTAINER_BALANCE[cid]) return CONTAINER_BALANCE[cid].price;
+  if (CONTAINER_BALANCE[cid]) return fit(CONTAINER_BALANCE[cid]).price;
   const { lo, hi } = containerBand(cid);
   return Math.round((lo + hi) / 2 / 500) * 500;
 }
