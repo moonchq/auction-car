@@ -38,7 +38,7 @@ export function Admin() {
   const [tab, setTab] = useState('stats');
   // открыть по адресу #admin может любой, но без прав здесь пусто: все действия проверяет сервер
   if (!me?.user?.is_admin) return <><AppBar title="Cargoo" back={onBack} /><div className="page"><div className="card center muted">403</div></div></>;
-  const tabs = [['stats', 'Обзор'], ['economy', 'Экономика'], ['feedback', 'Отзывы'], ['stars', 'Stars'], ['settings', 'Настройки'], ['cars', 'Машины'], ['containers', 'Контейнеры'], ['users', 'Игроки'], ['promo', 'Промо'], ['tasks', 'Задания'], ['lots', 'Магазин'], ['bp', 'Battle Pass'], ['rooms', 'Комнаты']];
+  const tabs = [['stats', 'Обзор'], ['economy', 'Экономика'], ['feedback', 'Отзывы'], ['stars', 'Stars'], ['settings', 'Настройки'], ['cars', 'Машины'], ['containers', 'Контейнеры'], ['users', 'Игроки'], ['promo', 'Промо'], ['tasks', 'Задания'], ['lots', 'Магазин'], ['bp', 'Battle Pass'], ['rooms', 'Комнаты'], ['pvp', 'PvP']];
   return (
     <>
     <AppBar title="Админ-панель" back={onBack} />
@@ -56,6 +56,7 @@ export function Admin() {
       {tab === 'feedback' && <Feedback />}
       {tab === 'stars' && <Stars />}
       {tab === 'rooms' && <Rooms />}
+      {tab === 'pvp' && <PvpFlags />}
     </div>
     </>
   );
@@ -641,6 +642,77 @@ function Stars() {
             {p.kind === 'money' && <F label="Сколько денег" v={p.money} num on={(v) => setP({ ...p, money: v })} />}
             <label className="frow"><span>В продаже</span><input type="checkbox" checked={!!p.is_active} onChange={(e) => setP({ ...p, is_active: e.target.checked ? 1 : 0 })} /></label>
             <button className="btn primary wide" onClick={async () => { if (await doAdm({ action: 'save_star_product', product: p })) { setP(null); load(); } }}>Сохранить</button>
+          </div>
+        )}
+      </Sheet>
+    </>
+  );
+}
+
+// ---------- PvP: отметки антиабуза. Серия поражений замораживает ставки игрока до решения админа (автоснятия нет);
+// частые встречи пары — только сигнал. Решение «Снять» / «Оставить» (с комментарием) пишется в журнал админа.
+const FLAG_STATUS: Record<string, string> = { open: '⏳ ждёт решения', upheld: '⛔ ставки закрыты', cleared: '✅ снято', info: 'ℹ️ сигнал' };
+const PVP_TRACK: Record<string, string> = { drag: 'Драг', highway: 'Шоссе', city: 'Город', mountain: 'Горы', rally: 'Ралли' };
+const PVP_W: Record<string, string> = { sun: '☀️', rain: '🌧️', fog: '🌫️' };
+const hours = (s: number) => (s < 3600 ? `${Math.max(1, Math.floor(s / 60))} мин` : s < 172800 ? `${Math.floor(s / 3600)} ч` : `${Math.floor(s / 86400)} дн`);
+function PvpFlags() {
+  const [d, setD] = useState<any>(null);
+  const [open, setOpen] = useState<any>(null);
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(() => call('app_pvp', { action: 'report' }).then(setD, (e) => toast(errorText(e))), []);
+  useEffect(() => { load(); }, [load]);
+  const decide = async (decision: 'clear' | 'uphold') => {
+    if (busy) return;
+    setBusy(true);
+    try { await call('app_pvp', { action: 'decide', id: open.id, decision, note }); haptic('success'); toast(decision === 'clear' ? 'Ограничение снято' : 'Ограничение оставлено'); setOpen(null); load(); }
+    catch (e) { haptic('error'); toast(errorText(e)); }
+    setBusy(false);
+  };
+  const signal = (f: any) => f.rule === 'loss_series'
+    ? `Серия: ${f.signal.losses} поражений из ${f.signal.races}, из них ${f.signal.weak} на заметно более слабой машине; ELO ${f.signal.elo_max} → ${f.signal.elo_now} (−${f.signal.drop})`
+    : `Частые встречи: ${f.signal.meets} гонок за ${f.params.days} дн, соперник выиграл ${f.signal.opponent_wins}; деньги к сопернику по ставкам: ${money(f.signal.money_to_opponent)}`;
+  return (
+    <>
+      <div className="hint small">Отметки PvP за 30 дней. Открытые закрывают игроку ставки до решения админа, автоматически не снимаются. Напоминание админам — каждые 24 ч.</div>
+      <div className="glass list">
+        {d && !d.flags.length && <div className="hint">Отметок нет</div>}
+        {d?.flags.map((f: any) => (
+          <button key={f.id} className="top-row btn-reset" onClick={() => { setOpen(f); setNote(f.note ?? ''); }}>
+            <span>{f.rule === 'loss_series' ? '📉' : '🔁'}</span>
+            <span className="grow" style={{ whiteSpace: 'normal' }}>{who(f)} <span className="hint small">id {f.user_id}</span>
+              <div className="hint small">{FLAG_STATUS[f.status] ?? f.status}{f.waiting_s != null ? ` · ${hours(f.waiting_s)}` : ''} · {ago(f.created_at)}</div>
+              <div className="hint small">{signal(f)}</div>
+            </span>
+          </button>
+        ))}
+      </div>
+      <Sheet open={!!open} onClose={() => setOpen(null)} title={open ? `Отметка №${open.id}` : ''}>
+        {open && (
+          <div className="form">
+            <div className="hint small">{who(open)} · id {open.user_id} · {FLAG_STATUS[open.status]} · правило {open.rule} v{open.rule_version}</div>
+            <div>{signal(open)}</div>
+            {open.decided_by && <div className="hint small">Решение: {open.decided_name || open.decided_username || open.decided_by} · {ago(open.decided_at)}{open.note ? ` · «${open.note}»` : ''}</div>}
+            {open.races?.length > 0 && (
+              <div className="glass list">
+                {open.races.map((r: any) => (
+                  <div key={r.match_id} className="top-row">
+                    <span>{r.result === 'win' ? '🏆' : r.result === 'draw' ? '➖' : '🏳️'}</span>
+                    <span className="grow" style={{ whiteSpace: 'normal' }}>
+                      {PVP_TRACK[r.track] ?? r.track} {PVP_W[r.weather]} · {r.mode === 'stake' ? money(r.stake) : 'без ставки'} · против {who(r)}
+                      <div className="hint small">сила машины {(r.car_pts ?? 0) / 10} из лучшей {(r.best_pts ?? 0) / 10}{r.elo_before != null ? ` · ELO ${r.elo_before} → ${r.elo_after}` : ''}</div>
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+            {(open.status === 'open' || open.status === 'upheld') && (
+              <>
+                <textarea className="inp area" placeholder="Комментарий (обязателен, чтобы оставить ограничение)" value={note} onChange={(e) => setNote(e.target.value)} />
+                <button className="btn primary wide" disabled={busy} onClick={() => decide('clear')}>Снять ограничение</button>
+                {open.status === 'open' && <button className="btn ghost wide" disabled={busy || note.trim().length < 3} onClick={() => decide('uphold')}>Оставить ограничение</button>}
+              </>
+            )}
           </div>
         )}
       </Sheet>

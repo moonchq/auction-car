@@ -276,3 +276,8 @@ export const MIGRATION_73 = [
        OR NEW.best_b IS NOT OLD.best_b OR NEW.best_car_a IS NOT OLD.best_car_a OR NEW.best_car_b IS NOT OLD.best_car_b OR NEW.bg_a <> OLD.bg_a OR NEW.bg_b <> OLD.bg_b;
    END`,
 ];
+
+// ---------- 74: запуск нового PvP — новые старые вызовы закрыты (открытые можно принять и доехать, история хранится)
+export const MIGRATION_74 = [
+  "UPDATE settings SET v = 0 WHERE k = 'legacy_pvp_open'",
+];

@@ -460,6 +460,7 @@ export async function matchView(db, uid, id) {
   const t = await now(db);
   const out = {
     id: m.id, mode: m.mode, stake: m.stake, fee_bps: m.fee_bps, track: m.track, weather: m.weather, status: m.status, side,
+    sectors: R.TRACKS[m.track].sec, // участки трассы [тип, длина м] — для проигрывания гонки на карте
     deadline_in: ['confirm', 'picking'].includes(m.status) ? Math.max(0, m.deadline - t) : null,
     confirmed: { me: !!m[`ok_${me}`], opponent: !!m[`ok_${op}`] },
     opponent: await userBrief(db, m[op]), my_car: m[`car_${me}`], opponent_picked: m.status === 'picking' ? !!m[`car_${op}`] : null,

@@ -72,6 +72,8 @@ export async function racesView(db, uid) {
     mine: await Promise.all(mine.map((x) => raceView(db, x.id))),
     stats, skill: await skillView(db, uid),
     limits: { min: st.race_min_stake, max: st.race_max_stake, bot_win_bps: st.race_bot_win_bps, fee_bps: st.race_pvp_fee_bps },
+    // старые вызовы (призрак соперника): новые закрываются с запуском гонок 1 на 1, начатые можно доехать
+    legacy_open: (st.legacy_pvp_open ?? 0) === 1,
   };
 }
 

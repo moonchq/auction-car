@@ -41,6 +41,7 @@ function start() {
   const hash = location.hash.replace(/^#/, '');
   const car = /^car-(\d+)$/.exec(hash);
   const tab: Tab = /^g\d+$/.test(sp) || sp === 'play' ? 'auction'
+    : /^pvp_/.test(sp) || hash === 'pvp' ? 'race'
     : (['race', 'garage', 'profile', 'auction'] as string[]).includes(hash) ? hash as Tab : car ? 'garage' : hash === 'top' || hash === 'admin' || hash === 'feedback' || hash === 'tasks' ? 'profile' : 'home';
   const routes: Route[] = car ? [{ name: 'car', id: Number(car[1]) }] : hash === 'market' ? [{ name: 'market' }] : hash === 'top' ? [{ name: 'leaders' }] : hash === 'shop' ? [{ name: 'shop' }] : hash === 'admin' ? [{ name: 'admin' }] : hash === 'feedback' ? [{ name: 'feedback' }] : hash === 'tasks' ? [{ name: 'tasks' }] : [];
   return { scope: /^g\d+$/.test(sp) ? sp : null, tab, routes };

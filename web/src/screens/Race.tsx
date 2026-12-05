@@ -9,6 +9,7 @@ import { t } from '../i18n';
 import { RaceMap, WICON, type Side } from '../RaceMap';
 import * as D from '../drive.js';
 import { fx } from '../sound';
+import { Pvp } from './Pvp';
 
 const DNF = 999_999;
 const sec = (ms: number | null | undefined) => (ms == null || ms >= DNF ? t('сход') : (ms / 1000).toFixed(2).replace('.', ',') + t(' с'));
@@ -25,7 +26,7 @@ type Play = { drive: any; me: Side; rival: Side | null; params: any; result: any
 export function Race() {
   const { me, reload, push } = useApp();
   const [d, setD] = useState<any>(null);
-  const [tab, setTab] = useState<'go' | 'pvp' | 'history'>('go');
+  const [tab, setTab] = useState<'duel' | 'go' | 'pvp' | 'history'>('duel');
   const [car, setCar] = useState<any>(null);
   const [track, setTrack] = useState('drag');
   const [stake, setStake] = useState(5000);
@@ -86,10 +87,14 @@ export function Race() {
         <p>{t('Заезд едет сам: машину ведёт твой водитель, ты выбираешь трассу, машину и ставку.')}</p>
         <p>{t('Решают характеристики машины, тюнинг и навык гонщика. Погода и события (аварии, масло, поломки, ямы) случаются по ходу заезда — о них сообщат на карте.')}</p>
         <p>{t('С ботом: соперник на машине такой же силы, выигрыш — {p}% ставки.', { p: lim.bot_win_bps / 100 })}</p>
-        <p>{t('Вызов: твоё время увидят все, кто его обгонит — заберёт банк, не обгонят — банк твой. Комиссия {n}%.', { n: lim.fee_bps / 100 })}</p>
+        <p>{t('1 на 1: соперник подбирается по ELO, трасса и погода объявляются после подбора. Без ставки — меняются ELO и опыт навыка; на ставку — победитель забирает банк минус 5%; вызов друга — просто на интерес.')}</p>
+        {d?.legacy_open && <p>{t('Вызов: твоё время увидят все, кто его обгонит — заберёт банк, не обгонят — банк твой. Комиссия {n}%.', { n: lim.fee_bps / 100 })}</p>}
       </>} />
       <div className="page">
-        <Seg value={tab} onChange={setTab} options={[['go', t('Заезд')], ['pvp', t('Вызовы') + (d?.open?.length ? ' · ' + d.open.length : '')], ['history', t('История')]]} />
+        <Seg value={tab} onChange={setTab} options={[['duel', t('1 на 1')], ['go', t('С ботом')],
+          ...(d?.legacy_open || d?.open?.length ? [['pvp', t('Вызовы') + (d?.open?.length ? ' · ' + d.open.length : '')] as ['pvp', string]] : []), ['history', t('История')]]} />
+
+        {tab === 'duel' && <Pvp />}
 
         {tab === 'go' && (
           <>
@@ -132,9 +137,11 @@ export function Race() {
               <button className="btn go xl w" disabled={!canGo} onClick={() => start({ mode: 'bot', carId: car.user_car_id, track, stake })}>
                 <Bot size={19} /> {t('Гонка с ботом')}
               </button>
-              <button className="btn w" disabled={!canGo} onClick={() => start({ mode: 'host', carId: car.user_car_id, track, stake })}>
-                <Swords size={18} /> {t('Бросить вызов')}
-              </button>
+              {d?.legacy_open && (
+                <button className="btn w" disabled={!canGo} onClick={() => start({ mode: 'host', carId: car.user_car_id, track, stake })}>
+                  <Swords size={18} /> {t('Бросить вызов')}
+                </button>
+              )}
             </div>
 
             {d && (

@@ -665,3 +665,35 @@ h3 { font-weight: 800; font-size: 14px; margin: 10px 0 4px; }
 .ach.t1, .ach.t2, .ach.t3 { opacity: 1; } .ach.t1 { border-color: #b0793f; } .ach.t2 { border-color: #c9d1db; } .ach.t3 { border-color: #f2c230; box-shadow: 0 0 0 1px rgba(242,194,48,.25) inset; }
 .ach-ic { font-size: 24px; } .xp-bar.thin { height: 4px; margin-top: 4px; }
 .bid-btn { display: flex; flex-direction: column; align-items: center; gap: 1px; } .bid-btn .xs { opacity: .75; font-weight: 700; }
+
+/* ---------- гонки 1 на 1 */
+.pvp-profile { display: flex; flex-direction: row; gap: 16px; align-items: center; text-align: left; width: 100%; }
+.pvp-profile .h2 { color: var(--orange); }
+.pvp-note { display: flex; flex-direction: row; gap: 10px; align-items: flex-start; border-color: rgba(255, 194, 61, .4); color: var(--gold); }
+.pvp-note .sm { color: var(--text); }
+.pvp-hint { padding: 8px 10px; border-radius: 10px; background: rgba(47, 140, 255, .1); border: 1px solid rgba(47, 140, 255, .3); color: #b9d6ff; }
+.pvp-rules { padding: 0 4px; line-height: 1.45; }
+.pvp-search { align-items: center; }
+.pvp-radar { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; color: var(--orange); background: rgba(255, 107, 44, .12); position: relative; }
+.pvp-radar::after { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--orange); animation: pvp-ping 1.6s ease-out infinite; }
+@keyframes pvp-ping { from { transform: scale(1); opacity: .8; } to { transform: scale(1.7); opacity: 0; } }
+.pvp-cond { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pvp-cond > div { display: flex; flex-direction: column; gap: 2px; padding: 10px; border-radius: 12px; background: var(--card-2); border: 1px solid var(--line); min-width: 0; }
+.pvp-timer { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 12px; background: var(--card-3); font-weight: 800; }
+.pvp-timer.hot { background: var(--red); color: #fff; }
+.pvp-cars { display: flex; flex-direction: column; gap: 6px; max-height: 52vh; overflow-y: auto; }
+.pvp-car { display: flex; align-items: center; gap: 10px; padding: 6px 10px 6px 6px; border-radius: 12px; background: var(--card-2); border: 1px solid var(--line); text-align: left; width: 100%; }
+.pvp-car.on { border-color: var(--orange); box-shadow: inset 0 0 0 1px var(--orange); }
+.pvp-car-art { width: 72px; flex: none; display: grid; place-items: center; }
+.pvp-pts { display: flex; flex-direction: column; align-items: flex-end; flex: none; }
+.pvp-link { padding: 10px; border-radius: 10px; background: var(--card-2); border: 1px solid var(--line); font-size: 13px; word-break: break-all; }
+.pvp-replay { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; gap: 10px; background: var(--bg);
+  padding: calc(14px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom)); }
+.pvp-rp-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.pvp-rp-head .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.pvp-rp-head .dot.me { background: var(--orange); } .pvp-rp-head .dot.op { background: var(--blue); margin-left: 6px; }
+.pvp-canvas { flex: 1; width: 100%; min-height: 0; border-radius: 16px; background: var(--bg-2); border: 1px solid var(--line); }
+.pvp-feed { display: flex; flex-direction: column; gap: 4px; min-height: 104px; }
+.pvp-ev { font-size: 13px; padding: 5px 10px; border-radius: 10px; background: var(--card-2); border-left: 3px solid var(--blue); animation: fade .2s; }
+.pvp-ev.mine { border-left-color: var(--orange); }
+.pvp-res-row { display: flex; justify-content: center; gap: 16px; flex-wrap: wrap; font-size: 15px; }

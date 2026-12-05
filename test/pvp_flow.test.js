@@ -8,6 +8,7 @@ import * as E from '../tgcloud/lib/engine.js';
 import * as P from '../tgcloud/lib/pvp.js';
 import * as U from '../tgcloud/lib/pvp_rules.js';
 import * as R from '../tgcloud/lib/pvp_race.js';
+import * as G from '../tgcloud/lib/engine3.js';
 
 let db, clock = 0, seq = 0;
 const NOW = '(SELECT now FROM v_now)';
@@ -81,6 +82,16 @@ test('поиск в приложении: равные рейтинги свод
   assert.ok(r3.race.log.every((e) => e.who === 'both' || e.car === 1));
   assert.equal(r2.won, m.winner === 0);
   assert.equal((await P.history(db, 2)).length, 1);
+  // для проигрывания на карте: участки трассы совпадают с отрезками времени, итог и изменения для обоих
+  assert.equal(r2.sectors.length, r2.race.splits[0].length);
+  assert.equal(r2.sectors.length, r2.race.splits[1].length);
+  assert.deepEqual(r2.d_elo, [m.d_elo_a, m.d_elo_b]);
+  assert.equal(r3.xp, m.xp_b);
+  const h = (await P.history(db, 3))[0];
+  assert.equal(h.result, m.winner === 1 ? 'win' : m.winner === -1 ? 'draw' : 'loss');
+  assert.equal(h.opponent.id, 2);
+  // с запуском нового PvP кнопка старых вызовов скрыта
+  assert.equal((await G.racesView(db, 2)).legacy_open, false);
   await ok();
 });
 
