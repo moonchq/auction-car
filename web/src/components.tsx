@@ -1,3 +1,4 @@
+import { Lock } from 'lucide-react';
 import { PHOTOS } from './photos';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { call } from './tg';
@@ -5,6 +6,7 @@ import { RARITY, money, who, carNo } from './format';
 import { t } from './i18n';
 import { carSvg, containerSvg, svgUrl } from './art.js';
 import { Framed, ProfileBg } from './cosmetics';
+import { fpsGate } from './fps';
 
 // ---------- картинки из админки (с кэшем по версиям) ----------
 let versions: Record<string, number> | null = null;
@@ -143,7 +145,9 @@ export function Money({ value, className }: { value: number; className?: string 
     const start = performance.now(), a = from.current, b = value;
     if (a === b) return;
     let raf = 0;
+    const due = fpsGate();
     const step = (t: number) => {
+      if (!due(t)) { raf = requestAnimationFrame(step); return; }
       const k = Math.min(1, (t - start) / 450);
       setShown(Math.round(a + (b - a) * (1 - Math.pow(1 - k, 3))));
       if (k < 1) raf = requestAnimationFrame(step); else from.current = b;
@@ -182,6 +186,7 @@ export function CarCard({ car, onClick, ribbon }: { car: any; onClick?: () => vo
     <button className={`carcard press r-${car.rarity}`} onClick={onClick}>
       {ribbon && <span className="ribbon">{ribbon}</span>}
       {car.tune_level > 0 && <span className="tune-badge">{t('Тюнинг {n}', { n: car.tune_level })}</span>}
+      {!!car.locked && <span className="lock-badge" title={t('Закреплена')}><Lock size={12} /></span>}
       <CarArt car={car} height={72} />
       <div className="l2">{car.name}</div>
       <div className="row between g6"><span className="row g4"><RarityTag r={car.rarity} />{!!car.exclusive && <ExclMark />}</span><span className="price">{money(car.price)}</span></div>

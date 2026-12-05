@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Trophy, History, Users, Send, Ticket, Shield, TrendingUp, TrendingDown, Share2, CarFront, Gauge, Flag, Store, UserPlus, UserCheck, ShoppingBag, Settings, BarChart3, MessageSquareWarning, Bug, Lightbulb, Palette, Target } from 'lucide-react';
+import { Trophy, History, Users, Send, Ticket, Shield, TrendingUp, TrendingDown, Share2, CarFront, Flag, Store, UserPlus, UserCheck, ShoppingBag, Settings, BarChart3, MessageSquareWarning, Bug, Lightbulb, Palette, Target } from 'lucide-react';
 import { call, clientId, errorText, haptic, share, toast } from '../tg';
 import { short, money, who, ago, LEDGER, RARITY, RARITIES } from '../format';
 import { t, getLang } from '../i18n';
-import { Avatar, CarArt, CarCard, CarInfo, RarityTag, Sheet, Stat, Money, ProfileBg } from '../components';
-import { AppBar, Sect, Li, Seg, Empty, Ic, Nick, Kv, FriendPicker } from '../ui';
+import { Avatar, CarCard, CarInfo, Sheet, ProfileBg } from '../components';
+import { AppBar, Sect, Li, Seg, Empty, Nick, Kv, FriendPicker } from '../ui';
 import { useApp } from '../App';
 
-const num = (s: number) => s.toFixed(2).replace('.', ',');
 
 // Подробная статистика — те же цифры, что в боте (/stats): аукционы, гараж, гонки, деньги, прочее.
 function StatsBody({ id }: { id: number }) {
@@ -150,43 +149,6 @@ export function Player({ id, root = false }: { id: number; root?: boolean }) {
           </CarInfo>
         )}
       </Sheet>
-    </>
-  );
-}
-
-export function SkillPage() {
-  const { pop, reload } = useApp();
-  const [s, setS] = useState<any>(null);
-  const [busy, setBusy] = useState(false);
-  useEffect(() => { call('app_player', { action: 'skill' }).then(setS, (e) => toast(errorText(e))); }, []);
-  const buy = async (count: number) => {
-    setBusy(true);
-    try { setS(await call('app_player', { action: 'buy_skill', count, clientId: clientId() })); haptic('success'); toast(t('Навык улучшен')); reload(); } catch (e) { haptic('error'); toast(errorText(e)); }
-    setBusy(false);
-  };
-  return (
-    <>
-      <AppBar title={t('Навык гонщика')} back={pop} help={<p>{t('Показатель улучшается с 0,98 до 0,20 и прибавляется ко времени заезда: чем меньше, тем быстрее.')}</p>} />
-      <div className="page">
-        {s && (
-          <>
-            <div className="card blue">
-              <div className="row"><Ic icon={Gauge} tone="blue" size={44} /><div className="grow"><div className="sm muted">{t('Уровень')}</div><div className="skill-big">{s.level}<span className="h3 muted"> / {s.max_level}</span></div></div></div>
-              <div className="bar blue"><i style={{ width: `${(s.purchases / s.max) * 100}%` }} /></div>
-              <Kv k={t('Показатель навыка')} v={num(s.reaction)} c="var(--blue)" />
-              <Kv k={t('Улучшений')} v={`${s.purchases} / ${s.max}`} />
-              <Kv k={t('Вся прокачка')} v={money(s.total_cost)} />
-            </div>
-            {s.price1 != null ? (
-              <div className="card">
-                <Kv k={t('Следующее улучшение')} v={`${num(s.reaction)} → ${num(s.next_reaction)}`} />
-                <button className="btn go xl w" disabled={busy || s.balance < s.price1} onClick={() => buy(1)}>{t('Улучшить')} · {money(s.price1)}</button>
-                {s.price10 != null && <button className="btn info w" disabled={busy || s.balance < s.price10} onClick={() => buy(10)}>×10 → {num(s.reaction10)} · {money(s.price10)}</button>}
-              </div>
-            ) : <div className="card gold"><div className="h3 center">{t('Максимальный уровень!')}</div></div>}
-          </>
-        )}
-      </div>
     </>
   );
 }

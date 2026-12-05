@@ -101,13 +101,6 @@ export function Nick({ u, size = 22, noAva = false }: { u: any; size?: number; n
   );
 }
 
-export function Spark({ data, up }: { data: number[]; up?: boolean }) {
-  if (!data || data.length < 2) return <svg className="spark" />;
-  const lo = Math.min(...data), hi = Math.max(...data), sp = hi - lo || 1;
-  const pts = data.map((v, i) => `${(i / (data.length - 1)) * 64},${22 - ((v - lo) / sp) * 20}`).join(' ');
-  return <svg className="spark" viewBox="0 0 64 24"><polyline points={pts} fill="none" stroke={up === false ? 'var(--red)' : 'var(--green)'} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" /></svg>;
-}
-
 export function Delta({ v }: { v: number }) {
   return <span className={`delta ${v > 0 ? 'up' : v < 0 ? 'down' : 'flat'}`}>{v > 0 ? '▲' : v < 0 ? '▼' : '•'} {Math.abs(v).toLocaleString('ru-RU')}%</span>;
 }

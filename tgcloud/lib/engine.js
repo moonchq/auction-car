@@ -355,8 +355,6 @@ export async function bid(db, uid, roomId, { amount = null, raise = null, opId }
   return { auction: await db.get('SELECT * FROM auctions WHERE id = :a', { ':a': a.id }), replay: false };
 }
 
-export function minBid(a, st) { return Math.max(st.min_bid ?? 0, a.current_bid + st.bet_step); }
-
 // ---------- гараж ----------
 export async function sellRate(db, uid, userCarId) {
   const r = await db.get(
@@ -376,6 +374,13 @@ export async function sellCar(db, uid, userCarId) {
   await exec(db, `INSERT INTO car_sales (user_car_id, user_id, amount, rate_bps, created_at) VALUES (:c, :u, :a, :r, ${NOW})`,
     { ':c': userCarId, ':u': uid, ':a': q.amount, ':r': q.rate });
   return q;
+}
+
+// замок на машине: пока включён, её нельзя продать, выставить, предложить игроку или вложить в апгрейдер
+export async function lockCar(db, uid, userCarId, on) {
+  const r = await exec(db, 'UPDATE user_cars SET locked = :l WHERE id = :c AND user_id = :u AND status = \'owned\'', { ':l': on ? 1 : 0, ':c': userCarId, ':u': uid });
+  if (!r.rowsAffected) throw new GameError('CAR_NOT_FOUND');
+  return { locked: on ? 1 : 0 };
 }
 
 export async function upgradeGarage(db, uid) {

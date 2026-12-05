@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { FastForward } from 'lucide-react';
 import * as D from './drive.js';
 import { t } from './i18n';
+import { fpsGate } from './fps';
 
 export type Side = { car: any; reaction: number; inputs?: number[][]; ai?: number; label: string };
 export const WICON: Record<string, string> = { sun: '☀️', rain: '🌧️', storm: '⛈️', fog: '🌫️', snow: '🌨️', ice: '🧊', wind: '💨' };
@@ -76,7 +77,9 @@ export function RaceMap({ track, seed, me, rival, onDone, overlay, done }:
     if (skip) { setTick(total); return; }
     let raf = 0;
     const t0 = performance.now(), g = tr.green / D.TICK;
+    const due = fpsGate();
     const loop = (now: number) => {
+      if (!due(now)) { raf = requestAnimationFrame(loop); return; }
       const el = (now - t0) / 1000;
       const k = el < g ? el * D.TICK : tr.green + (el - g) * D.TICK * speed;
       const next = Math.min(total, Math.round(k));

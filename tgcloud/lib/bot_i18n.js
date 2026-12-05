@@ -3,7 +3,6 @@
 // премиум-версия (lib/premium_emoji.js) — при отправке они заменяются анимированными.
 import { fill } from './texts.js';
 
-export const LANGS = ['en', 'ru'];
 export const normLang = (l) => (l === 'ru' ? 'ru' : 'en');
 
 const T = {

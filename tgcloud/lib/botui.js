@@ -27,19 +27,6 @@ export function mainKeyboard(lang) {
     resize_keyboard: true, is_persistent: true, input_field_placeholder: 'Cargoo',
   };
 }
-export function settingsKeyboard(lang) {
-  const b = (k) => ({ text: tr(lang, k) });
-  return {
-    keyboard: [
-      [b('b_lang')],
-      [b('b_howto'), b('b_promo')],
-      [b('b_help'), b('b_rules')],
-      [b('b_stats'), b('b_groups')],
-      [b('b_support'), b('b_back')],
-    ],
-    resize_keyboard: true, is_persistent: true, input_field_placeholder: 'Cargoo',
-  };
-}
 // подпись кнопки клавиатуры (без эмодзи — у кнопок он иконкой) → раздел; оба языка
 const plainText = (s) => String(s ?? '').replace(/\p{Extended_Pictographic}|️|‍|[\u{1F1E6}-\u{1F1FF}]/gu, '').trim().toLowerCase();
 const KEYS = { b_auction: 'auction', b_top: 'top', b_profile: 'profile', b_ref: 'ref', b_settings: 'settings', b_lang: 'lang', b_howto: 'howto',

@@ -460,6 +460,7 @@ export const EN: Record<string, string> = {
   'Ур. {n}': 'Lv {n}',
   '{a} / {b} опыта до уровня {n}': '{a} / {b} XP to level {n}',
   'Аукционы': 'Auctions', 'Сыграно аукционов': 'Auctions played', 'Побед': 'Wins', 'Самый дорогой выигрыш': 'Top win', 'Машин сейчас': 'Cars now', 'Лучшая': 'Best car', 'Гонок 1 на 1': '1v1 races', 'Побед 1 на 1': '1v1 wins', 'Гонок / побед (вызовы)': 'Races / wins (challenges)', 'Деньги и сделки': 'Money and deals', 'Апгрейдов · удачных': 'Upgrades · won', 'Рынок: продано / куплено': 'Market: sold / bought', 'Прочее': 'Other', 'Место по балансу': 'Balance rank', 'В игре с': 'Playing since', 'Гонки 1 на 1': '1v1 races', 'ELO {e} · уровень {l} · победы {w}/{n}': 'ELO {e} · level {l} · wins {w}/{n}',
+  'Машина закреплена — продать нельзя': 'Car locked — selling is off', 'Замок снят': 'Lock removed', 'Машина закреплена замком — сначала сними замок': 'Car is locked — remove the lock first', 'Замок': 'Lock', 'закреплена': 'locked', 'Закреплена': 'Locked',
   'Баланс': 'Balance',
   'Машин': 'Cars',
   'Гараж стоит': 'Garage value',

@@ -59,7 +59,7 @@ export function CarFilterBar({ list, f, onChange, rarities = RARITIES, extraSort
       ))}
     </div>
   );
-  const sortChips = (cls: string) => sorts.map(([k, l]) => <button key={k} className={`chip${f.sort === k ? ' on' : ''}`} onClick={() => set({ sort: k })}>{t(l)}</button>);
+  const sortChips = () => sorts.map(([k, l]) => <button key={k} className={`chip${f.sort === k ? ' on' : ''}`} onClick={() => set({ sort: k })}>{t(l)}</button>);
   const total = n + (f.rarity ? 1 : 0) + extraCount;
   const details = (
     <>
@@ -97,7 +97,7 @@ export function CarFilterBar({ list, f, onChange, rarities = RARITIES, extraSort
         <Sheet open={open} onClose={() => setOpen(false)} title={t('Фильтры')}>
           <div className="col g16">
             {extra}
-            <div className="col g8"><span className="sm muted">{t('Сортировка')}</span><div className="row wrap g6">{sortChips('')}</div></div>
+            <div className="col g8"><span className="sm muted">{t('Сортировка')}</span><div className="row wrap g6">{sortChips()}</div></div>
             <div className="col g8"><span className="sm muted">{t('Редкость')}</span>
               <div className="row wrap g6">
                 <button className={`chip${!f.rarity ? ' on' : ''}`} onClick={() => set({ rarity: null })}>{t('Все')}</button>
@@ -119,7 +119,7 @@ export function CarFilterBar({ list, f, onChange, rarities = RARITIES, extraSort
       {rarityChips}
       <div className="chips">
         <button className={`chip${n ? ' on' : ''}`} onClick={() => setOpen(true)}><SlidersHorizontal size={15} /> {t('Фильтры')}{n ? ` · ${n}` : ''}</button>
-        {sortChips('')}
+        {sortChips()}
       </div>
       <Sheet open={open} onClose={() => setOpen(false)} title={t('Фильтры')}>
         <div className="col g12">

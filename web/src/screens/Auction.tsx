@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { LogOut, Users, Pencil, Package } from 'lucide-react';
 import { call, clientId, errorText, haptic, toast } from '../tg';
 import { money, RARITY } from '../format';
-import { Avatar, CarArt, ContainerArt, RarityTag, Sheet, Money } from '../components';
+import { Avatar, ContainerArt, RarityTag, Sheet, Money } from '../components';
 import { ContainerScene, TIMING } from '../Unboxing';
 import { fx } from '../sound';
 import { AppBar, Sect, Li, Nick } from '../ui';

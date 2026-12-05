@@ -73,7 +73,7 @@ export async function garageView(db, uid, { page = 1, size = 30, rarity = null }
   const p = { ':u': uid, ...(rarity ? { ':r': rarity } : {}) };
   const total = (await db.get(`SELECT count(*) AS n FROM user_cars uc JOIN cars c ON c.id = uc.car_id WHERE ${where}`, p)).n;
   const rows = await db.all(
-    `SELECT uc.id AS user_car_id, uc.obtained_at, uc.source, uc.paid, c.*, ${COPIES()},
+    `SELECT uc.id AS user_car_id, uc.obtained_at, uc.source, uc.paid, uc.locked, c.*, ${COPIES()},
        (SELECT COALESCE(sum(level), 0) FROM car_tuning t WHERE t.user_car_id = uc.id) AS tune_level
      FROM user_cars uc JOIN cars c ON c.id = uc.car_id
      WHERE ${where} ORDER BY CASE c.rarity WHEN 'mystic' THEN -1 WHEN 'mythic' THEN 0 WHEN 'epic' THEN 1 WHEN 'rare' THEN 2 ELSE 3 END, c.price DESC, uc.id DESC
@@ -92,7 +92,7 @@ export async function garageView(db, uid, { page = 1, size = 30, rarity = null }
 
 export async function carView(db, uid, userCarId) {
   const r = await db.get(
-    `SELECT uc.id AS user_car_id, uc.user_id, uc.obtained_at, uc.source, uc.paid, uc.status, c.*, ${COPIES()} FROM user_cars uc JOIN cars c ON c.id = uc.car_id
+    `SELECT uc.id AS user_car_id, uc.user_id, uc.obtained_at, uc.source, uc.paid, uc.status, uc.locked, c.*, ${COPIES()} FROM user_cars uc JOIN cars c ON c.id = uc.car_id
      WHERE uc.id = :i`, { ':i': userCarId });
   if (!r || r.user_id !== uid) return null;
   const sale = r.status === 'owned' ? await sellRate(db, uid, userCarId) : null;

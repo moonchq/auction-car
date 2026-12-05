@@ -1,10 +1,10 @@
 import { Unboxing } from '../Unboxing';
 import { useCallback, useEffect, useState } from 'react';
-import { CarFront, Handshake, Zap, Landmark, Check, X, Store, Sparkles } from 'lucide-react';
+import { CarFront, Handshake, Zap, Landmark, Check, X, Store, Sparkles, Lock, LockOpen } from 'lucide-react';
 import { call, clientId, errorText, haptic, toast } from '../tg';
 import { money, who, carNo, RARITY } from '../format';
 import { CarArt, CarCard, ContainerArt, RarityTag, Sheet, Stat, ExclMark, ExclTag } from '../components';
-import { AppBar, Sect, Li, Empty, Ic, FriendPicker, Kv, useConfirm, HIGH_RARITY } from '../ui';
+import { AppBar, Sect, Li, Empty, FriendPicker, Kv, useConfirm, HIGH_RARITY } from '../ui';
 import { useApp } from '../App';
 import { CarFilterBar, applyCarFilter, F0, type CarF } from '../carfilter';
 import { t } from '../i18n';
@@ -123,6 +123,14 @@ export function CarPage({ id }: { id: number }) {
     if (r) { reload(); pop(); }
   };
   const confirm = useConfirm();
+  // замок: пока включён — продать, выставить, предложить игроку и вложить в апгрейдер нельзя (проверяет сервер)
+  const lock = async () => {
+    if (busy) return; setBusy(true);
+    try { const r = await call('app_garage', { action: 'lock', id: car.user_car_id, locked: !car.locked }); setCar({ ...car, locked: r.locked }); haptic('success'); toast(r.locked ? t('Машина закреплена — продать нельзя') : t('Замок снят')); reload(); }
+    catch (e) { haptic('error'); toast(errorText(e)); }
+    setBusy(false);
+  };
+  const blocked = () => { haptic('error'); toast(t('Машина закреплена замком — сначала сними замок')); };
   if (!car) return <><AppBar title={t('Машина')} back={pop} /><div className="page" /></>;
   const net = Math.floor((Number(price) || 0) * (1 - me.fees.player / 10000));
   // эпические машины и выше — только после подтверждения
@@ -135,7 +143,9 @@ export function CarPage({ id }: { id: number }) {
       <AppBar title={car.name} back={pop} />
       <div className={`page r-${car.rarity}`}>
         <div className="card pad0">
-          <div className="hero-img"><CarArt car={car} height={180} studio /></div>
+          <div className="hero-img"><CarArt car={car} height={180} studio />
+            {car.sale && <button className={`car-lock press${car.locked ? ' on' : ''}`} disabled={busy} onClick={lock} aria-label={t('Замок')}>{car.locked ? <Lock size={20} /> : <LockOpen size={20} />}</button>}
+          </div>
           <div className="col g8" style={{ padding: 14 }}>
             <div className="row between"><span className="row g4"><RarityTag r={car.rarity} />{!!car.exclusive && <ExclMark />}</span><span className="sm muted">{carNo(car)}{car.country ? ` · ${t(car.country)}` : ''}</span></div>
             <div className="h2">{car.name}</div>
@@ -155,14 +165,14 @@ export function CarPage({ id }: { id: number }) {
         {car.sale && <Tuning userCarId={car.user_car_id} onChange={() => call('app_garage', { action: 'car', id }).then(setCar, () => {})} />}
         {car.sale && (
           <>
-            <Sect>{t('Продать')}</Sect>
-            <div className="card list">
+            <Sect>{t('Продать')}{car.locked ? <span className="xs muted"> · <Lock size={11} /> {t('закреплена')}</span> : null}</Sect>
+            <div className={`card list${car.locked ? ' is-locked' : ''}`}>
               <Li icon={car.sale.quick ? Zap : Landmark} tone={car.sale.quick ? '' : 'blue'}
                 title={`${car.sale.quick ? t('Быстрая продажа') : t('Государству')} · ${money(car.sale.amount)}`}
                 sub={t('Сразу, комиссия {n}%', { n: car.sale.rate / 100 }) + (car.sale.quick ? t(' · первые {n} после получения', { n: (car.sale.window ?? 900) >= 3600 ? t('{h} ч', { h: car.sale.window / 3600 }) : t('{m} мин', { m: Math.round((car.sale.window ?? 900) / 60) }) }) : '')}
-                onClick={async () => { if (busy || !(await sure(t('продать'), car.sale.amount))) return; run('app_garage', { action: 'sell', id: car.user_car_id }, (r) => t('Продано за {m}', { m: money(r.sold.amount) })); }} />
-              {['epic', 'mythic', 'mystic'].includes(car.rarity) && <Li icon={Store} tone="green" title={t('Выставить на рынок')} sub={t('Свою цену увидят все игроки')} onClick={() => setMode('market')} />}
-              <Li icon={Handshake} tone="gold" title={t('Продать игроку')} sub={t('Предложение придёт ему в бот')} onClick={() => setMode('player')} />
+                onClick={async () => { if (car.locked) return blocked(); if (busy || !(await sure(t('продать'), car.sale.amount))) return; run('app_garage', { action: 'sell', id: car.user_car_id }, (r) => t('Продано за {m}', { m: money(r.sold.amount) })); }} />
+              {['epic', 'mythic', 'mystic'].includes(car.rarity) && <Li icon={Store} tone="green" title={t('Выставить на рынок')} sub={t('Свою цену увидят все игроки')} onClick={() => (car.locked ? blocked() : setMode('market'))} />}
+              <Li icon={Handshake} tone="gold" title={t('Продать игроку')} sub={t('Предложение придёт ему в бот')} onClick={() => (car.locked ? blocked() : setMode('player'))} />
             </div>
           </>
         )}

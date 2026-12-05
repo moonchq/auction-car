@@ -7,6 +7,7 @@ import { t } from './i18n';
 import { money } from './format';
 import { fx } from './sound';
 import { themeOf, groundPattern, roadPattern, offsetPath, drawDeco, drawCar } from './raceArt';
+import { fpsGate } from './fps';
 
 export const TRACK: Record<string, { name: string; stats: string }> = {
   drag: { name: 'Драг', stats: 'разгон · мощность · скорость' },
@@ -151,7 +152,9 @@ export function PvpRace({ v, onClose }: { v: any; onClose: () => void }) {
     let T = -PRE * k, last = performance.now(), camH = sample(tr, 0).h, zoom = 1, ended = false, focusSwitch = 0, endAt = 0;
     const spdS = [0, 0];
     let raf = 0;
+    const due = fpsGate();
     const frame = (now: number) => {
+      if (!due(now)) { raf = requestAnimationFrame(frame); return; }
       const dtS = Math.min(0.05, (now - last) / 1000); last = now;
       if (!pausedRef.current) T += dtS * 1000 * k;
       if (skip.current) { skip.current = false; T = finish + POST * k * 0.6; for (const e of evs) e.shown = true; wx = r.weatherEnd ?? wx; wMix = 1; }

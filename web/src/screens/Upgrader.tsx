@@ -12,6 +12,7 @@ import { useApp } from '../App';
 import { CarFilterBar, applyCarFilter, F0, type CarF } from '../carfilter';
 import { fx, select } from '../sound';
 import { t } from '../i18n';
+import { fpsGate } from '../fps';
 
 const pct = (ppm: number) => (ppm / 10_000).toFixed(ppm >= 100_000 ? 1 : 2).replace('.', ',') + '%';
 const MULTS = [1.5, 2, 3, 5, 10];
@@ -34,13 +35,12 @@ export function Upgrader() {
   const [spinning, setSpinning] = useState(false);
   const [res, setRes] = useState<any>(null);
   const [hist, setHist] = useState<any[]>([]);
-  const base = useRef(0);
 
   const load = useCallback(() => call('app_garage', { action: 'list' }).then(setG, (e) => toast(errorText(e))), []);
   const loadHist = useCallback(() => call('app_garage', { action: 'up_history' }).then((r: any) => setHist(r.history), () => {}), []);
   useEffect(() => { load(); loadHist(); }, [load, loadHist]);
 
-  const cars = useMemo(() => (g?.cars ?? []).filter((c: any) => !c.listed), [g]);
+  const cars = useMemo(() => (g?.cars ?? []).filter((c: any) => !c.listed && !c.locked), [g]);
   const carsValue = cars.filter((c: any) => sel.includes(c.user_car_id)).reduce((s: number, c: any) => s + c.price, 0);
   const cash = Math.min(me.balance, Math.round((carsValue * cashK) / 100) * 100);
 
@@ -90,7 +90,9 @@ export function Upgrader() {
       if (arrow.current) { arrow.current.classList.remove('kick'); void arrow.current.offsetWidth; arrow.current.classList.add('kick'); }
       if (now - lastSound > 45) { lastSound = now; fx.tick(); if (slow) select(); }
     };
+    const due = fpsGate();
     const frame = (now: number) => {
+      if (!due(now)) { requestAnimationFrame(frame); return; }
       if (!stop) a += V * (now - last);
       else {
         const k = Math.min(1, (now - stop.t0) / stop.T);

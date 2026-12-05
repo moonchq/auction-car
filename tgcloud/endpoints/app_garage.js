@@ -1,7 +1,7 @@
 // Гараж: машины, продажа, предложения игрокам, контейнеры из инвентаря, расширение.
 import { COPIES } from '../lib/sql.js';
 import { endpoint } from '../lib/endpoint.js';
-import { sellCar, offerCar, answerOffer, openContainer, upgradeGarage, GameError, idOf } from '../lib/engine.js';
+import { sellCar, lockCar, offerCar, answerOffer, openContainer, upgradeGarage, GameError, idOf } from '../lib/engine.js';
 import { garageView, carView } from '../lib/views.js';
 import { upgradeTargets, upgradeSpin, upgradeHistory } from '../lib/upgrade.js';
 import { tuneView, tuneBuy } from '../lib/tuning.js';
@@ -15,6 +15,7 @@ export default endpoint(async (db, uid, input) => {
     if (!c) throw new GameError('CAR_NOT_FOUND');
     return c;
   }
+  if (a === 'lock') return lockCar(db, uid, idOf(input.id), !!input.locked);
   if (a === 'sell') return { sold: await sellCar(db, uid, idOf(input.id)) };
   if (a === 'offer') return { offer: await offerCar(db, uid, idOf(input.id), input.to, input.price) };
   if (a === 'answer') return { offer: await answerOffer(db, uid, idOf(input.id), !!input.accept) };

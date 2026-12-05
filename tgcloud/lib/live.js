@@ -77,12 +77,6 @@ async function rememberFileId(db, img, msg) {
     { ':f': msg.photo[msg.photo.length - 1].file_id, ':k': img.kind, ':i': img.id, ':v': img.v });
 }
 
-export async function carPhoto(db, api, InputFile, carId) {
-  const img = await imageFor(db, InputFile, 'car', carId);
-  if (!img) return null;
-  return typeof img.media === 'string' ? img.media : { upload: img.media, v: img.v, img };
-}
-
 // какая картинка у сообщения комнаты сейчас: разыгранная машина или текущий контейнер
 async function roomImage(db, InputFile, v) {
   const a = v.auction;

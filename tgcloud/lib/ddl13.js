@@ -321,3 +321,44 @@ export async function migration75(db) {
 // 76: цвет машины в гонке = цвет кузова на фото (все машины с фото — из каталога миграций; дальше цвет меняет админ).
 import { CAR_COLORS } from './car_colors.js';
 export const MIGRATION_76 = Object.entries(CAR_COLORS).map(([id, c]) => `UPDATE cars SET color = '${c}' WHERE id = ${Number(id)}`);
+
+// 77: блокировка продажи машины (user_cars.locked). Пока замок включён, машину нельзя продать государству,
+// выставить на рынок, предложить игроку или вложить в апгрейдер; при включении замка открытые объявления
+// и предложения по ней снимаются. Проверки — в базе (триггеры), обойти из кода нельзя.
+const LOCKED = (id) => `(SELECT locked FROM user_cars WHERE id = ${id}) = 1`;
+export async function migration77(db) {
+  const ct = (await db.get("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'user_cars'")).sql;
+  if (!/\blocked\b/.test(ct)) await db.run('ALTER TABLE user_cars ADD COLUMN locked INTEGER NOT NULL DEFAULT 0 CHECK (locked IN (0, 1))');
+  for (const q of [
+    `CREATE TRIGGER IF NOT EXISTS user_cars_lock BEFORE UPDATE ON user_cars WHEN OLD.locked = 1 BEGIN
+       SELECT RAISE(ABORT, 'CAR_LOCKED') WHERE NEW.status <> OLD.status OR NEW.user_id <> OLD.user_id;
+     END`,
+    `CREATE TRIGGER IF NOT EXISTS user_cars_lock_on AFTER UPDATE OF locked ON user_cars WHEN NEW.locked = 1 AND OLD.locked = 0 BEGIN
+       UPDATE market_listings SET status = 'cancelled', resolved_at = ${NOW} WHERE user_car_id = NEW.id AND status = 'open';
+       UPDATE sale_offers SET status = 'cancelled', resolved_at = ${NOW} WHERE user_car_id = NEW.id AND status = 'pending';
+     END`,
+    `CREATE TRIGGER IF NOT EXISTS car_sales_lock BEFORE INSERT ON car_sales BEGIN
+       SELECT RAISE(ABORT, 'CAR_LOCKED') WHERE ${LOCKED('NEW.user_car_id')};
+     END`,
+    `CREATE TRIGGER IF NOT EXISTS listings_lock BEFORE INSERT ON market_listings BEGIN
+       SELECT RAISE(ABORT, 'CAR_LOCKED') WHERE ${LOCKED('NEW.user_car_id')};
+     END`,
+    `CREATE TRIGGER IF NOT EXISTS offers_lock BEFORE INSERT ON sale_offers BEGIN
+       SELECT RAISE(ABORT, 'CAR_LOCKED') WHERE ${LOCKED('NEW.user_car_id')};
+     END`,
+    `CREATE TRIGGER IF NOT EXISTS upgrades_lock BEFORE INSERT ON upgrades BEGIN
+       SELECT RAISE(ABORT, 'CAR_LOCKED') WHERE EXISTS (SELECT 1 FROM user_cars WHERE locked = 1 AND id IN (SELECT value FROM json_each(NEW.items)));
+     END`,
+  ]) await db.run(q);
+}
+
+// 78: переоценка оформления профиля — цена по тому, как оно выглядит: лучше — дороже. Набор цен прежний
+// (те же ступени в звёздах), поменялось только, какое оформление на какой ступени. Витрина — по цене.
+export const COSMETIC_RESTARS = {
+  drift: 25, carbon: 35, checker: 50, storm: 60, galaxy: 70, warp: 75, flames: 80, nightcity: 90, hologram: 100, neon: 120, aurora: 150, goldrush: 250,
+  bolt: 25, chrome: 35, finish: 40, tire: 50, tacho: 60, holo: 75, pulse: 75, fire: 90, nitro: 100, rainbow: 120, gold: 150, legend: 250,
+};
+export const MIGRATION_78 = Object.entries(COSMETIC_RESTARS).flatMap(([id, stars]) => [
+  `UPDATE star_products SET stars = ${stars} WHERE id = 'cos_${id}'`,
+  `UPDATE cosmetics SET sort = ${stars} WHERE id = '${id}'`,
+]);

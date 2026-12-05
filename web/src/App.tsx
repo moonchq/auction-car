@@ -13,7 +13,7 @@ import { Upgrader } from './screens/Upgrader';
 import { ShopPage, CatalogPage } from './screens/Shop';
 import { StylePage } from './screens/Style';
 import { TasksPage } from './screens/Tasks';
-import { Player, LeadersPage, HistoryPage, FriendsPage, TransferPage, PromoPage, SkillPage, FeedbackPage } from './screens/Profile';
+import { Player, LeadersPage, HistoryPage, FriendsPage, TransferPage, PromoPage, FeedbackPage } from './screens/Profile';
 import { BattlePass } from './screens/BattlePass';
 import { Admin } from './screens/Admin';
 import { SettingsPage } from './screens/Settings';
@@ -23,7 +23,7 @@ import { setFx, select } from './sound';
 export type Tab = 'home' | 'garage' | 'auction' | 'race' | 'profile';
 export type Route =
   | { name: 'player'; id: number } | { name: 'car'; id: number } | { name: 'catalog'; id: number } | { name: 'transfer'; to?: string }
-  | { name: 'garage' | 'market' | 'progress' | 'upgrader' | 'skill' | 'bp' | 'shop' | 'friends' | 'promo' | 'leaders' | 'history' | 'admin' | 'settings' | 'feedback' | 'style' | 'tasks' };
+  | { name: 'garage' | 'market' | 'progress' | 'upgrader' | 'bp' | 'shop' | 'friends' | 'promo' | 'leaders' | 'history' | 'admin' | 'settings' | 'feedback' | 'style' | 'tasks' };
 
 type Ctx = {
   me: any; reload: () => Promise<void>; tab: Tab; setTab: (t: Tab) => void;
@@ -163,7 +163,6 @@ function Page({ r }: { r: Route }) {
     case 'market': return <Market back />;
     case 'progress': return <ProgressPage />;
     case 'upgrader': return <Upgrader />;
-    case 'skill': return <SkillPage />;
     case 'bp': return <BattlePass />;
     case 'shop': return <ShopPage />;
     case 'friends': return <FriendsPage />;

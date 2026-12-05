@@ -327,5 +327,3 @@ export function ProfileBg({ id }: { id?: string | null }) {
   };
   return <div className={`pb pb-${id}`} aria-hidden>{layers[id] ?? null}</div>;
 }
-export const FRAME_IDS = Object.keys(FRAMES);
-export const BG_IDS = ['carbon', 'checker', 'neon', 'flames', 'galaxy', 'aurora', 'goldrush', 'hologram', 'nightcity', 'warp', 'drift', 'storm'];
