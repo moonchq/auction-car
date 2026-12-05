@@ -3,7 +3,7 @@
 // и, если нужно, кнопки действий под карточкой. Тексты — lib/bot_i18n.js, данные — views.js (те же, что в Mini App).
 import { profileView, topView, money, esc, nick, RARITY } from './views.js';
 import { settings, getUser } from './engine.js';
-import { tr } from './bot_i18n.js';
+import { tr, rarityName } from './bot_i18n.js';
 import { table } from './richui.js';
 import { MINI_APP_URL, BOT_USERNAME, SITE_URL, termsUrl, privacyUrl } from './config.js';
 
@@ -105,25 +105,42 @@ export const rulesScreen = (lang) => card('rules', lang, 'rules', { terms: terms
   [[{ text: tr(lang, 'b_terms'), url: termsUrl(lang) }, { text: tr(lang, 'b_privacy'), url: privacyUrl(lang) }]]);
 export const supportScreen = (lang) => card('support', lang, 'support', {}, [[{ text: tr(lang, 'b_write'), callback_data: 'ask:support', style: 'primary' }]]);
 
+// статистика — только игрок, подробно: аукционы, гараж (по редкостям), гонки, деньги и сделки, друзья, стаж
 export async function statsScreen(db, uid, lang) {
   const u = await getUser(db, uid);
-  const n = async (q) => (await db.get(q).catch(() => null))?.n ?? 0;
-  const vars = {
-    bids: u.bids_made, wins: u.wins, opened: u.containers_opened, got: u.cars_obtained, sold: u.cars_sold,
-    earned: money(u.earned_total), spent: money(u.spent_total), refs: u.referrals_count,
-    players: await n('SELECT count(*) AS n FROM users WHERE id > 0'),
-    cars: await n("SELECT count(*) AS n FROM user_cars WHERE status = 'owned'"),
-    auctions: await n("SELECT count(*) AS n FROM auctions WHERE status = 'won'"),
-    races: await n("SELECT count(*) AS n FROM races WHERE status = 'done'") + await n("SELECT count(*) AS n FROM drives WHERE status = 'done'"),
+  const p = await profileView(db, uid);
+  const q = { ':u': uid };
+  const one = async (sql, d = 0) => (await db.get(sql, q).catch(() => null))?.n ?? d;
+  const played = await one('SELECT count(DISTINCT auction_id) AS n FROM bids WHERE user_id = :u');
+  const topWin = await one("SELECT max(current_bid) AS n FROM auctions WHERE leader_id = :u AND status = 'won'");
+  const races = await one("SELECT count(*) AS n FROM races WHERE status = 'done' AND (host_id = :u OR guest_id = :u)");
+  const raceWins = await one("SELECT count(*) AS n FROM races WHERE status = 'done' AND winner_id = :u");
+  const upg = await db.get('SELECT count(*) AS n, COALESCE(sum(won), 0) AS w FROM upgrades WHERE user_id = :u', q).catch(() => null) ?? { n: 0, w: 0 };
+  const sales = await one("SELECT count(*) AS n FROM market_listings WHERE seller_id = :u AND status = 'sold'");
+  const buys = await one("SELECT count(*) AS n FROM market_listings WHERE buyer_id = :u AND status = 'sold'");
+  const byR = Object.fromEntries((await db.all(`SELECT c.rarity AS r, count(*) AS n FROM user_cars uc JOIN cars c ON c.id = uc.car_id
+    WHERE uc.user_id = :u AND uc.status = 'owned' GROUP BY c.rarity`, q).catch(() => [])).map((x) => [x.r, x.n]));
+  const L = (k, v) => tr(lang, k, v);
+  const rate = (w, n) => (n ? Math.round((w * 100) / n) + '%' : '—');
+  const since = u.created_at ? new Date(u.created_at * 1000).toISOString().slice(0, 10).split('-').reverse().join('.') : '—';
+  const rows = {
+    auction: [['🔥', L('st_bids'), u.bids_made], ['🎯', L('st_played'), played], ['🏆', L('st_wins'), `${u.wins} · ${rate(u.wins, played)}`],
+      ['💎', L('st_top_win'), topWin ? money(topWin) : '—'], ['🎁', L('st_opened'), u.containers_opened]],
+    garage: [['🚗', L('st_now'), `${p.garage.owned}/${p.garage.capacity}`], ['💰', L('st_value'), money(p.garage.value)],
+      ...['mystic', 'mythic', 'epic', 'rare', 'common'].filter((r) => byR[r]).map((r) => [RARITY[r]?.icon ?? '', rarityName(lang, r), byR[r]]),
+      ['⭐️', L('st_best'), p.best ? esc(p.best.name) : '—'], ['📥', L('st_got'), u.cars_obtained], ['💸', L('st_sold'), u.cars_sold]],
+    race: [['🏁', L('st_races'), races], ['🥇', L('st_race_wins'), `${raceWins} · ${rate(raceWins, races)}`]],
+    money: [['🪙', L('st_balance'), money(u.balance)], ['📈', L('st_earned'), money(u.earned_total)], ['🛒', L('st_spent'), money(u.spent_total)],
+      ['✨', L('st_upgrades'), `${upg.n} · ${L('st_upg_won')} ${upg.w}`], ['🏪', L('st_market'), `${sales} / ${buys}`]],
+    more: [['🏅', L('st_place'), '#' + p.place], ['🤝', L('st_refs'), u.referrals_count], ['📆', L('st_since'), since]],
   };
-  // rich-карточка: две таблицы — «Ты» и «Игра»
-  const L = (key) => tr(lang, key);
-  const me = [['🔥', L('st_bids'), vars.bids], ['🏆', L('st_wins'), vars.wins], ['🎁', L('st_opened'), vars.opened], ['🚗', L('st_got'), vars.got],
-    ['💸', L('st_sold'), vars.sold], ['💰', L('st_earned'), vars.earned], ['🛒', L('st_spent'), vars.spent], ['🤝', L('st_refs'), vars.refs]];
-  const game = [['👥', L('st_players'), vars.players], ['🚗', L('st_cars'), vars.cars], ['🔥', L('st_auctions'), vars.auctions], ['🏁', L('st_races'), vars.races]];
-  const richHtml = `<h3>📊 ${L('b_stats').replace(/^\S+\s/, '')}</h3>` + table([[L('st_you'), ''], ...me.map(([i, t, v]) => [`${i} ${t}`, `<b>${v}</b>`])], ['left', 'right'])
-    + table([[L('st_game'), ''], ...game.map(([i, t, v]) => [`${i} ${t}`, `<b>${v}</b>`])], ['left', 'right']);
-  return { ...card('stats', lang, 'stats', vars), richHtml };
+  const t = (key, list) => table([[L(key), ''], ...list.map(([i, k, v]) => [`${i} ${k}`, `<b>${v}</b>`])], ['left', 'right']);
+  const richHtml = `<h3>📊 ${L('b_stats').replace(/^\S+\s/, '')} · ${nick(u)}</h3>`
+    + t('st_g_auction', rows.auction) + t('st_g_garage', rows.garage) + t('st_g_race', rows.race) + t('st_g_money', rows.money) + t('st_g_more', rows.more);
+  // запасной текст (если rich-сообщение не прошло): те же группы цитатами
+  const block = (key, list) => `<blockquote><b>${L(key)}</b>\n` + list.map(([i, k, v]) => `${i} ${k} <b>${v}</b>`).join('\n') + '</blockquote>';
+  const text = `📊 <b>${L('b_stats').replace(/^\S+\s/, '')}</b>\n` + block('st_g_auction', rows.auction) + block('st_g_garage', rows.garage) + block('st_g_race', rows.race) + block('st_g_money', rows.money) + block('st_g_more', rows.more);
+  return { banner: 'stats', text, richHtml };
 }
 
 export async function groupsScreen(db, lang) {
