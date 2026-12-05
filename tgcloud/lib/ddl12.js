@@ -400,3 +400,6 @@ export const MIGRATION_65 = [
      chat_id INTEGER PRIMARY KEY, kind TEXT NOT NULL, message_id INTEGER, created_at INTEGER NOT NULL
    )`,
 ];
+
+// 66: из комнаты выкидывает после 3 контейнеров подряд без ставки (было 2)
+export const MIGRATION_66 = ["UPDATE settings SET v = 3 WHERE k = 'kick_after'"];

@@ -104,8 +104,8 @@ test('сообщение о проблеме уходит админу, отве
   await assert.rejects(S.sendFeedback(db, 2, 'idea', 'шестая идея'), /FEEDBACK_LIMIT/);
 });
 
-test('кик после двух пропусков', async () => {
-  assert.equal((await E.settings(db)).kick_after, 2);
+test('кик после трёх пропусков', async () => {
+  assert.equal((await E.settings(db)).kick_after, 3);
 });
 
 test('VIP: быстрая продажа 2 часа после получения машины, без VIP — 15 минут', async () => {
