@@ -56,7 +56,17 @@ test('бот: онбординг и все кнопки клавиатуры о�
       assert.ok(c.some(([m, p]) => m === 'deleteMessage' && p.message_id === n), `нажатие «${t}» убрано из чата`);
     }
     c = await say('Промокод');
-    assert.ok(c.some(([m, p]) => m === 'sendMessage' && p.reply_markup?.force_reply), 'промокод — запрос ответа');
+    const ask = c.find(([m, p]) => m === 'sendMessage' && p.reply_markup?.inline_keyboard?.[0]?.[0]?.callback_data === 'cancel');
+    assert.ok(ask, 'промокод — запрос с кнопкой «Отмена»');
+    assert.ok(!c.some(([, p]) => p?.reply_markup?.force_reply || p?.reply_markup?.remove_keyboard), 'клавиатура меню не прячется');
+    c = await say('NOSUCHCODE');
+    assert.ok(c.some(([m, p]) => m === 'sendMessage' && /❗|промокод|Промокод|code/i.test(p.text ?? '')), 'следующее сообщение — промокод: ' + JSON.stringify(c.map(([m, p]) => [m, p?.text?.slice(0, 40)])));
+    assert.ok(!(await db.get('SELECT 1 AS x FROM bot_prompts')), 'запрос снят после ответа');
+    c = await say('Промокод');
+    c = await say('Топ');
+    assert.match(caption(c), /Самые богатые/, 'кнопка меню во время запроса — открывает раздел');
+    c = await say('просто текст');
+    assert.equal(c.length, 0, 'запрос промокода снят кнопкой меню — текст больше не промокод');
     // настройки — инлайн-кнопки, разделы открываются в той же карточке с «Назад»
     c = await tap('m:rules');
     assert.ok(['editMessageMedia', 'editMessageText'].includes(c[0][0]), 'раздел настроек — в той же карточке');

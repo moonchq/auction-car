@@ -392,3 +392,11 @@ export const MIGRATION_64 = [
   `UPDATE container_meta SET max_price = ${CONTAINER_MAX} WHERE max_price > ${CONTAINER_MAX}`,
   `UPDATE container_meta SET min_price = ${CONTAINER_MAX} - 1000 WHERE min_price >= ${CONTAINER_MAX}`,
 ];
+
+// 65: запросы бота (промокод, поддержка, оплата) без force_reply — он прятал клавиатуру меню. Бот помнит, что ждёт
+// ответ в этом чате (10 минут); любая кнопка меню или команда запрос отменяет.
+export const MIGRATION_65 = [
+  `CREATE TABLE IF NOT EXISTS bot_prompts (
+     chat_id INTEGER PRIMARY KEY, kind TEXT NOT NULL, message_id INTEGER, created_at INTEGER NOT NULL
+   )`,
+];

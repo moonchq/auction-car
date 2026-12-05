@@ -36,7 +36,7 @@ const T = {
     b_write: '✍️ Write to support',
     support_prompt: '💬 Describe your problem or idea in one message:',
     support_ok: '📨 Thanks! Your message has been sent to the developers — the reply will come here.',
-    promo_prompt: '🎫 Send the promo code in reply to this message:',
+    promo_prompt: '🎫 Send the promo code in the next message:',
     promo_ok: '🎉 Promo code activated: {items}.',
     promo_money: '{m}', promo_container: '🎁 container ×{n}', promo_vip: '👑 VIP', promo_car: '🚗 car', promo_done: 'done',
     // ---------- профиль, топ, рефералы ----------
@@ -98,7 +98,7 @@ const T = {
     pay_bplvl: '🆙 <b>Battle Pass level unlocked!</b> Claim the reward.',
     pay_cos: '✨ <b>{kind} «{name}»</b> is yours and already equipped — all players see it.', pay_frame: 'Frame', pay_bg: 'Background',
     pay_money: '💰 <b>+{m}</b> to your balance. Thanks for the purchase!',
-    pay_prompt: '⭐️ <b>Payment support</b>\nDescribe the problem with your purchase in one message (what you bought and when) — reply to this message:',
+    pay_prompt: '⭐️ <b>Payment support</b>\nDescribe the problem with your purchase in the next message (what you bought and when):',
     pay_ok: '📨 Thanks! Your payment request has been sent — we will reply here. You can also write to moonchq@proton.me.',
     room_box: '<blockquote>🎁 <b>{name}</b>\n{chances}</blockquote>',
     room_live: '<blockquote>💰 Bid · <b>{m}</b>\n👤 Leader · {nick}\n⏳ Left · <b>{s}s</b>\n🆙 Next bid · from <b>{next}</b></blockquote>',
@@ -154,6 +154,8 @@ const T = {
     play_card: '🎮 <b>Cargoo</b>\n\nTap the button below to open the game.',
     b_play_open: '🎮 Open the game',
     rr_prev: 'Last lot: {icon} {car} — {m} · {nick}',
+    b_cancel: '✖️ Cancel',
+    prompt_cancelled: 'Cancelled',
   },
   ru: {
     greet: '👋 Привет{name}!\n\n<b>Cargoo</b> — игра про машины из контейнеров.\n\n🔥 <b>Аукцион</b> — торгуйся за контейнеры в живых комнатах, внутри случайная машина.\n🚗 <b>Гараж</b> — собирай, тюнингуй, продавай и меняйся машинами.\n🏁 <b>Гонки</b> — заезды на деньги, решают характеристики и тюнинг.\n\nБот и приложение — одна игра.',
@@ -181,7 +183,7 @@ const T = {
     b_write: '✍️ Написать в поддержку',
     support_prompt: '💬 Опиши проблему или идею одним сообщением:',
     support_ok: '📨 Спасибо! Сообщение отправлено разработчикам — ответ придёт сюда.',
-    promo_prompt: '🎫 Отправь промокод ответом на это сообщение:',
+    promo_prompt: '🎫 Отправь промокод следующим сообщением:',
     promo_ok: '🎉 Промокод активирован: {items}.',
     promo_money: '{m}', promo_container: '🎁 контейнер ×{n}', promo_vip: '👑 VIP', promo_car: '🚗 машина', promo_done: 'готово',
     profile: '👤 <b>{nick}</b>{vip}\n<blockquote>💰 Баланс · <b>{balance}</b>\n🏆 Рейтинг · <b>#{place}</b>\n🚗 Гараж · <b>{owned}/{cap}</b> · {value}</blockquote>{best}\n🔥 Побед <b>{wins}</b> · 🎁 Контейнеров <b>{opened}</b>',
@@ -237,7 +239,7 @@ const T = {
     pay_bplvl: '🆙 <b>Уровень Battle Pass открыт!</b> Забери награду.',
     pay_cos: '✨ <b>{kind} «{name}»</b> твой и уже надет — его видят все игроки.', pay_frame: 'Рамка', pay_bg: 'Фон',
     pay_money: '💰 <b>+{m}</b> на баланс. Спасибо за покупку!',
-    pay_prompt: '⭐️ <b>Помощь с оплатой</b>\nОпиши проблему с покупкой одним сообщением (что купил и когда) — ответом на это сообщение:',
+    pay_prompt: '⭐️ <b>Помощь с оплатой</b>\nОпиши проблему с покупкой следующим сообщением (что купил и когда):',
     pay_ok: '📨 Спасибо! Обращение по оплате отправлено — ответ придёт сюда. Можно также написать на moonchq@proton.me.',
     room_box: '<blockquote>🎁 <b>{name}</b>\n{chances}</blockquote>',
     room_live: '<blockquote>💰 Ставка · <b>{m}</b>\n👤 Лидер · {nick}\n⏳ Осталось · <b>{s} с</b>\n🆙 Следующая · от <b>{next}</b></blockquote>',
@@ -293,6 +295,8 @@ const T = {
     play_card: '🎮 <b>Cargoo</b>\n\nНажми кнопку ниже, чтобы открыть игру.',
     b_play_open: '🎮 Открыть игру',
     rr_prev: 'Прошлый лот: {icon} {car} — {m} · {nick}',
+    b_cancel: '✖️ Отмена',
+    prompt_cancelled: 'Отменено',
   },
 };
 

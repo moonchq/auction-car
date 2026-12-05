@@ -18,7 +18,7 @@ import { errText } from '../lib/texts.js';
 import { tr, langOf, chatLang } from '../lib/bot_i18n.js';
 import { hasConsent, acceptConsent } from '../lib/consent.js';
 import { wrapApi } from '../lib/tgout.js';
-import { showWidget, logBot } from '../lib/widget.js';
+import { showWidget, logBot, askPrompt, clearPrompt } from '../lib/widget.js';
 import { drive, guardLag } from '../lib/driver.js';
 import { cardHtml, carRich } from '../lib/richui.js';
 import {
@@ -144,7 +144,7 @@ async function handle(q) {
         roomTouched = roomId;
       } else if (x === 'promo') {
         await answer(q);
-        await api.sendMessage({ chat_id: chat.id, text: L('promo_prompt'), reply_markup: { force_reply: true, input_field_placeholder: 'CODE' } });
+        await askPrompt(db, api, chat.id, 'promo', L('promo_prompt'), L('b_cancel'));
       } else if (x === 'settings' || SETTINGS_SECTIONS.includes(x)) {
         // настройки и их разделы — в той же карточке
         const s = await section(x, uid, lang);
@@ -157,7 +157,11 @@ async function handle(q) {
       }
     } else if (kind === 'ask') {
       await answer(q);
-      await api.sendMessage({ chat_id: chat.id, text: L('support_prompt'), reply_markup: { force_reply: true, input_field_placeholder: '…' } });
+      await askPrompt(db, api, chat.id, 'support', L('support_prompt'), L('b_cancel'));
+    } else if (kind === 'cancel') {
+      await answer(q, L('prompt_cancelled'));
+      await clearPrompt(db, api, chat.id);
+      if (q.message) await api.deleteMessage({ chat_id: chat.id, message_id: q.message.message_id }).catch(() => {});
     } else if (kind === 'b') {
       const roomId = Number(x), raise = Number(y);
       const room = await db.get('SELECT * FROM rooms WHERE id = :r', { ':r': roomId });

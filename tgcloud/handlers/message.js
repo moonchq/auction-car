@@ -12,7 +12,7 @@ import {
   greetScreen, langScreen, consentScreen, menuScreen, settingsScreen, howtoScreen, helpScreen, rulesScreen, statsScreen,
   groupsScreen, supportScreen, profileScreen, topScreen, refScreen, playScreen, buttonAction,
 } from '../lib/botui.js';
-import { showWidget, logBot } from '../lib/widget.js';
+import { showWidget, logBot, askPrompt, takePrompt, clearPrompt } from '../lib/widget.js';
 import { drive, guardLag } from '../lib/driver.js';
 import { saveUserSettings } from '../lib/engine3.js';
 import { ADMIN_IDS, BOT_USERNAME, MINI_APP_URL, SITE_URL } from '../lib/config.js';
@@ -118,6 +118,13 @@ async function handle(m) {
   else if (isPrivate && buttonAction(text)) cmd = 'kb:' + buttonAction(text);
   else if (isPrivate && LEGACY[text]) cmd = LEGACY[text];
   else if (/^(ставка|с|bet|b)\s+\d+$/i.test(text)) { cmd = 'bet'; args = text.split(/\s+/)[1]; }
+  // бот ждёт ответ (промокод, поддержка, оплата): обычный текст — это он; кнопка меню или команда запрос снимает
+  if (isPrivate) {
+    if (!cmd && text) {
+      const k = await takePrompt(db, api, m.chat.id);
+      if (k) { cmd = k === 'promo' ? 'promo' : k === 'pay' ? 'paysupport' : 'report'; args = text; }
+    } else if (cmd) await clearPrompt(db, api, m.chat.id);
+  }
   if (!cmd) return;
 
   const ref = /ref_(\d+)/.exec(args)?.[1] ?? null;
@@ -200,7 +207,7 @@ async function handle(m) {
       }
       case 'report': case 'idea': case 'bug': {
         if (!isPrivate) { await reply(m, L('private_only', { bot: BOT_USERNAME })); break; }
-        if (!args) { await reply(m, L('support_prompt'), { reply_markup: { force_reply: true, input_field_placeholder: '…' } }); break; }
+        if (!args) { await askPrompt(db, api, m.chat.id, 'support', L('support_prompt'), L('b_cancel')); break; }
         await sendFeedback(db, uid, cmd === 'idea' ? 'idea' : 'bug', args);
         await reply(m, L('support_ok'));
         break;
@@ -208,14 +215,14 @@ async function handle(m) {
       // помощь с оплатой (обязательна для продажи за Telegram Stars): обращение уходит разработчикам с пометкой
       case 'paysupport': {
         if (!isPrivate) { await reply(m, L('private_only', { bot: BOT_USERNAME })); break; }
-        if (!args) { await reply(m, L('pay_prompt'), { reply_markup: { force_reply: true, input_field_placeholder: '…' } }); break; }
+        if (!args) { await askPrompt(db, api, m.chat.id, 'pay', L('pay_prompt'), L('b_cancel')); break; }
         await sendFeedback(db, uid, 'bug', '[оплата] ' + args);
         await reply(m, L('pay_ok'));
         break;
       }
       case 'promo': {
         if (!isPrivate) { await reply(m, L('private_only', { bot: BOT_USERNAME })); break; }
-        if (!args) { await reply(m, L('promo_prompt'), { reply_markup: { force_reply: true, input_field_placeholder: 'CODE' } }); break; }
+        if (!args) { await askPrompt(db, api, m.chat.id, 'promo', L('promo_prompt'), L('b_cancel')); break; }
         const p = await redeemPromo(db, uid, args);
         const parts = [];
         if (p.money) parts.push(money(p.money));

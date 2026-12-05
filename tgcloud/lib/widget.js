@@ -47,3 +47,28 @@ export async function logBot(db, row) {
   await db.run(`INSERT INTO bot_log (user_id, kind, what, ms, error, created_at) VALUES (:u, :k, :w, :ms, :e, (SELECT now FROM v_now))`,
     { ':u': row.user ?? null, ':k': row.kind, ':w': String(row.what ?? '').slice(0, 100), ':ms': row.ms ?? null, ':e': row.error ? String(row.error).slice(0, 500) : null }).catch(() => {});
 }
+
+// ---------- запросы ответа (промокод, поддержка, оплата) ----------
+// Раньше — force_reply, но он прячет клавиатуру меню. Теперь бот помнит, что ждёт ответ (10 минут), а у запроса
+// кнопка «Отмена»; кнопка меню или команда запрос снимает.
+const PROMPT_TTL_S = 600;
+export async function askPrompt(db, api, chatId, kind, text, cancelText) {
+  await clearPrompt(db, api, chatId);
+  const m = await api.sendMessage({ chat_id: chatId, text, parse_mode: 'HTML', reply_markup: { inline_keyboard: [[{ text: cancelText, callback_data: 'cancel' }]] } });
+  await db.run(`INSERT INTO bot_prompts (chat_id, kind, message_id, created_at) VALUES (:c, :k, :m, (SELECT now FROM v_now))
+    ON CONFLICT (chat_id) DO UPDATE SET kind = excluded.kind, message_id = excluded.message_id, created_at = excluded.created_at`,
+  { ':c': chatId, ':k': kind, ':m': m?.message_id ?? null }).catch(() => {});
+  return m;
+}
+// ждёт ли бот ответ в этом чате; запрос снимается (и его сообщение убирается)
+export async function takePrompt(db, api, chatId) {
+  const p = await db.get(`SELECT kind, message_id FROM bot_prompts WHERE chat_id = :c AND created_at >= (SELECT now FROM v_now) - ${PROMPT_TTL_S}`, { ':c': chatId }).catch(() => null);
+  await clearPrompt(db, api, chatId);
+  return p?.kind ?? null;
+}
+export async function clearPrompt(db, api, chatId) {
+  const p = await db.get('SELECT message_id FROM bot_prompts WHERE chat_id = :c', { ':c': chatId }).catch(() => null);
+  if (!p) return;
+  await db.run('DELETE FROM bot_prompts WHERE chat_id = :c', { ':c': chatId }).catch(() => {});
+  if (p.message_id) await api.deleteMessage({ chat_id: chatId, message_id: p.message_id }).catch(() => {});
+}
