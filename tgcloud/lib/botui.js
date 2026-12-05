@@ -141,8 +141,8 @@ export async function groupsScreen(db, lang) {
   return card('groups', lang, 'groups', { list }, [[{ text: tr(lang, 'b_add_group'), url: `https://t.me/${BOT_USERNAME}?startgroup=play`, style: 'primary' }]]);
 }
 
-// рейтинг 1 на 1 — только чтение; кто ещё не играл — стартовые 1000
-const pvpOf = async (db, uid) => (await db.get('SELECT elo, races, wins FROM pvp_profile WHERE user_id = :u', { ':u': uid }).catch(() => null)) ?? { elo: 1000, races: 0, wins: 0 };
+// ELO 1 на 1 — только чтение; кто ещё не играл — стартовые 1000
+const pvpOf = async (db, uid) => (await db.get('SELECT elo FROM pvp_profile WHERE user_id = :u', { ':u': uid }).catch(() => null)) ?? { elo: 1000 };
 
 export async function profileScreen(db, uid, lang) {
   const p = await profileView(db, uid);
@@ -154,7 +154,7 @@ export async function profileScreen(db, uid, lang) {
   return card('profile', lang, 'profile', {
     nick: nick(p.user), vip: p.user.is_vip ? ' 👑' : '', balance: money(p.balance), place: p.place,
     owned: p.garage.owned, cap: p.garage.capacity, value: money(p.garage.value), best, wins: p.stats.wins, opened: p.stats.containers_opened,
-    elo: pvp.elo, pvp_races: pvp.races, pvp_wins: pvp.wins,
+    elo: pvp.elo,
   }, rows);
 }
 

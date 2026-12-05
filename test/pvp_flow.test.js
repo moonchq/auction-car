@@ -97,8 +97,9 @@ test('поиск в приложении: равные рейтинги свод
   assert.deepEqual(pv, { elo: p2.elo, races: 1, wins: p2.wins, level: p2.level });
   assert.deepEqual((await G.playerView(db, 2, 9)).pvp, { elo: 1000, races: 0, wins: 0, level: 0 }, 'кто не играл — 1000');
   // и в карточке профиля бота, и в статистике
-  assert.ok((await B.profileScreen(db, 2, 'ru')).text.includes(`ELO <b>${p2.elo}</b> · 1 на 1 <b>${p2.wins}/1</b>`));
-  assert.ok((await B.profileScreen(db, 9, 'en')).text.includes('ELO <b>1000</b> · 1v1 <b>0/0</b>'));
+  const card2 = (await B.profileScreen(db, 2, 'ru')).text;
+  assert.ok(card2.includes(`ELO <b>${p2.elo}</b>`) && !card2.includes('1 на 1'), 'в карточке профиля только ELO');
+  assert.ok((await B.profileScreen(db, 9, 'en')).text.includes('ELO <b>1000</b>'));
   const sv = await statsView(db, 2, { full: false });
   assert.equal(sv.race.elo, p2.elo); assert.equal(sv.race.pvp_races, 1); assert.equal(sv.money.balance, null, 'чужой баланс скрыт');
   assert.equal(typeof (await statsView(db, 2)).money.balance, 'number');
