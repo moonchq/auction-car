@@ -40,7 +40,7 @@ const T = {
     promo_ok: '🎉 Promo code activated: {items}.',
     promo_money: '{m}', promo_container: '🎁 container ×{n}', promo_vip: '👑 VIP', promo_car: '🚗 car', promo_done: 'done',
     // ---------- профиль, топ, рефералы ----------
-    profile: '👤 <b>{nick}</b>{vip}\n💰 <b>{balance}</b> · 🏆 #{place}\n🚗 <b>{owned}/{cap}</b> · {value}{best}',
+    profile: '👤 <b>{nick}</b>{vip}\n💰 balance <b>{balance}</b>\n🚗 garage <b>{owned}/{cap}</b> · {value}',
     profile_best: '\n⭐️ {icon} {name} · {price}',
     top_balance: '💰 <b>Richest players</b>', top_garage: '🚗 <b>Most expensive garages</b>', top_wins: '🏆 <b>Most auction wins</b>',
     top_empty: 'Nobody here yet', b_t_balance: '💰 Balance', b_t_garage: '🚗 Garage', b_t_wins: '🏆 Wins',
@@ -203,7 +203,7 @@ const T = {
     promo_prompt: '🎫 Отправь промокод следующим сообщением:',
     promo_ok: '🎉 Промокод активирован: {items}.',
     promo_money: '{m}', promo_container: '🎁 контейнер ×{n}', promo_vip: '👑 VIP', promo_car: '🚗 машина', promo_done: 'готово',
-    profile: '👤 <b>{nick}</b>{vip}\n💰 <b>{balance}</b> · 🏆 #{place}\n🚗 <b>{owned}/{cap}</b> · {value}{best}',
+    profile: '👤 <b>{nick}</b>{vip}\n💰 баланс <b>{balance}</b>\n🚗 гараж <b>{owned}/{cap}</b> · {value}',
     profile_best: '\n⭐️ {icon} {name} · {price}',
     top_balance: '💰 <b>Самые богатые</b>', top_garage: '🚗 <b>Самые дорогие гаражи</b>', top_wins: '🏆 <b>Больше всех побед</b>',
     top_empty: 'Пока пусто', b_t_balance: '💰 Баланс', b_t_garage: '🚗 Гараж', b_t_wins: '🏆 Победы',
