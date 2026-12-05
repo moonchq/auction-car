@@ -164,13 +164,14 @@ export function Stat({ label, value, max = 100 }: { label: string; value: number
   );
 }
 
-// Эксклюзив: «✦ EXCLUSIVE» и сколько экземпляров сейчас существует на сервере (copies считает база).
-// Нет числа (не пришло с сервера) — показываем только метку, без выдуманного значения.
-export function ExclTag({ car, mini }: { car: any; mini?: boolean }) {
+// Эксклюзив: в списках — значок ✦ рядом с редкостью, в карточке машины — «✦ Эксклюзив» и сколько экземпляров
+// сейчас существует на сервере (copies считает база). Нет числа — только метка, без выдуманного значения.
+export const ExclMark = () => <span className="excl-mark" title={t('Эксклюзив')}>✦</span>;
+export function ExclTag({ car }: { car: any }) {
   const n = car.copies;
   return (
-    <div className={`excl-tag${mini ? ' mini' : ''}`}>
-      <span>✦ EXCLUSIVE</span>
+    <div className="excl-tag">
+      <span>✦ {t('Эксклюзив')}</span>
       {n != null && Number.isFinite(Number(n)) && <span className="excl-n">{t('{n} шт.', { n: Number(n).toLocaleString('ru-RU') })}</span>}
     </div>
   );
@@ -183,8 +184,7 @@ export function CarCard({ car, onClick, ribbon }: { car: any; onClick?: () => vo
       {car.tune_level > 0 && <span className="tune-badge">{t('Тюнинг {n}', { n: car.tune_level })}</span>}
       <CarArt car={car} height={72} />
       <div className="l2">{car.name}</div>
-      {!!car.exclusive && <ExclTag car={car} mini />}
-      <div className="row between g6"><RarityTag r={car.rarity} /><span className="price">{money(car.price)}</span></div>
+      <div className="row between g6"><span className="row g4"><RarityTag r={car.rarity} />{!!car.exclusive && <ExclMark />}</span><span className="price">{money(car.price)}</span></div>
     </button>
   );
 }
@@ -197,7 +197,7 @@ export function CarInfo({ car, priceLabel, children }: { car: any; priceLabel?: 
   return (
     <div className={`col g12 r-${car.rarity}`}>
       <div className="reveal-art"><CarArt car={car} height={170} studio /></div>
-      <div className="row between g8"><RarityTag r={car.rarity} /><span className="sm muted">{carNo(car)}{car.country ? ` · ${t(car.country)}` : ''}</span></div>
+      <div className="row between g8"><span className="row g4"><RarityTag r={car.rarity} />{!!car.exclusive && <ExclMark />}</span><span className="sm muted">{carNo(car)}{car.country ? ` · ${t(car.country)}` : ''}</span></div>
       <div className="h2">{car.name}</div>
       {!!car.exclusive && <ExclTag car={car} />}
       <div className="kv"><span>{priceLabel ?? t('Стоимость по каталогу')}</span><b>{money(car.price)}</b></div>

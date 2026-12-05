@@ -246,7 +246,7 @@ function Catalog({ mode }: { mode: string }) {
             <F label="Мощность, л.с." v={car.power} num on={(v) => setCar({ ...car, power: v })} />
             <F label="Управляемость 0–100" v={car.handling} num on={(v) => setCar({ ...car, handling: v })} />
             <F label="Надёжность 0–100" v={car.reliability} num on={(v) => setCar({ ...car, reliability: v })} />
-            <label className="frow"><span>Цвет</span><input type="color" value={car.color ?? '#888888'} onChange={(e) => setCar({ ...car, color: e.target.value })} /></label>
+            <label className="frow"><span>Цвет (в гонке)</span><input type="color" value={car.color ?? '#888888'} onChange={(e) => setCar({ ...car, color: e.target.value })} /></label>
             <label className="frow"><span>Активна (выпадает)</span><input type="checkbox" checked={car.is_active !== 0} onChange={(e) => setCar({ ...car, is_active: e.target.checked ? 1 : 0 })} /></label>
             <button className={`btn wide ${car.exclusive ? 'excl-on' : 'ghost'}`} onClick={() => setCar({ ...car, exclusive: car.exclusive ? 0 : 1 })}>
               💎 Эксклюзив: {car.exclusive ? 'ВКЛ' : 'выкл'}

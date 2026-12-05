@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Store, Tag, X } from 'lucide-react';
 import { call, errorText, haptic, toast } from '../tg';
 import { money, RARITY, carNo } from '../format';
-import { CarArt, CarCard, RarityTag, Sheet, Stat } from '../components';
+import { CarArt, CarCard, RarityTag, Sheet, Stat, ExclMark, ExclTag } from '../components';
 import { AppBar, Sect, Nick, CarPicker, Empty, Kv, useConfirm } from '../ui';
 import { useApp } from '../App';
 import { CarFilterBar, applyCarFilter, F0, type CarF } from '../carfilter';
@@ -62,8 +62,9 @@ export function Market({ back = false }: { back?: boolean }) {
         {open && (
           <div className={`col g12 r-${open.rarity}`}>
             <div className="reveal-art"><CarArt car={open} height={170} studio /></div>
-            <div className="row between g8"><RarityTag r={open.rarity} /><span className="sm muted">{carNo(open)}{open.country ? ` · ${t(open.country)}` : ''}</span></div>
+            <div className="row between g8"><span className="row g4"><RarityTag r={open.rarity} />{!!open.exclusive && <ExclMark />}</span><span className="sm muted">{carNo(open)}{open.country ? ` · ${t(open.country)}` : ''}</span></div>
             <div className="h2">{open.name}</div>
+            {!!open.exclusive && <ExclTag car={open} />}
             <div className="row g6 sm muted">{t('Продаёт')} <Nick u={open.seller} /></div>
             <Kv k={t('Цена')} v={money(open.ask)} c="var(--orange)" />
             <Kv k={t('Стоимость по каталогу')} v={money(open.price)} />

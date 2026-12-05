@@ -6,6 +6,7 @@ import { buildTrack, sample, trackSvg, type Track } from './pvpTrack';
 import { t } from './i18n';
 import { money } from './format';
 import { fx } from './sound';
+import { themeOf, groundPattern, roadPattern, offsetPath, drawDeco, drawCar } from './raceArt';
 
 export const TRACK: Record<string, { name: string; stats: string }> = {
   drag: { name: 'Драг', stats: 'разгон · мощность · скорость' },
@@ -21,7 +22,8 @@ export const EVENT: Record<string, string> = {
   skid: 'Занос', speedloss: 'Потеря скорости', exit: 'Вылет с траектории', overheat: 'Перегрев', overtake: 'Обгон', puncture: 'Прокол',
   collision: 'Столкновение', spin: 'Разворот', suspension: 'Подвеска', engine: 'Отказ двигателя — сход',
 };
-const COL = ['#ff6b2c', '#2f8cff'];
+const COL = ['#ff6b2c', '#2f8cff'];                       // метки игроков: свой — оранжевый, соперник — синий
+const okColor = (c: any) => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c);
 const secs = (ms: number | null | undefined) => (ms == null ? t('сход') : (ms / 1000).toFixed(2).replace('.', ',') + t(' с'));
 const sign = (n: number) => (n > 0 ? '+' : n < 0 ? '−' : '±') + Math.abs(n);
 const clock = (ms: number) => { const s = Math.max(0, ms) / 1000; return `${String(Math.floor(s / 60)).padStart(2, '0')}:${(s % 60).toFixed(1).padStart(4, '0')}`; };
@@ -84,7 +86,7 @@ type Part = { x: number; y: number; vx: number; vy: number; life: number; max: n
 
 export function PvpRace({ v, onClose }: { v: any; onClose: () => void }) {
   const cv = useRef<HTMLCanvasElement>(null), mini = useRef<HTMLCanvasElement>(null);
-  const hud = { timer: useRef<HTMLSpanElement>(null), spd: useRef<HTMLSpanElement>(null), arc: useRef<SVGPathElement>(null), left: useRef<HTMLSpanElement>(null),
+  const hud = { timer: useRef<HTMLSpanElement>(null), spd: useRef<HTMLSpanElement>(null), arc: useRef<SVGPathElement>(null), needle: useRef<SVGGElement>(null), left: useRef<HTMLSpanElement>(null),
     r1: useRef<HTMLDivElement>(null), r2: useRef<HTMLDivElement>(null), count: useRef<HTMLDivElement>(null) };
   const [paused, setPaused] = useState(false);
   const pausedRef = useRef(false);
@@ -97,6 +99,7 @@ export function PvpRace({ v, onClose }: { v: any; onClose: () => void }) {
   const tr = useMemo<Track>(() => buildTrack(v.track, sectors), [v.track, sectors]);
   const names = [t('Ты'), String(v.opponent?.first_name || v.opponent?.username || t('Соперник')).slice(0, 14)];
   const nameOf = (car: number) => (car === me ? names[0] : names[1]);
+  const gaugeMax = Math.max(200, Math.ceil(((v.cars?.[me]?.max_speed ?? 260) * 1.08) / 50) * 50); // шкала спидометра по своей машине
 
   useEffect(() => {
     const canvas = cv.current!, ctx = canvas.getContext('2d')!;
@@ -133,32 +136,12 @@ export function PvpRace({ v, onClose }: { v: any; onClose: () => void }) {
     const lane = [-tr.width * 0.22, tr.width * 0.22];
     const pos = (c: number, s: number, extra = 0) => { const p = sample(tr, s); const off = lane[c] + extra; return { x: p.x - Math.sin(p.h) * off, y: p.y + Math.cos(p.h) * off, h: p.h }; };
 
-    const drawCar = (x: number, y: number, h: number, col: string, spd: number, dead: boolean, scale = 1) => {
-      ctx.save(); ctx.translate(x, y); ctx.rotate(h + Math.PI / 2); ctx.scale(scale, scale);
-      // световой след
-      if (spd > 8 && !dead) {
-        const len = Math.min(7, spd / 12);
-        for (const sx of [-0.62, 0.62]) {
-          const g = ctx.createLinearGradient(0, 2.3, 0, 2.3 + len); g.addColorStop(0, col + 'aa'); g.addColorStop(1, col + '00');
-          ctx.strokeStyle = g; ctx.lineWidth = 0.32; ctx.beginPath(); ctx.moveTo(sx, 2.3); ctx.lineTo(sx, 2.3 + len); ctx.stroke();
-        }
-      }
-      ctx.fillStyle = 'rgba(0,0,0,.35)'; rr(-0.8, -2.0, 2.1, 4.7, 0.8); ctx.fill();
-      ctx.fillStyle = '#111'; for (const [wx2, wy] of [[-1.08, -1.45], [0.78, -1.45], [-1.08, 1.05], [0.78, 1.05]]) { ctx.fillRect(wx2, wy, 0.3, 0.85); }
-      const body = ctx.createLinearGradient(-1, 0, 1, 0); const c2 = dead ? '#5d6477' : col;
-      body.addColorStop(0, shade(c2, -0.25)); body.addColorStop(0.5, shade(c2, 0.18)); body.addColorStop(1, shade(c2, -0.25));
-      ctx.fillStyle = body; ctx.beginPath();
-      ctx.moveTo(-0.7, -2.35); ctx.quadraticCurveTo(0, -2.55, 0.7, -2.35); ctx.quadraticCurveTo(1.02, -2.0, 1.0, -1.2);
-      ctx.lineTo(1.02, 1.9); ctx.quadraticCurveTo(1.0, 2.35, 0.6, 2.38); ctx.lineTo(-0.6, 2.38); ctx.quadraticCurveTo(-1.0, 2.35, -1.02, 1.9);
-      ctx.lineTo(-1.0, -1.2); ctx.quadraticCurveTo(-1.02, -2.0, -0.7, -2.35); ctx.fill();
-      ctx.fillStyle = '#0b1020'; rr(-0.78, -1.05, 1.56, 0.85, 0.28); ctx.fill(); rr(-0.7, 1.05, 1.4, 0.5, 0.2); ctx.fill();
-      ctx.fillStyle = shade(c2, -0.12); rr(-0.72, -0.15, 1.44, 1.15, 0.3); ctx.fill();
-      ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.fillRect(-0.6, -0.98, 0.5, 0.08);
-      ctx.fillStyle = '#fff6d8'; ctx.fillRect(-0.85, -2.3, 0.42, 0.16); ctx.fillRect(0.43, -2.3, 0.42, 0.16);
-      ctx.shadowColor = '#ff2a2a'; ctx.shadowBlur = dead ? 0 : 8; ctx.fillStyle = '#ff3b3b'; ctx.fillRect(-0.85, 2.22, 0.5, 0.14); ctx.fillRect(0.35, 2.22, 0.5, 0.14);
-      ctx.restore();
-    };
-    function rr(x: number, y: number, w: number, h: number, rad: number) { ctx.beginPath(); ctx.roundRect(x, y, w, h, rad); }
+    // оформление трассы: земля, покрытие, края, колея, осевая; цвет машин — как на фото (cars.color)
+    const th = themeOf(v.track), gPat = groundPattern(ctx, th), rPat = roadPattern(ctx, th);
+    const edgeL = offsetPath(tr, -tr.width / 2 + 0.45), edgeR = offsetPath(tr, tr.width / 2 - 0.45);
+    const ruts = th.ruts ? [offsetPath(tr, lane[0]), offsetPath(tr, lane[1])] : [];
+    const cen2 = th.center && !th.dash ? [offsetPath(tr, -0.18), offsetPath(tr, 0.18)] : [];
+    const carCol = [0, 1].map((c) => (okColor(v.cars?.[c]?.color) ? v.cars[c].color : COL[c === me ? 0 : 1]));
 
     const puff = (x: number, y: number, n: number, c: string, sp: number, life: number, r0: number, grow: number) => {
       for (let i = 0; i < n && parts.length < 320; i++) { const a = Math.random() * 6.28, s = Math.random() * sp; parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life, max: life, r: r0 * (0.6 + Math.random() * 0.8), c, grow }); }
@@ -217,26 +200,27 @@ export function PvpRace({ v, onClose }: { v: any; onClose: () => void }) {
 
       // ---- кадр
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.fillStyle = '#152a1d'; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = th.ground[0]; ctx.fillRect(0, 0, W, H);
       ctx.save();
       ctx.translate(W / 2, H * 0.64); ctx.rotate(-Math.PI / 2 - camH); ctx.scale(pxm, pxm); ctx.translate(-fp.x, -fp.y);
       const viewR = Math.hypot(W, H) / pxm;
-      // трава: пятна
-      for (const tz of tr.trees) {
-        if (Math.abs(tz.x - fp.x) > viewR || Math.abs(tz.y - fp.y) > viewR) continue;
-        if (tz.k) { ctx.fillStyle = '#4b5160'; ctx.beginPath(); ctx.arc(tz.x, tz.y, tz.r, 0, 7); ctx.fill(); ctx.fillStyle = '#626a7c'; ctx.beginPath(); ctx.arc(tz.x - tz.r * 0.25, tz.y - tz.r * 0.25, tz.r * 0.55, 0, 7); ctx.fill(); continue; }
-        ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.beginPath(); ctx.arc(tz.x + 0.8, tz.y + 1, tz.r, 0, 7); ctx.fill();
-        ctx.fillStyle = '#1f4a2c'; ctx.beginPath(); ctx.arc(tz.x, tz.y, tz.r, 0, 7); ctx.fill();
-        ctx.fillStyle = '#2d6a3d'; ctx.beginPath(); ctx.arc(tz.x - tz.r * 0.3, tz.y - tz.r * 0.3, tz.r * 0.62, 0, 7); ctx.fill();
-        ctx.fillStyle = '#3f8a50'; ctx.beginPath(); ctx.arc(tz.x - tz.r * 0.45, tz.y - tz.r * 0.45, tz.r * 0.28, 0, 7); ctx.fill();
-      }
+      // земля (текстура движется вместе с миром)
+      ctx.fillStyle = gPat; ctx.fillRect(fp.x - viewR, fp.y - viewR, viewR * 2, viewR * 2);
       ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-      // поребрики (красно-белые) на поворотах, белая кромка, асфальт, разметка
-      ctx.lineWidth = tr.width + 2.2; ctx.strokeStyle = '#eef0f5'; ctx.stroke(kerbs);
+      // обочина, поребрики на поворотах, покрытие
+      ctx.lineWidth = tr.width + 3.4; ctx.strokeStyle = th.shoulder; ctx.stroke(road);
+      ctx.lineWidth = tr.width + 1.9; ctx.strokeStyle = '#eef0f5'; ctx.stroke(kerbs);
       ctx.lineCap = 'butt'; ctx.setLineDash([2.2, 2.2]); ctx.strokeStyle = '#e0303f'; ctx.stroke(kerbs); ctx.setLineDash([]); ctx.lineCap = 'round';
-      ctx.lineWidth = tr.width + 0.7; ctx.strokeStyle = '#d6dae3'; ctx.stroke(road);
-      ctx.lineWidth = tr.width; ctx.strokeStyle = wx === 'rain' && wMix > 0.5 ? '#25283a' : '#2c2f3d'; ctx.stroke(road);
-      ctx.lineCap = 'butt'; ctx.lineWidth = 0.22; ctx.setLineDash([3, 5]); ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.stroke(road); ctx.setLineDash([]); ctx.lineCap = 'round';
+      ctx.lineWidth = tr.width; ctx.strokeStyle = rPat; ctx.stroke(road);
+      const wet = (wx === 'rain' ? wMix : 0) + (wPrev === 'rain' ? 1 - wMix : 0);
+      if (wet > 0) { ctx.strokeStyle = `rgba(10,16,34,${0.28 * wet})`; ctx.stroke(road); }
+      // колея на грунте, сплошные по краям, осевая
+      if (ruts.length) { ctx.lineWidth = 1.1; ctx.strokeStyle = th.ruts + 'aa'; for (const q of ruts) ctx.stroke(q); }
+      ctx.lineCap = 'butt';
+      if (th.edge) { ctx.lineWidth = 0.22; ctx.strokeStyle = th.edge; ctx.stroke(edgeL); ctx.stroke(edgeR); }
+      if (th.center && th.dash) { ctx.lineWidth = 0.2; ctx.setLineDash(th.dash); ctx.strokeStyle = th.center; ctx.stroke(road); ctx.setLineDash([]); }
+      if (cen2.length) { ctx.lineWidth = 0.13; ctx.strokeStyle = th.center!; for (const q of cen2) ctx.stroke(q); }
+      ctx.lineCap = 'round';
       // старт и финиш — клетчатая полоса поперёк дороги
       const flag = (s: number) => {
         const p = sample(tr, s); ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.h);
@@ -244,6 +228,12 @@ export function PvpRace({ v, onClose }: { v: any; onClose: () => void }) {
         ctx.restore();
       };
       flag(0); if (!tr.closed) flag(tr.total);
+      // деревья, ели, камни, дома
+      for (let i = 0; i < tr.trees.length; i++) {
+        const tz = tr.trees[i];
+        if (Math.abs(tz.x - fp.x) > viewR || Math.abs(tz.y - fp.y) > viewR) continue;
+        drawDeco(ctx, th, tz, i);
+      }
       // следы шин
       ctx.fillStyle = 'rgba(10,10,14,.35)';
       for (const m of marks) { ctx.save(); ctx.translate(m[0], m[1]); ctx.rotate(m[2]); ctx.fillRect(-0.5, -1, 1, 0.25); ctx.fillRect(-0.5, 0.75, 1, 0.25); ctx.restore(); }
@@ -256,9 +246,10 @@ export function PvpRace({ v, onClose }: { v: any; onClose: () => void }) {
       ctx.globalAlpha = 1;
       // машины: соперник, потом своя (сверху)
       const scr: { x: number; y: number }[] = [];
+      const lightK = (wx !== 'sun' ? wMix : 0) + (wPrev !== 'sun' ? 1 - wMix : 0);
       for (const c of [op, me]) {
         const dead = mo[c].dnfAt != null && T > mo[c].dnfAt;
-        drawCar(car[c].x, car[c].y, car[c].h, COL[c === me ? 0 : 1], spd[c], dead, bounce[c]);
+        drawCar(ctx, { x: car[c].x, y: car[c].y, h: car[c].h, color: carCol[c], ring: COL[c === me ? 0 : 1], spd: spd[c], dead, scale: bounce[c], lights: lightK, t: now / 1000 });
         const m = ctx.getTransform().transformPoint(new DOMPoint(car[c].x, car[c].y)); scr[c] = { x: m.x / dpr, y: m.y / dpr };
       }
       ctx.restore();
@@ -276,11 +267,24 @@ export function PvpRace({ v, onClose }: { v: any; onClose: () => void }) {
         }
       };
       wOver(wPrev, 1 - wMix); wOver(wx, wMix);
+      // затемнение по краям кадра
+      const vg = ctx.createRadialGradient(W / 2, H * 0.6, Math.min(W, H) * 0.35, W / 2, H * 0.55, Math.hypot(W, H) * 0.62);
+      vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.42)'); ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+      // метки над машинами: «Ты» и имя соперника
+      ctx.font = '800 11px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      for (const c of [op, me]) {
+        const p = scr[c]; if (!p) continue;
+        const txt = c === me ? names[0] : names[1], w = ctx.measureText(txt).width + 12, y = p.y - 30;
+        ctx.fillStyle = c === me ? 'rgba(255,107,44,.95)' : 'rgba(47,140,255,.95)';
+        ctx.beginPath(); ctx.roundRect(p.x - w / 2, y - 8, w, 16, 8); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(p.x - 4, y + 7); ctx.lineTo(p.x + 4, y + 7); ctx.lineTo(p.x, y + 11); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.fillText(txt, p.x, y + 0.5);
+      }
       // надписи событий над машинами
       for (let i = labels.length - 1; i >= 0; i--) {
         const L = labels[i], age = (now - L.t0) / 1000; if (age > 1.8) { labels.splice(i, 1); continue; }
         const p = scr[L.car]; if (!p) continue;
-        const y = p.y - 46 - age * 18; ctx.globalAlpha = Math.min(1, 2.2 - age * 1.2);
+        const y = p.y - 56 - age * 18; ctx.globalAlpha = Math.min(1, 2.2 - age * 1.2);
         ctx.font = '700 13px system-ui, sans-serif'; const w = ctx.measureText(L.text).width + 16;
         ctx.fillStyle = L.bad ? 'rgba(255,77,94,.92)' : 'rgba(46,212,122,.92)'; ctx.beginPath(); ctx.roundRect(p.x - w / 2, y - 12, w, 24, 12); ctx.fill();
         ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(L.text, p.x, y + 0.5);
@@ -292,7 +296,9 @@ export function PvpRace({ v, onClose }: { v: any; onClose: () => void }) {
       hud.timer.current!.textContent = clock(T < 0 ? 0 : raceMs);
       const kmh = Math.round(spdS[me] * 3.6);
       hud.spd.current!.textContent = String(kmh);
-      hud.arc.current!.style.strokeDashoffset = String(100 - Math.min(100, kmh / 3.4)); hud.arc.current!.style.opacity = kmh > 2 ? '1' : '0';
+      const fr = Math.min(1, kmh / gaugeMax);
+      hud.arc.current!.style.strokeDashoffset = String(100 - fr * 100); hud.arc.current!.style.opacity = kmh > 1 ? '1' : '0';
+      hud.needle.current!.setAttribute('transform', `rotate(${G0 + fr * GS} 70 70)`);
       const remain = Math.max(0, tr.total - dist[me]);
       hud.left.current!.textContent = mo[me].dnfAt != null && T > mo[me].dnfAt ? t('сход') : remain > 0 ? t('осталось {d}', { d: km(remain) }) : t('финиш');
       // места и отрыв
@@ -355,10 +361,7 @@ export function PvpRace({ v, onClose }: { v: any; onClose: () => void }) {
       </div>
       <div className="pr-feed">{feed.map((f) => <div key={f.k} className={`pr-ev${f.mine ? ' mine' : ''}`}>{f.text}</div>)}</div>
       <div ref={hud.count} className="pr-count">3</div>
-      <div className="pr-speed">
-        <svg viewBox="0 0 120 70" className="pr-gauge"><path d="M12 64 A52 52 0 0 1 108 64" pathLength={100} className="bg" /><path ref={hud.arc} d="M12 64 A52 52 0 0 1 108 64" pathLength={100} className="fg" /></svg>
-        <div className="pr-kmh"><span ref={hud.spd} className="num">0</span><small>{t('км/ч')}</small></div>
-      </div>
+      <Speedo max={gaugeMax} arc={hud.arc} needle={hud.needle} spd={hud.spd} />
       <div className="pr-mini"><canvas ref={mini} style={{ width: 112, height: 112 }} /><span ref={hud.left} className="xs" /></div>
       {done && (
         <div className={`drive-card ${v.won ? 'win' : v.draw ? '' : 'lose'}`}>
@@ -382,7 +385,36 @@ export function PvpRace({ v, onClose }: { v: any; onClose: () => void }) {
   );
 }
 
-function shade(hex: string, k: number) {
-  const n = parseInt(hex.slice(1), 16); const f = (c: number) => Math.round(Math.max(0, Math.min(255, k >= 0 ? c + (255 - c) * k : c * (1 + k))));
-  return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`;
+
+// спидометр: шкала 270° с делениями и красной зоной, стрелка, цифровая скорость в центре
+const G0 = 135, GS = 270;
+const polar = (a: number, r: number) => [70 + Math.cos((a * Math.PI) / 180) * r, 70 + Math.sin((a * Math.PI) / 180) * r];
+const arcD = (a0: number, a1: number, r: number) => { const [x0, y0] = polar(a0, r), [x1, y1] = polar(a1, r); return `M${x0.toFixed(2)} ${y0.toFixed(2)} A${r} ${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`; };
+function Speedo({ max, arc, needle, spd }: { max: number; arc: React.RefObject<SVGPathElement>; needle: React.RefObject<SVGGElement>; spd: React.RefObject<HTMLSpanElement> }) {
+  const major = max > 300 ? 100 : 50, minor = major / 5;
+  const ticks: JSX.Element[] = [];
+  for (let k = 0; k <= max + 0.01; k += minor) {
+    const a = G0 + (k / max) * GS, big = Math.abs(k % major) < 0.01;
+    const [x0, y0] = polar(a, big ? 47 : 51), [x1, y1] = polar(a, 56);
+    ticks.push(<line key={k} x1={x0} y1={y0} x2={x1} y2={y1} className={big ? 'tk big' : 'tk'} />);
+    if (big) { const [tx, ty] = polar(a, 38); if (ty < 88) ticks.push(<text key={'t' + k} x={tx} y={ty} className="tl">{k}</text>); } // внизу — цифры скорости
+  }
+  return (
+    <div className="pr-speed">
+      <svg viewBox="0 0 140 140" className="pr-gauge">
+        <defs>
+          <linearGradient id="spg" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stopColor="#ffb347" /><stop offset=".6" stopColor="#ff6b2c" /><stop offset="1" stopColor="#ff2d55" /></linearGradient>
+        </defs>
+        <path d={arcD(G0, G0 + GS, 60)} className="track" />
+        <path d={arcD(G0 + GS * 0.85, G0 + GS, 60)} className="red" />
+        <path ref={arc} d={arcD(G0, G0 + GS, 60)} pathLength={100} className="fg" />
+        {ticks}
+        <g ref={needle} transform={`rotate(${G0} 70 70)`}>
+          <path d="M70 67.6 L122 69.4 L122 70.6 L70 72.4 Z" className="nd" />
+        </g>
+        <circle cx="70" cy="70" r="7" className="hub" />
+      </svg>
+      <div className="pr-kmh"><span ref={spd} className="num">0</span><small>{t('км/ч')}</small></div>
+    </div>
+  );
 }

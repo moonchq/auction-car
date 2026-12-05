@@ -317,3 +317,7 @@ export async function migration75(db) {
   for (const s of saved.sort((x, y) => order[x.type] - order[y.type])) if (!now.has(s.name)) await db.run(s.sql);
   await db.run('DROP TABLE mig75_saved');
 }
+
+// 76: цвет машины в гонке = цвет кузова на фото (все машины с фото — из каталога миграций; дальше цвет меняет админ).
+import { CAR_COLORS } from './car_colors.js';
+export const MIGRATION_76 = Object.entries(CAR_COLORS).map(([id, c]) => `UPDATE cars SET color = '${c}' WHERE id = ${Number(id)}`);

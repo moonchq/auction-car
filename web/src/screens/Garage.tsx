@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { CarFront, Handshake, Zap, Landmark, Check, X, Store, Sparkles } from 'lucide-react';
 import { call, clientId, errorText, haptic, toast } from '../tg';
 import { money, who, carNo, RARITY } from '../format';
-import { CarArt, CarCard, ContainerArt, RarityTag, Sheet, Stat } from '../components';
+import { CarArt, CarCard, ContainerArt, RarityTag, Sheet, Stat, ExclMark, ExclTag } from '../components';
 import { AppBar, Sect, Li, Empty, Ic, FriendPicker, Kv, useConfirm, HIGH_RARITY } from '../ui';
 import { useApp } from '../App';
 import { CarFilterBar, applyCarFilter, F0, type CarF } from '../carfilter';
@@ -137,8 +137,9 @@ export function CarPage({ id }: { id: number }) {
         <div className="card pad0">
           <div className="hero-img"><CarArt car={car} height={180} studio /></div>
           <div className="col g8" style={{ padding: 14 }}>
-            <div className="row between"><RarityTag r={car.rarity} /><span className="sm muted">{carNo(car)}{car.country ? ` · ${t(car.country)}` : ''}</span></div>
+            <div className="row between"><span className="row g4"><RarityTag r={car.rarity} />{!!car.exclusive && <ExclMark />}</span><span className="sm muted">{carNo(car)}{car.country ? ` · ${t(car.country)}` : ''}</span></div>
             <div className="h2">{car.name}</div>
+            {!!car.exclusive && <ExclTag car={car} />}
             <Kv k={t('Стоимость по каталогу')} v={money(car.price)} />
           </div>
         </div>
