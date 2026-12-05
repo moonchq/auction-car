@@ -1,0 +1,42 @@
+// lib/pvp_rules.js — числа PvP по утверждённому плану v3: навык (опыт + покупка опыта за $), ELO, окно подбора.
+// Чистые функции без базы: их же повторяют триггеры (цены опыта — таблица pvp_xp_prices).
+
+// ---------- навык: один уровень 0…30 из суммы заработанного и купленного опыта
+export const SKILL_MAX = 30;
+export const xpForLevel = (L) => 50 * L * L;                 // 30 уровень — 45 000 опыта
+export const levelOf = (xp) => Math.min(SKILL_MAX, Math.floor(Math.sqrt(Math.max(0, xp) / 50)));
+export const XP = { win: 40, loss: 15, close: 5, dnf: 5, dailyRaces: 40, pairRaces: 3 };
+// опыт за гонку: победа 40, поражение 15, близкий финиш (< 0,5 с) +5, сход 5
+export const raceXp = ({ won, dnf, close }) => (dnf ? XP.dnf : (won ? XP.win : XP.loss) + (close ? XP.close : 0));
+// цена одной единицы опыта на уровне L: 0,709·(L+1)² $; цена покупки считается поштучно по уровню, на котором единица опыта
+export const xpUnitPrice = (L) => 0.709 * (L + 1) ** 2;
+// стоимость покупки n опыта при текущей сумме опыта total (заработанный + купленный)
+export function xpCost(total, n) {
+  let cost = 0, x = total, left = n;
+  while (left > 0) {
+    const L = levelOf(x);
+    if (L >= SKILL_MAX) break;
+    const step = Math.min(left, xpForLevel(L + 1) - x);
+    cost += step * xpUnitPrice(L); x += step; left -= step;
+  }
+  return { cost: Math.ceil(cost), bought: n - left };
+}
+// сколько опыта можно купить: купленного не больше заработанного и не выше 30 уровня
+export const xpBuyable = (earned, paid) => Math.max(0, Math.min(earned - paid, xpForLevel(SKILL_MAX) - earned - paid));
+
+// ---------- ELO: старт 1000; K плавно 40 → 24 за первые 15 рейтинговых гонок; без множителей
+export const ELO_START = 1000, ELO_MIN = 100;
+export const expected = (ra, rb) => 1 / (1 + 10 ** ((rb - ra) / 400));
+export const kFactor = (games) => 40 - (16 * Math.min(Math.max(0, games), 15)) / 15;
+// s: 1 победа, 0 поражение, 0,5 ничья (сошли оба)
+export const eloDelta = (ra, rb, s, games) => Math.round(kFactor(games) * (s - expected(ra, rb)));
+export const ELO_PAIR_DAY = 2; // рейтинг меняют первые 2 рейтинговые гонки пары за 24 ч
+
+// ---------- подбор: окно по времени ожидания (с), не больше ±300; после 120 с — фоновый поиск до 15 мин
+export const WINDOW = [[0, 50], [10, 100], [20, 150], [40, 200], [60, 250], [90, 300]];
+export const windowAt = (waitS) => { let w = WINDOW[0][1]; for (const [t, v] of WINDOW) if (waitS >= t) w = v; return w; };
+export const ACTIVE_SEARCH_S = 120, BACKGROUND_S = 900, CONFIRM_S = 60, PICK_S = 20;
+// рейтинг подбора на ставки: max(ELO, лучший ELO за 14 суток − 50); только режим со ставкой
+export const PEAK_WINDOW_S = 14 * 86400, PEAK_MARGIN = 50;
+export const stakeRating = (elo, peak14) => Math.max(elo, (peak14 ?? elo) - PEAK_MARGIN);
+export const STAKE_PAIR_DAY = 2; // не больше 2 начавшихся гонок на ставки одной пары за скользящие 24 ч
