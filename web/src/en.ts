@@ -629,4 +629,5 @@ export const EN: Record<string, string> = {
   'осталось {d}': "{d} to go",
   'финиш': "finish",
   'Пересмотреть': "Watch again",
+  'гонки 1 на 1': "1v1 races",
 };

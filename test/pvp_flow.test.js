@@ -90,6 +90,10 @@ test('поиск в приложении: равные рейтинги свод
   const h = (await P.history(db, 3))[0];
   assert.equal(h.result, m.winner === 1 ? 'win' : m.winner === -1 ? 'draw' : 'loss');
   assert.equal(h.opponent.id, 2);
+  // ELO и гонки 1 на 1 видны в профиле (своём и чужом)
+  const pv = (await G.playerView(db, 3, 2)).pvp;
+  assert.deepEqual(pv, { elo: p2.elo, races: 1, wins: p2.wins, level: p2.level });
+  assert.deepEqual((await G.playerView(db, 2, 9)).pvp, { elo: 1000, races: 0, wins: 0, level: 0 }, 'кто не играл — 1000');
   // с запуском нового PvP кнопка старых вызовов скрыта
   assert.equal((await G.racesView(db, 2)).legacy_open, false);
   await ok();

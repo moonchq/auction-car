@@ -50,8 +50,8 @@ export function Player({ id, root = false }: { id: number; root?: boolean }) {
         <div className="statgrid">
           <div><b>{short(p.garage.value)}</b><span>{t('гараж')}</span></div>
           <div><b>{s.wins}</b><span>{t('аукцион')}</span></div>
-          <div><b>{s.race_wins}/{s.races}</b><span>{t('гонки')}</span></div>
-          <div><b>{p.skill.level}</b><span>{t('навык')}</span></div>
+          <div><b className="c-orange">{p.pvp?.elo ?? 1000}</b><span>ELO</span></div>
+          <div><b>{p.pvp?.wins ?? 0}/{p.pvp?.races ?? 0}</b><span>{t('гонки 1 на 1')}</span></div>
         </div>
 
         {mine ? (

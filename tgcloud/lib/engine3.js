@@ -3,6 +3,7 @@
 import { COPIES } from './sql.js';
 import { GameError, toGameError, settings, getUser, findUser, now } from './engine.js';
 import { TRACKS } from './race.js';
+import { levelOf as pvpLevelOf } from './pvp_rules.js';
 import { reaction, skillPrice, skillLevel, SKILL_MAX, SKILL_LEVELS } from './ddl3.js';
 
 const NOW = '(SELECT now FROM v_now)';
@@ -299,6 +300,8 @@ export async function playerView(db, viewerId, targetId) {
   const se = await currentSeason(db);
   const bp = se ? await db.get('SELECT xp, premium FROM bp_progress WHERE user_id = :u AND season = :s', { ':u': u.id, ':s': se.id }) : null;
   const skill = await skillOf(db, u.id);
+  // гонки 1 на 1: ELO, победы, навык (без записи — профиль игрока только читается)
+  const pvp = (await db.get('SELECT elo, races, wins, xp_earned + xp_paid AS xp FROM pvp_profile WHERE user_id = :u', { ':u': u.id })) ?? { elo: 1000, races: 0, wins: 0, xp: 0 };
   const place = (await db.get('SELECT count(*) + 1 AS p FROM users WHERE id > 0 AND balance > :b', { ':b': u.balance })).p;
   const isFriend = !!(await db.get('SELECT 1 AS x FROM friends WHERE user_id = :v AND friend_id = :u', { ':v': viewerId, ':u': u.id }));
   const t = await now(db);
@@ -307,6 +310,7 @@ export async function playerView(db, viewerId, targetId) {
     me: viewerId === u.id, is_friend: isFriend, place, balance: u.balance,
     garage: { owned: g.n, value: g.v, capacity: u.garage_capacity, rarities: Object.fromEntries(rarities.map((r) => [r.rarity, r.n])) },
     cars, skill: { purchases: skill, level: skillLevel(skill), reaction: reaction(skill) },
+    pvp: { elo: pvp.elo, races: pvp.races, wins: pvp.wins, level: pvpLevelOf(pvp.xp) },
     bp: { level: se ? Math.min(se.levels, Math.floor((bp?.xp ?? 0) / se.xp_level)) : 0, max: se?.levels ?? 0, premium: bp?.premium === 1 },
     stats: {
       containers_opened: u.containers_opened, wins: u.wins, bids_made: u.bids_made, cars_obtained: u.cars_obtained, cars_sold: u.cars_sold,
