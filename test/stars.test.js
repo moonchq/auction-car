@@ -141,3 +141,18 @@ test('случайный контейнер за 4 ⭐: сразу открыв�
   assert.match(S.deliveredText(r, 'ru'), /Случайный контейнер/);
   assert.deepEqual(await E.audit(db), []);
 });
+
+test('новая коллекция оформления: 5 фонов и 6 рамок только за звёзды, витрина по цене', async () => {
+  const v = await (await import('../tgcloud/lib/cosmetics.js')).cosmeticsView(db, 2);
+  for (const id of ['hologram', 'nightcity', 'warp', 'drift', 'storm', 'tacho', 'tire', 'holo', 'bolt', 'finish', 'nitro']) {
+    const c = v.items.find((i) => i.id === id);
+    assert.ok(c && c.stars > 0 && c.product === 'cos_' + id, id);
+  }
+  for (const k of ['bg', 'frame']) {
+    const s = v.items.filter((i) => i.kind === k).map((i) => i.stars);
+    assert.deepEqual(s, [...s].sort((a, b) => a - b), 'по возрастанию цены: ' + k);
+  }
+  await pay(2, 'cos_tacho', 60, 'ct1');
+  const after = await (await import('../tgcloud/lib/cosmetics.js')).cosmeticsView(db, 2);
+  assert.equal(after.frame, 'tacho');
+});

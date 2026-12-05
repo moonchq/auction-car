@@ -423,3 +423,18 @@ export const MIGRATION_67 = [
        ON CONFLICT (user_id, container_id) DO UPDATE SET qty = qty + 1;
    END`,
 ];
+
+// 68: новая коллекция оформления — фоны «Голограмма», «Ночной город», «Гиперскорость», «Дрифт», «Гроза»
+// и рамки «Тахометр», «Покрышка», «Голограмма», «Молния», «Финиш», «Нитро». Только за звёзды (как в миграции 49).
+// Витрина сортируется по цене: от дешёвых к дорогим.
+export const COSMETICS_2 = [
+  ['hologram', 'bg', 'Голограмма', 120], ['nightcity', 'bg', 'Ночной город', 90], ['warp', 'bg', 'Гиперскорость', 60],
+  ['drift', 'bg', 'Дрифт', 80], ['storm', 'bg', 'Гроза', 70],
+  ['tacho', 'frame', 'Тахометр', 60], ['tire', 'frame', 'Покрышка', 40], ['holo', 'frame', 'Голограмма', 120],
+  ['bolt', 'frame', 'Молния', 90], ['finish', 'frame', 'Финиш', 35], ['nitro', 'frame', 'Нитро', 75],
+];
+export const MIGRATION_68 = [
+  ...COSMETICS_2.map(([id, kind, name]) => `INSERT INTO cosmetics (id, kind, name, price, sort) VALUES ('${id}', '${kind}', '${name}', 1, 0) ON CONFLICT (id) DO NOTHING`),
+  ...COSMETICS_2.map(([id, , , stars]) => `INSERT INTO star_products (id, kind, stars, money, sort) VALUES ('cos_${id}', 'cosmetic', ${stars}, 0, 200) ON CONFLICT (id) DO NOTHING`),
+  `UPDATE cosmetics SET sort = COALESCE((SELECT stars FROM star_products WHERE id = 'cos_' || cosmetics.id), 999)`,
+];

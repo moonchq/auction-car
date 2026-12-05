@@ -498,4 +498,5 @@ export const EN: Record<string, string> = {
   'Ставка в последние {n} с продлевает торги до {n} с': 'A bid in the last {n}s extends the auction to {n}s',
   'Ставка в последние секунды продлевает торги — без «выхвата» в последний миг': 'A bid in the last seconds extends the auction — no last-moment sniping',
   'Купить VIP за': 'Buy VIP for', 'Главное': 'Main', 'Монеты': 'Coins', 'Оформление': 'Cosmetics', 'Случайный контейнер': 'Random container', 'Любой контейнер из игры открывается сразу — машина попадает в гараж': 'A random container from the game opens at once — the car goes to your garage', 'Открыть за': 'Open for',
+  'Голограмма': 'Hologram', 'Ночной город': 'Night city', 'Гиперскорость': 'Hyperspeed', 'Дрифт': 'Drift', 'Гроза': 'Thunderstorm', 'Тахометр': 'Tachometer', 'Покрышка': 'Slick tire', 'Молния': 'Lightning', 'Нитро': 'Nitro',
 };
