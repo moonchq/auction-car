@@ -140,9 +140,10 @@ async function handle(m) {
       if (cmd === 'lang') {
         const next = lang === 'ru' ? 'en' : 'ru';
         await saveUserSettings(db, uid, { lang: next });
-        await show(m, settingsScreen(next), next);
+        await show(m, await menuScreen(db, uid, next), next);
         return;
       }
+      // старая клавиатура настроек (до инлайн-настроек): «Назад» и разделы работают, меню возвращает основную клавиатуру
     }
     switch (cmd) {
       case 'start': case 'menu':

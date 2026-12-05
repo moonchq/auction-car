@@ -57,9 +57,11 @@ test('меню и разделы: клавиатура, карточки с ба
     assert.ok(!kb[0].web_app, 'с кнопки клавиатуры Mini App открылся бы без входа — кнопка присылает карточку с запуском');
     const acts = kb.map((b) => UI.buttonAction(prep('sendMessage', { reply_markup: { keyboard: [[b]] } }).reply_markup.keyboard[0][0].text));
     assert.deepEqual(acts, ['app', 'auction', 'top', 'profile', 'ref', 'settings']);
-    const st = screens[1].keyboard.keyboard.flat().map((b) => UI.buttonAction(b.text));
-    assert.deepEqual(st, ['lang', 'howto', 'promo', 'help', 'rules', 'stats', 'groups', 'support', 'menu']);
-    assert.match(screens[1].keyboard.keyboard[0][0].text, lang === 'en' ? /Language: English/ : /Язык: Русский/);
+    // настройки — инлайн-кнопки под карточкой
+    assert.ok(!screens[1].keyboard, 'настройки не меняют клавиатуру меню');
+    const st = screens[1].reply_markup.inline_keyboard.flat().map((b) => b.callback_data);
+    assert.deepEqual(st, [`lang:${lang === 'en' ? 'ru' : 'en'}:s`, 'm:howto', 'm:promo', 'm:help', 'm:rules', 'm:stats', 'm:groups', 'm:support']);
+    assert.match(screens[1].reply_markup.inline_keyboard[0][0].text, lang === 'en' ? /Language: English/ : /Язык: Русский/);
   }
   const top = await UI.topScreen(db, 'en', 'balance');
   assert.match(top.text, /<a href="https:\/\/t\.me\/alpha">P2<\/a>/, 'имя из Telegram — ссылка на аккаунт (t.me/username)');

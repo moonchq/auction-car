@@ -57,8 +57,17 @@ test('бот: онбординг и все кнопки клавиатуры о�
     }
     c = await say('Промокод');
     assert.ok(c.some(([m, p]) => m === 'sendMessage' && p.reply_markup?.force_reply), 'промокод — запрос ответа');
-    c = await say('Язык: Русский');
-    assert.equal(kbOf(c)[0], 'Language: English', 'смена языка — клавиатура настроек на новом языке');
+    // настройки — инлайн-кнопки, разделы открываются в той же карточке с «Назад»
+    c = await tap('m:rules');
+    assert.ok(['editMessageMedia', 'editMessageText'].includes(c[0][0]), 'раздел настроек — в той же карточке');
+    assert.equal(c[0][1].reply_markup.inline_keyboard.at(-1)[0].callback_data, 'm:settings', 'кнопка «Назад» в настройки');
+    c = await tap('m:settings');
+    assert.ok(c[0][1].reply_markup.inline_keyboard.flat().some((b) => b.callback_data === 'lang:en:s'), 'настройки на месте');
+    c = await tap('lang:en:s');
+    assert.equal(kbOf(c)[0], 'Play', 'смена языка — клавиатура меню на новом языке');
+    c = await say('Language: English');
+    assert.equal(kbOf(c)[0], 'Играть', 'кнопка языка со старой клавиатуры тоже работает');
+    c = await tap('lang:en:s');
     for (const t of ['Top', 'Profile', 'Referral', 'Statistics', 'Back']) assert.ok(caption(await say(t)), `английская кнопка «${t}»`);
     c = await tap('top:wins');
     assert.ok(['editMessageCaption', 'editMessageText'].includes(c[0][0]), 'вкладки топа меняют карточку на месте');

@@ -21,7 +21,7 @@ const T = {
     b_play: '🎮 Play', b_auction: '🔥 Auction', b_top: '🏆 Top', b_profile: '👤 Profile', b_ref: '🤝 Referral',
     b_settings: '🧰 Settings', b_back: '👈 Back', b_menu: '🏠 Menu', b_open: '🎮 Open in game', b_bonus: '🎁 Claim {amount}',
     // ---------- настройки ----------
-    settings: '🧰 <b>Settings</b>\n<blockquote>🌎 Language · <b>English</b></blockquote>Choose a section on the keyboard below.',
+    settings: '🧰 <b>Settings</b>\n<blockquote>🌎 Language · <b>English</b></blockquote>Choose a section below.',
     b_lang: '🌎 Language: English', b_howto: '📖 How to play?', b_promo: '🎫 Promo code', b_help: '💡 Help',
     b_rules: '📝 Rules', b_stats: '📊 Statistics', b_groups: '👥 Groups', b_support: '💬 Support',
     lang_set: '🌎 Language: English',
@@ -166,7 +166,7 @@ const T = {
     menu_bonus: '\n🎁 Бонус <b>{amount}</b> готов — /bonus',
     b_play: '🎮 Играть', b_auction: '🔥 Аукцион', b_top: '🏆 Топ', b_profile: '👤 Профиль', b_ref: '🤝 Рефералы',
     b_settings: '🧰 Настройки', b_back: '👈 Назад', b_menu: '🏠 Меню', b_open: '🎮 Открыть в игре', b_bonus: '🎁 Забрать {amount}',
-    settings: '🧰 <b>Настройки</b>\n<blockquote>🌎 Язык · <b>Русский</b></blockquote>Выбери раздел на клавиатуре ниже.',
+    settings: '🧰 <b>Настройки</b>\n<blockquote>🌎 Язык · <b>Русский</b></blockquote>Выбери раздел ниже.',
     b_lang: '🌎 Язык: Русский', b_howto: '📖 Как играть?', b_promo: '🎫 Промокод', b_help: '💡 Помощь',
     b_rules: '📝 Правила', b_stats: '📊 Статистика', b_groups: '👥 Группы', b_support: '💬 Поддержка',
     lang_set: '🌎 Язык: Русский',

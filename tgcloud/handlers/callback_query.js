@@ -23,7 +23,7 @@ import { drive, guardLag } from '../lib/driver.js';
 import { cardHtml, carRich } from '../lib/richui.js';
 import {
   consentScreen, menuScreen, settingsScreen, howtoScreen, helpScreen, rulesScreen, statsScreen, groupsScreen, supportScreen,
-  profileScreen, topScreen, refScreen, bannerUrl,
+  profileScreen, topScreen, refScreen, bannerUrl, SETTINGS_SECTIONS, withBack,
 } from '../lib/botui.js';
 import { ADMIN_IDS, BOT_USERNAME, MINI_APP_URL } from '../lib/config.js';
 import { invoiceParams } from '../lib/stars.js';
@@ -112,7 +112,11 @@ async function handle(q) {
       lang = x === 'ru' ? 'ru' : 'en';
       await saveUserSettings(db, uid, { lang });
       await answer(q, tr(lang, 'lang_set'));
-      if (y === 's') return showWidget(db, api, chat.id, settingsScreen(lang), lang);
+      // из настроек: клавиатура под полем ввода — на новом языке (новая карточка меню), настройки — следом
+      if (y === 's') {
+        await showWidget(db, api, chat.id, await menuScreen(db, uid, lang), lang);
+        return showWidget(db, api, chat.id, settingsScreen(lang), lang);
+      }
       if (await hasConsent(db, uid)) return showWidget(db, api, chat.id, await menuScreen(db, uid, lang), lang);
       return editWidget(q, consentScreen(lang), lang);
     }
@@ -141,6 +145,11 @@ async function handle(q) {
       } else if (x === 'promo') {
         await answer(q);
         await api.sendMessage({ chat_id: chat.id, text: L('promo_prompt'), reply_markup: { force_reply: true, input_field_placeholder: 'CODE' } });
+      } else if (x === 'settings' || SETTINGS_SECTIONS.includes(x)) {
+        // настройки и их разделы — в той же карточке
+        const s = await section(x, uid, lang);
+        await answer(q);
+        await editWidget(q, x === 'settings' ? s : withBack(s, lang), lang);
       } else {
         const s = await section(x, uid, lang);
         await answer(q);

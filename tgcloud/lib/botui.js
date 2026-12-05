@@ -76,8 +76,26 @@ export async function menuScreen(db, uid, lang) {
     text: tr(lang, 'menu', { balance: money(p.balance), owned: p.garage.owned, cap: p.garage.capacity, place: p.place, bonus }),
   };
 }
+// настройки — карточка с инлайн-кнопками (клавиатура под полем ввода остаётся главным меню);
+// разделы открываются в этой же карточке, с кнопкой «Назад»
+export const SETTINGS_SECTIONS = ['howto', 'help', 'rules', 'stats', 'groups', 'support'];
 export function settingsScreen(lang) {
-  return { banner: 'settings', keyboard: settingsKeyboard(lang), text: tr(lang, 'settings') };
+  const b = (k, x, extra = {}) => ({ text: tr(lang, k), callback_data: x, ...extra });
+  return {
+    banner: 'settings', text: tr(lang, 'settings'),
+    reply_markup: { inline_keyboard: [
+      [b('b_lang', `lang:${lang === 'ru' ? 'en' : 'ru'}:s`, { style: 'primary' })],
+      [b('b_howto', 'm:howto'), b('b_promo', 'm:promo')],
+      [b('b_help', 'm:help'), b('b_rules', 'm:rules')],
+      [b('b_stats', 'm:stats'), b('b_groups', 'm:groups')],
+      [b('b_support', 'm:support')],
+    ] },
+  };
+}
+// раздел из настроек: те же кнопки раздела + «Назад» в настройки
+export function withBack(screen, lang) {
+  const rows = screen.reply_markup?.inline_keyboard ?? [];
+  return { ...screen, reply_markup: { inline_keyboard: [...rows, [{ text: tr(lang, 'b_back'), callback_data: 'm:settings' }]] } };
 }
 const card = (banner, lang, key, vars = {}, rows = []) => ({ banner, text: tr(lang, key, vars), reply_markup: inline(rows) });
 export const howtoScreen = (lang) => card('howto', lang, 'howto', {}, [[{ ...app(lang, '', 'b_play'), style: 'primary' }]]);
