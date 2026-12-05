@@ -16,7 +16,7 @@ export const PLAYER_TABLES = [
   'car_grants', 'car_sales', 'container_opens', 'container_prices', 'drives', 'feedback', 'friends', 'garage_upgrades',
   'market_listings', 'outbox', 'promo_uses', 'racer_skill', 'races', 'referrals', 'room_members', 'room_msgs', 'rooms',
   'sale_offers', 'shop_purchases', 'skill_buys', 'transfers', 'tuning_buys', 'upgrades', 'user_containers', 'user_cosmetics',
-  'vip_grants', 'ledger',
+  'vip_grants', 'task_claims', 'task_opens', 'ledger',
 ];
 // таблицы, где остаётся часть строк (машины из keep) или строки сбрасываются (users)
 const PARTIAL = ['user_cars', 'car_tuning', 'users'];
@@ -55,6 +55,7 @@ export async function resetPlayers(db, { keep = [], dropUsers = [] } = {}) {
         last_bonus_day = 0, containers_opened = 0, wins = 0, bids_made = 0, cars_obtained = 0, cars_sold = 0,
         spent_total = 0, earned_total = 0, referrals_count = 0, first_purchase_done = 0, profile_bg = NULL, profile_frame = NULL`,
     { ':b': st.start_balance ?? 0, ':g': st.garage_start ?? 15 });
+    if (existing.has('tasks')) await db.run('UPDATE tasks SET claims = 0');
     // оставленная машина — первая в «Получено машин»
     for (const k of kept) await db.run('UPDATE users SET cars_obtained = cars_obtained + 1 WHERE id = :u', { ':u': k.user_id });
     await db.run(`INSERT INTO ledger (op_id, user_id, kind, delta, balance_after, created_at)

@@ -5,6 +5,7 @@ import { profileView, topView, money, esc, nick, RARITY } from './views.js';
 import { settings, getUser } from './engine.js';
 import { tr, rarityName } from './bot_i18n.js';
 import { table } from './richui.js';
+import { tasksView } from './tasks.js';
 import { MINI_APP_URL, BOT_USERNAME, SITE_URL, termsUrl, privacyUrl } from './config.js';
 
 export const bannerUrl = (key, lang) => `${SITE_URL}w/${key}-${lang === 'ru' ? 'ru' : 'en'}.jpg`;
@@ -21,7 +22,7 @@ export function mainKeyboard(lang) {
       [{ text: tr(lang, 'b_play'), style: 'primary' }],
       [b('b_auction'), b('b_top')],
       [b('b_profile'), b('b_ref')],
-      [b('b_settings')],
+      [b('b_tasks'), b('b_settings')],
     ],
     resize_keyboard: true, is_persistent: true, input_field_placeholder: 'Cargoo',
   };
@@ -42,7 +43,7 @@ export function settingsKeyboard(lang) {
 // подпись кнопки клавиатуры (без эмодзи — у кнопок он иконкой) → раздел; оба языка
 const plainText = (s) => String(s ?? '').replace(/\p{Extended_Pictographic}|️|‍|[\u{1F1E6}-\u{1F1FF}]/gu, '').trim().toLowerCase();
 const KEYS = { b_auction: 'auction', b_top: 'top', b_profile: 'profile', b_ref: 'ref', b_settings: 'settings', b_lang: 'lang', b_howto: 'howto',
-  b_promo: 'promo', b_help: 'help', b_rules: 'rules', b_stats: 'stats', b_groups: 'groups', b_support: 'support', b_back: 'menu', b_play: 'app' };
+  b_promo: 'promo', b_help: 'help', b_rules: 'rules', b_stats: 'stats', b_groups: 'groups', b_support: 'support', b_back: 'menu', b_play: 'app', b_tasks: 'tasks' };
 const BUTTONS = new Map();
 for (const l of ['en', 'ru']) for (const [k, v] of Object.entries(KEYS)) BUTTONS.set(plainText(tr(l, k)), v);
 export const buttonAction = (text) => BUTTONS.get(plainText(text)) ?? null;
@@ -184,6 +185,24 @@ export async function refScreen(db, uid, lang) {
   const link = `https://t.me/${BOT_USERNAME}?start=ref_${uid}`;
   return card('ref', lang, 'ref', { inviter: money(st.ref_inviter), invited: money(st.ref_invited), first: money(st.ref_first_purchase), every: st.ref_epic_every, count: u.referrals_count, link },
     [[{ text: tr(lang, 'b_share'), url: `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(tr(lang, 'share_text'))}`, style: 'primary' }]]);
+}
+
+// задания: список с наградами, под карточкой — ссылка задания и «Проверить» (для друзей — «Поделиться»)
+const TASK_ICON = { channel: '📣', bot: '🤖', link: '🔗', refs: '👥' };
+export async function tasksScreen(db, uid, lang) {
+  const v = await tasksView(db, uid);
+  const title = (t) => esc(lang === 'en' && t.title_en ? t.title_en : t.title);
+  const open = v.items.filter((t) => !t.done && !t.full);
+  const list = v.items.length ? v.items.map((t) => tr(lang, 'task_line', { icon: TASK_ICON[t.kind], title: title(t), reward: money(t.reward),
+    state: t.done ? ' ✅' : t.kind === 'refs' ? ` · ${Math.min(v.refs, t.target)}/${t.target}` : '' })).join('\n') : tr(lang, 'tasks_empty');
+  const link = `https://t.me/${BOT_USERNAME}?start=ref_${uid}`;
+  const rows = open.slice(0, 8).map((t) => [
+    t.kind === 'refs'
+      ? { text: tr(lang, 'b_share'), url: `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(tr(lang, 'share_text'))}` }
+      : { text: `${TASK_ICON[t.kind]} ${lang === 'en' && t.title_en ? t.title_en : t.title}`.slice(0, 60), url: t.url },
+    { text: tr(lang, 'b_task_check', { reward: money(t.reward) }), callback_data: `tk:${t.id}`, style: 'primary' },
+  ]);
+  return card('ref', lang, 'tasks', { list, earned: v.earned ? tr(lang, 'tasks_earned', { m: money(v.earned) }) : '' }, rows);
 }
 
 // карточка → параметры sendPhoto (клавиатура — у меню и настроек, кнопки действий — у остальных)

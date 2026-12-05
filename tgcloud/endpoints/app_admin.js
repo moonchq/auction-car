@@ -11,6 +11,7 @@ import { ADMIN_IDS } from '../lib/config.js';
 import { feedbackList, answerFeedback } from '../lib/stars.js';
 import { deleteAccount } from '../lib/reset.js';
 import { CONTAINER_MAX as CONTAINER_PRICE_CAP } from '../lib/catalog_world.js';
+import { adminTasks, saveTask, toggleTask } from '../lib/tasks.js';
 
 const RARITIES = ['common', 'rare', 'epic', 'mythic', 'mystic'];
 const int = (v, min = 0, max = 1e12) => {
@@ -26,7 +27,7 @@ const str = (v, max = 64) => {
 const opt = (v, f) => (v === null || v === undefined || v === '' ? null : f(v));
 
 async function handler(db, uid, input, extra) {
-  const { user } = extra;
+  const { user, api } = extra;
   const a = String(input.action ?? 'stats');
   const log = (details) => adminLog(db, uid, a, details);
 
@@ -277,6 +278,11 @@ async function handler(db, uid, input, extra) {
     await db.run('UPDATE promo_codes SET is_active = :a WHERE code = :c', { ':a': input.active ? 1 : 0, ':c': String(input.code) });
     return { ok: true };
   }
+
+  // ---------- задания ----------
+  if (a === 'tasks') return adminTasks(db);
+  if (a === 'save_task') { const r = await saveTask(db, api, input.task ?? {}); await log({ id: r.id, title: String(input.task?.title ?? '').slice(0, 80) }); return r; }
+  if (a === 'toggle_task') { await toggleTask(db, input.id, input.active); await log({ id: input.id, active: !!input.active }); return { ok: true }; }
 
   // ---------- магазин ----------
   if (a === 'lots') return { list: await db.all('SELECT * FROM shop_lots ORDER BY sort, id') };

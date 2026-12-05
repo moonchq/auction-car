@@ -2,10 +2,11 @@
 import { endpoint } from '../lib/endpoint.js';
 import { GameError } from '../lib/engine.js';
 import { sendFeedback, myFeedback } from '../lib/stars.js';
+import { tasksView, openTask, claimTask } from '../lib/tasks.js';
 import { cosmeticsView, buyCosmetic, equipCosmetic } from '../lib/cosmetics.js';
 import { playerView, addFriend, removeFriend, friendsView, skillView, buySkill, containerPrices, userSettings, saveUserSettings } from '../lib/engine3.js';
 
-export default endpoint(async (db, uid, input) => {
+export default endpoint(async (db, uid, input, { api }) => {
   const a = input.action ?? 'get';
   if (a === 'get') return playerView(db, uid, input.id ?? uid);
   if (a === 'friends') return friendsView(db, uid);
@@ -19,6 +20,9 @@ export default endpoint(async (db, uid, input) => {
   if (a === 'cosmetics') return cosmeticsView(db, uid);
   if (a === 'buy_cosmetic') return buyCosmetic(db, uid, input.id);
   if (a === 'equip') return equipCosmetic(db, uid, input.id ?? null, input.kind);
+  if (a === 'tasks') return tasksView(db, uid);
+  if (a === 'task_open') { await openTask(db, uid, input.id); return tasksView(db, uid); }
+  if (a === 'task_claim') { const r = await claimTask(db, api, uid, input.id); return { ...(await tasksView(db, uid)), claimed: r.reward }; }
   if (a === 'my_feedback') return { list: await myFeedback(db, uid) };
   if (a === 'save_settings') return saveUserSettings(db, uid, input.settings);
   throw new GameError('BAD_INPUT');

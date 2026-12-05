@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Trophy, History, Users, Send, Ticket, Shield, TrendingUp, TrendingDown, Share2, CarFront, Gauge, Flag, Store, UserPlus, UserCheck, ShoppingBag, Settings, BarChart3, MessageSquareWarning, Bug, Lightbulb, Palette } from 'lucide-react';
+import { Trophy, History, Users, Send, Ticket, Shield, TrendingUp, TrendingDown, Share2, CarFront, Gauge, Flag, Store, UserPlus, UserCheck, ShoppingBag, Settings, BarChart3, MessageSquareWarning, Bug, Lightbulb, Palette, Target } from 'lucide-react';
 import { call, clientId, errorText, haptic, share, toast } from '../tg';
 import { short, money, who, ago, LEDGER, RARITY, RARITIES } from '../format';
 import { t } from '../i18n';
@@ -61,6 +61,7 @@ export function Player({ id, root = false }: { id: number; root?: boolean }) {
               <Li icon={Gauge} tone="blue" title={t('Навык гонщика')} sub={t('Уровень {a} из 100 · показатель {v}', { a: p.skill.level, v: num(p.skill.reaction) })} onClick={() => push({ name: 'skill' })} />
               <Li icon={Trophy} tone="gold" title="Battle Pass" sub={p.bp.max ? t('Уровень {a} из {b}', { a: p.bp.level, b: p.bp.max }) : t('Сезон не идёт')} onClick={() => push({ name: 'bp' })} />
               <Li icon={Users} tone="green" title={t('Друзья')} onClick={() => push({ name: 'friends' })} />
+              <Li icon={Target} tone="red" title={t('Задания')} sub={t('Деньги за подписки и друзей')} onClick={() => push({ name: 'tasks' })} />
             </div>
             <div className="card list">
               <Li icon={Send} tone="gray" title={t('Перевести деньги')} onClick={() => push({ name: 'transfer' })} />

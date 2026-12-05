@@ -438,3 +438,40 @@ export const MIGRATION_68 = [
   ...COSMETICS_2.map(([id, , , stars]) => `INSERT INTO star_products (id, kind, stars, money, sort) VALUES ('cos_${id}', 'cosmetic', ${stars}, 0, 200) ON CONFLICT (id) DO NOTHING`),
   `UPDATE cosmetics SET sort = COALESCE((SELECT stars FROM star_products WHERE id = 'cos_' || cosmetics.id), 999)`,
 ];
+
+// 69: задания за деньги. Виды: channel — подписка на канал или группу (проверяется через getChatMember, бот должен
+// быть админом канала), bot и link — открыть бота или ссылку (проверить нельзя: награда не раньше чем через
+// task_wait_s секунд после открытия), refs — пригласить N друзей (считает триггер).
+// Награда — один раз на игрока (ключ task_id + user_id и op_id в журнале), сумму берёт триггер из задания.
+export const MIGRATION_69 = [
+  `CREATE TABLE IF NOT EXISTS tasks (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     kind TEXT NOT NULL CHECK (kind IN ('channel', 'bot', 'link', 'refs')),
+     title TEXT NOT NULL, title_en TEXT, url TEXT, chat TEXT, target INTEGER NOT NULL DEFAULT 0 CHECK (target >= 0),
+     reward INTEGER NOT NULL CHECK (reward > 0 AND reward <= 100000000),
+     max_claims INTEGER CHECK (max_claims IS NULL OR max_claims > 0), claims INTEGER NOT NULL DEFAULT 0,
+     is_active INTEGER NOT NULL DEFAULT 1, sort INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL
+   )`,
+  `CREATE TABLE IF NOT EXISTS task_opens (task_id INTEGER NOT NULL, user_id INTEGER NOT NULL, opened_at INTEGER NOT NULL, PRIMARY KEY (task_id, user_id))`,
+  `CREATE TABLE IF NOT EXISTS task_claims (
+     task_id INTEGER NOT NULL, user_id INTEGER NOT NULL, reward INTEGER NOT NULL, created_at INTEGER NOT NULL,
+     PRIMARY KEY (task_id, user_id)
+   )`,
+  "INSERT INTO settings (k, v) VALUES ('task_wait_s', 10) ON CONFLICT (k) DO NOTHING",
+  `CREATE TRIGGER IF NOT EXISTS task_claims_bi BEFORE INSERT ON task_claims BEGIN
+     SELECT RAISE(ABORT, 'TASK_UNAVAILABLE') WHERE NOT EXISTS (SELECT 1 FROM tasks WHERE id = NEW.task_id AND is_active = 1);
+     SELECT RAISE(ABORT, 'BAD_INPUT') WHERE NEW.reward <> (SELECT reward FROM tasks WHERE id = NEW.task_id) OR NEW.created_at <> ${NOW};
+     SELECT RAISE(ABORT, 'TASK_LIMIT') WHERE (SELECT max_claims IS NOT NULL AND claims >= max_claims FROM tasks WHERE id = NEW.task_id);
+     SELECT RAISE(ABORT, 'TASK_NOT_DONE') WHERE (SELECT kind FROM tasks WHERE id = NEW.task_id) = 'refs'
+       AND (SELECT count(*) FROM referrals WHERE inviter_id = NEW.user_id) < (SELECT target FROM tasks WHERE id = NEW.task_id);
+     SELECT RAISE(ABORT, 'TASK_WAIT') WHERE (SELECT kind FROM tasks WHERE id = NEW.task_id) IN ('bot', 'link')
+       AND NOT EXISTS (SELECT 1 FROM task_opens WHERE task_id = NEW.task_id AND user_id = NEW.user_id
+         AND opened_at <= ${NOW} - COALESCE((SELECT v FROM settings WHERE k = 'task_wait_s'), 10));
+   END`,
+  `CREATE TRIGGER IF NOT EXISTS task_claims_ai AFTER INSERT ON task_claims BEGIN
+     ${post("'task:' || NEW.task_id", 'NEW.user_id', 'task', 'NEW.reward', 'NEW.task_id')}
+     UPDATE tasks SET claims = claims + 1 WHERE id = NEW.task_id;
+   END`,
+  `CREATE TRIGGER IF NOT EXISTS task_claims_nu BEFORE UPDATE ON task_claims BEGIN SELECT RAISE(ABORT, 'IMMUTABLE'); END`,
+  `CREATE TRIGGER IF NOT EXISTS task_claims_nd BEFORE DELETE ON task_claims BEGIN SELECT RAISE(ABORT, 'IMMUTABLE'); END`,
+];

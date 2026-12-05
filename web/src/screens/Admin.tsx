@@ -36,7 +36,7 @@ async function resizeImage(file: File): Promise<{ mime: string; data: string }> 
 export function Admin() {
   const { pop: onBack } = useApp();
   const [tab, setTab] = useState('stats');
-  const tabs = [['stats', 'Обзор'], ['economy', 'Экономика'], ['feedback', 'Отзывы'], ['stars', 'Stars'], ['settings', 'Настройки'], ['cars', 'Машины'], ['containers', 'Контейнеры'], ['users', 'Игроки'], ['promo', 'Промо'], ['lots', 'Магазин'], ['bp', 'Battle Pass'], ['rooms', 'Комнаты']];
+  const tabs = [['stats', 'Обзор'], ['economy', 'Экономика'], ['feedback', 'Отзывы'], ['stars', 'Stars'], ['settings', 'Настройки'], ['cars', 'Машины'], ['containers', 'Контейнеры'], ['users', 'Игроки'], ['promo', 'Промо'], ['tasks', 'Задания'], ['lots', 'Магазин'], ['bp', 'Battle Pass'], ['rooms', 'Комнаты']];
   return (
     <>
     <AppBar title="Админ-панель" back={onBack} />
@@ -48,6 +48,7 @@ export function Admin() {
       {(tab === 'cars' || tab === 'containers') && <Catalog mode={tab} />}
       {tab === 'users' && <Users />}
       {tab === 'promo' && <Promo />}
+      {tab === 'tasks' && <Tasks />}
       {tab === 'lots' && <Lots />}
       {tab === 'bp' && <BpSeasons />}
       {tab === 'feedback' && <Feedback />}
@@ -398,6 +399,52 @@ function Promo() {
           </div>
         ))}
       </div>
+    </>
+  );
+}
+
+const TASK_KIND: Record<string, string> = { channel: '📣 Подписка на канал', bot: '🤖 Запустить бота', link: '🔗 Открыть ссылку', refs: '👥 Пригласить друзей' };
+function Tasks() {
+  const [list, setList] = useState<any[]>([]);
+  const [x, setX] = useState<any>(null);
+  const load = useCallback(() => adm({ action: 'tasks' }).then((r) => setList(r.list), (e) => toast(errorText(e))), []);
+  useEffect(() => { load(); }, [load]);
+  return (
+    <>
+      <button className="btn primary wide" onClick={() => setX({ kind: 'channel', title: '', title_en: '', url: '', chat: '', reward: 5000, target: 3, max_claims: '', sort: 0, is_active: 1 })}>+ Новое задание</button>
+      <div className="hint small">Канал: бот должен быть админом канала — иначе подписку не проверить. Бот и ссылка проверить нельзя: награда через несколько секунд после открытия. Друзья — считаются все приглашённые игроком.</div>
+      <div className="glass list">
+        {list.map((t) => (
+          <div key={t.id} className="top-row">
+            <button className="grow btn-reset" style={{ textAlign: 'left' }} onClick={() => setX({ ...t, max_claims: t.max_claims ?? '' })}>
+              <b>{t.title}</b>{t.is_active ? '' : ' (выкл)'}
+              <div className="hint small">{TASK_KIND[t.kind]} · {money(t.reward)} · выполнили {t.claims}{t.max_claims ? `/${t.max_claims}` : ''}</div>
+            </button>
+            <button className="btn small ghost" onClick={async () => { await doAdm({ action: 'toggle_task', id: t.id, active: !t.is_active }); load(); }}>{t.is_active ? 'Выкл' : 'Вкл'}</button>
+          </div>
+        ))}
+      </div>
+      <Sheet open={!!x} onClose={() => setX(null)} title={x?.id ? 'Задание' : 'Новое задание'}>
+        {x && (
+          <div className="form">
+            <label className="frow"><span>Вид</span>
+              <select className="field" value={x.kind} onChange={(e) => setX({ ...x, kind: e.target.value })}>
+                {Object.entries(TASK_KIND).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+              </select>
+            </label>
+            <F label="Название (рус.)" v={x.title} on={(v) => setX({ ...x, title: v })} />
+            <F label="Название (англ., необязательно)" v={x.title_en ?? ''} on={(v) => setX({ ...x, title_en: v })} />
+            {x.kind !== 'refs' && <F label="Ссылка (https://… или @username)" v={x.url ?? ''} on={(v) => setX({ ...x, url: v })} />}
+            {x.kind === 'channel' && <F label="Канал для проверки (@username или -100…; пусто — из ссылки)" v={x.chat ?? ''} on={(v) => setX({ ...x, chat: v })} />}
+            {x.kind === 'refs' && <F label="Сколько друзей пригласить" v={x.target} num on={(v) => setX({ ...x, target: v })} />}
+            <F label="Награда, $" v={x.reward} num on={(v) => setX({ ...x, reward: v })} />
+            <F label="Сколько наград всего (пусто — без лимита)" v={x.max_claims} num on={(v) => setX({ ...x, max_claims: v })} />
+            <F label="Порядок (меньше — выше)" v={x.sort} num on={(v) => setX({ ...x, sort: v })} />
+            <label className="frow"><span>Включено</span><input type="checkbox" checked={!!x.is_active} onChange={(e) => setX({ ...x, is_active: e.target.checked ? 1 : 0 })} /></label>
+            <button className="btn primary wide" onClick={async () => { if (await doAdm({ action: 'save_task', task: x }, 'Задание сохранено')) { setX(null); load(); } }}>Сохранить</button>
+          </div>
+        )}
+      </Sheet>
     </>
   );
 }

@@ -11,7 +11,7 @@ import { hasConsent, hasLang } from '../lib/consent.js';
 import { wrapApi } from '../lib/tgout.js';
 import {
   greetScreen, langScreen, consentScreen, menuScreen, settingsScreen, howtoScreen, helpScreen, rulesScreen, statsScreen,
-  groupsScreen, supportScreen, profileScreen, topScreen, refScreen, playScreen, buttonAction,
+  groupsScreen, supportScreen, profileScreen, topScreen, refScreen, tasksScreen, playScreen, buttonAction,
 } from '../lib/botui.js';
 import { showWidget, logBot, askPrompt, takePrompt, clearPrompt } from '../lib/widget.js';
 import { drive, guardLag } from '../lib/driver.js';
@@ -244,7 +244,7 @@ async function handle(m) {
         await reply(m, L('promo_ok', { items: parts.join(', ') || L('promo_done') }));
         break;
       }
-      case 'profile': case 'top': case 'ref': case 'friends': case 'referral': case 'bonus': case 'transfer': case 'garage': case 'shop': {
+      case 'profile': case 'top': case 'ref': case 'friends': case 'referral': case 'bonus': case 'transfer': case 'garage': case 'shop': case 'tasks': {
         if (!isPrivate) { await reply(m, L('private_only', { bot: BOT_USERNAME })); break; }
         await personal(m, uid, cmd, args, lang);
         break;
@@ -265,6 +265,7 @@ async function personal(m, uid, cmd, args, lang) {
   if (cmd === 'profile') return show(m, await profileScreen(db, uid, lang), lang);
   if (cmd === 'top') return show(m, await topScreen(db, lang), lang);
   if (cmd === 'ref' || cmd === 'friends' || cmd === 'referral') return show(m, await refScreen(db, uid, lang), lang);
+  if (cmd === 'tasks') return show(m, await tasksScreen(db, uid, lang), lang);
   // гараж и магазин — в Mini App
   if (cmd === 'garage' || cmd === 'shop') {
     return reply(m, cmd === 'garage' ? L('b_garage') : '🛒', { reply_markup: { inline_keyboard: [[{ text: L('b_open'), web_app: { url: MINI_APP_URL + '#' + cmd }, style: 'primary' }]] } });

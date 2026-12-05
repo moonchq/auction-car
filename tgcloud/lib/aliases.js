@@ -12,6 +12,7 @@ export const ALIASES = [
   { cmd: 'bonus', args: 'none', en: ['bonus', 'bn'], ru: ['бонус', 'бн'] },
   { cmd: 'stats', args: 'none', en: ['stats', 'statistics', 'st'], ru: ['статистика', 'стат'] },
   { cmd: 'ref', args: 'none', en: ['referral', 'invite', 'ref'], ru: ['рефералы', 'пригласить', 'реф'] },
+  { cmd: 'tasks', args: 'none', en: ['tasks', 'quests', 'tk'], ru: ['задания', 'задачи', 'зад'] },
   { cmd: 'garage', args: 'none', en: ['garage', 'g'], ru: ['гараж', 'г'] },
   { cmd: 'shop', args: 'none', en: ['shop', 'store'], ru: ['магазин', 'маг'] },
   { cmd: 'promo', args: 'opt', en: ['promo', 'code'], ru: ['промокод', 'промо', 'код'] },

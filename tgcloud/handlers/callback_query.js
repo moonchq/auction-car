@@ -23,10 +23,11 @@ import { drive, guardLag } from '../lib/driver.js';
 import { cardHtml, carRich } from '../lib/richui.js';
 import {
   consentScreen, menuScreen, settingsScreen, howtoScreen, helpScreen, rulesScreen, statsScreen, groupsScreen, supportScreen,
-  profileScreen, topScreen, refScreen, bannerUrl, SETTINGS_SECTIONS, withBack,
+  profileScreen, topScreen, refScreen, tasksScreen, bannerUrl, SETTINGS_SECTIONS, withBack,
 } from '../lib/botui.js';
 import { ADMIN_IDS, BOT_USERNAME, MINI_APP_URL } from '../lib/config.js';
 import { invoiceParams } from '../lib/stars.js';
+import { tasksView, openTask, claimTask } from '../lib/tasks.js';
 
 const api = wrapApi(rawApi);
 // «query is too old» — нажатие ждало дольше ~15 с: если в это время этот же чат «вёл» торги, ведущего выключаем
@@ -83,6 +84,7 @@ async function section(name, uid, lang) {
     case 'top': return topScreen(db, lang);
     case 'profile': return profileScreen(db, uid, lang);
     case 'ref': return refScreen(db, uid, lang);
+    case 'tasks': return tasksScreen(db, uid, lang);
     case 'howto': return howtoScreen(lang);
     case 'help': return helpScreen(lang);
     case 'rules': return rulesScreen(lang);
@@ -162,6 +164,20 @@ async function handle(q) {
         await answer(q);
         if (s) await showWidget(db, api, chat.id, s, lang);
       }
+    } else if (kind === 'tk') {
+      // задание: для бота и ссылки первое «Проверить» отмечает открытие, награда — после task_wait_s
+      const id = Math.floor(Number(x));
+      const t = await db.get('SELECT kind FROM tasks WHERE id = :i', { ':i': id });
+      if (t && (t.kind === 'bot' || t.kind === 'link')) await openTask(db, uid, id).catch(() => {});
+      try {
+        const r = await claimTask(db, api, uid, id);
+        await answer(q, L('task_ok', { m: money(r.reward) }), true);
+      } catch (e) {
+        if (toGameError(e)?.code !== 'TASK_WAIT') throw e;
+        const w = (await tasksView(db, uid)).items.find((i) => i.id === id)?.wait_s ?? 10;
+        return answer(q, L('task_wait_retry', { s: Math.max(1, w) }), true);
+      }
+      await editWidget(q, await tasksScreen(db, uid, lang), lang);
     } else if (kind === 'ask') {
       await answer(q);
       await askPrompt(db, api, chat.id, 'support', L('support_prompt'), L('b_cancel'));
