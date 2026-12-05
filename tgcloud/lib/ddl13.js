@@ -38,7 +38,8 @@ function xpLevels() {
 }
 
 export const MIGRATION_71 = [
-  `INSERT OR IGNORE INTO settings (k, v) VALUES ('legacy_pvp_open', 0)`,
+  // старые вызовы пока открыты (1): схема выкатывается раньше нового PvP; закрывает их (0) миграция запуска нового PvP
+  `INSERT OR IGNORE INTO settings (k, v) VALUES ('legacy_pvp_open', 1)`,
   // ---------- профиль PvP: ELO, рейтинговые гонки, опыт навыка (заработанный и купленный)
   `CREATE TABLE IF NOT EXISTS pvp_profile (
      user_id INTEGER PRIMARY KEY, elo INTEGER NOT NULL DEFAULT 1000 CHECK (elo >= 100),

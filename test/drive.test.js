@@ -81,7 +81,8 @@ test('брошенный заезд: ставка сгорает, новый с�
 });
 
 test('вызов: автор едет первым, соперник — против его времени; банк победителю; занятый вызов возвращает залог', async () => {
-  await db.run("UPDATE settings SET v = 1 WHERE k = 'legacy_pvp_open'"); // старые вызовы: проверка прежней механики
+  // до запуска нового PvP старые вызовы открыты (миграция 71 ставит legacy_pvp_open = 1)
+  assert.equal((await db.get("SELECT v FROM settings WHERE k = 'legacy_pvp_open'")).v, 1);
   const uc = await give(2, 8), uc3 = await give(3, 16), uc4 = await give(4, 16);
   const h = await R.driveStart(db, 2, { mode: 'host', carId: uc, track: 'rally', stake: 2000, opId: op() });
   await tick(200); // запас: трасса из прогноза может быть длинной, а финиш раньше времени заезда отклоняется (TOO_FAST)
