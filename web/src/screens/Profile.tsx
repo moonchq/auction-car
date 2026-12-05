@@ -2,12 +2,59 @@ import { useCallback, useEffect, useState } from 'react';
 import { Trophy, History, Users, Send, Ticket, Shield, TrendingUp, TrendingDown, Share2, CarFront, Gauge, Flag, Store, UserPlus, UserCheck, ShoppingBag, Settings, BarChart3, MessageSquareWarning, Bug, Lightbulb, Palette, Target } from 'lucide-react';
 import { call, clientId, errorText, haptic, share, toast } from '../tg';
 import { short, money, who, ago, LEDGER, RARITY, RARITIES } from '../format';
-import { t } from '../i18n';
+import { t, getLang } from '../i18n';
 import { Avatar, CarArt, CarCard, CarInfo, RarityTag, Sheet, Stat, Money, ProfileBg } from '../components';
 import { AppBar, Sect, Li, Seg, Empty, Ic, Nick, Kv, FriendPicker } from '../ui';
 import { useApp } from '../App';
 
 const num = (s: number) => s.toFixed(2).replace('.', ',');
+
+// Подробная статистика — те же цифры, что в боте (/stats): аукционы, гараж, гонки, деньги, прочее.
+function StatsBody({ id }: { id: number }) {
+  const [st, setSt] = useState<any>(null);
+  useEffect(() => { call('app_player', { action: 'stats', id }).then(setSt, (e) => toast(errorText(e))); }, [id]);
+  if (!st) return <div className="card" style={{ minHeight: 160 }} />;
+  const { auction: A, garage: G, race: R, money: M, more: X } = st;
+  const rate = (w: number, n: number) => (n ? ` · ${Math.round((w * 100) / n)}%` : '');
+  const Group = ({ title, children }: { title: string; children: any }) => <><div className="sm muted" style={{ margin: '4px 4px 0' }}>{title}</div><div className="card">{children}</div></>;
+  return (
+    <div className="col" style={{ gap: 8 }}>
+      <Group title={t('Аукционы')}>
+        <Kv k={t('Ставок')} v={A.bids} />
+        <Kv k={t('Сыграно аукционов')} v={A.played} />
+        <Kv k={t('Побед')} v={`${A.wins}${rate(A.wins, A.played)}`} />
+        <Kv k={t('Самый дорогой выигрыш')} v={A.top_win ? money(A.top_win) : '—'} />
+        <Kv k={t('Открыто контейнеров')} v={A.opened} />
+      </Group>
+      <Group title={t('Гараж')}>
+        <Kv k={t('Машин сейчас')} v={`${G.owned}/${G.capacity}`} />
+        <Kv k={t('Стоимость')} v={money(G.value)} />
+        <Kv k={t('Лучшая')} v={G.best ? G.best.name : '—'} />
+        <Kv k={t('Получено машин')} v={G.got} />
+        <Kv k={t('Продано машин')} v={G.sold} />
+        <div className="row g6 wrap">{RARITIES.map((r) => <span key={r} className={`rtag r-${r}`}>{RARITY[r].name} · {G.rarities[r] ?? 0}</span>)}</div>
+      </Group>
+      <Group title={t('Гонки')}>
+        <Kv k="ELO" v={R.elo} c="var(--orange)" />
+        <Kv k={t('Гонок 1 на 1')} v={R.pvp_races} />
+        <Kv k={t('Побед 1 на 1')} v={`${R.pvp_wins}${rate(R.pvp_wins, R.pvp_races)}`} />
+        {R.races ? <Kv k={t('Гонок / побед (вызовы)')} v={`${R.races} / ${R.race_wins}`} /> : null}
+      </Group>
+      <Group title={t('Деньги и сделки')}>
+        {M.balance != null && <Kv k={t('Баланс')} v={money(M.balance)} />}
+        <Kv k={t('Заработано')} v={money(M.earned)} c="var(--green)" />
+        <Kv k={t('Потрачено')} v={money(M.spent)} c="var(--red)" />
+        <Kv k={t('Апгрейдов · удачных')} v={`${M.upgrades} · ${M.upgrades_won}`} />
+        <Kv k={t('Рынок: продано / куплено')} v={`${M.sales} / ${M.buys}`} />
+      </Group>
+      <Group title={t('Прочее')}>
+        <Kv k={t('Место по балансу')} v={'#' + X.place} />
+        <Kv k={t('Пригласил друзей')} v={X.referrals} />
+        <Kv k={t('В игре с')} v={X.since ? new Date(X.since * 1000).toLocaleDateString(getLang() === 'ru' ? 'ru-RU' : 'en-GB') : '—'} />
+      </Group>
+    </div>
+  );
+}
 
 // Профиль игрока: свой (с меню) или чужой (статистика, гараж, друзья, перевод).
 export function Player({ id, root = false }: { id: number; root?: boolean }) {
@@ -58,7 +105,7 @@ export function Player({ id, root = false }: { id: number; root?: boolean }) {
           <>
             <div className="card list">
               <Li icon={Trophy} tone="gold" title={t('Уровень {n} · достижения', { n: me.level?.level ?? 1 })} sub={t('Опыт, коллекция, история')} onClick={() => push({ name: 'progress' })} />
-              <Li icon={Gauge} tone="blue" title={t('Навык гонщика')} sub={t('Уровень {a} из 100 · показатель {v}', { a: p.skill.level, v: num(p.skill.reaction) })} onClick={() => push({ name: 'skill' })} />
+              <Li icon={Flag} tone="blue" title={t('Гонки 1 на 1')} sub={t('ELO {e} · уровень {l} · победы {w}/{n}', { e: p.pvp?.elo ?? 1000, l: p.pvp?.level ?? 0, w: p.pvp?.wins ?? 0, n: p.pvp?.races ?? 0 })} onClick={() => setTab('race')} />
               <Li icon={Trophy} tone="gold" title="Battle Pass" sub={p.bp.max ? t('Уровень {a} из {b}', { a: p.bp.level, b: p.bp.max }) : t('Сезон не идёт')} onClick={() => push({ name: 'bp' })} />
               <Li icon={Users} tone="green" title={t('Друзья')} onClick={() => push({ name: 'friends' })} />
               <Li icon={Target} tone="red" title={t('Задания')} sub={t('Деньги за подписки и друзей')} onClick={() => push({ name: 'tasks' })} />
@@ -87,18 +134,7 @@ export function Player({ id, root = false }: { id: number; root?: boolean }) {
       </div>
 
       <Sheet open={stats} onClose={() => setStats(false)} title={t('Статистика')}>
-        <div className="card">
-          <Kv k={t('Открыто контейнеров')} v={s.containers_opened} />
-          <Kv k={t('Побед на аукционе')} v={s.wins} />
-          <Kv k={t('Ставок')} v={s.bids_made} />
-          <Kv k={t('Получено машин')} v={s.cars_obtained} />
-          <Kv k={t('Продано машин')} v={s.cars_sold} />
-          <Kv k={t('Гонок / побед')} v={`${s.races} / ${s.race_wins}`} />
-          <Kv k={t('Заработано')} v={money(s.earned_total)} c="var(--green)" />
-          <Kv k={t('Потрачено')} v={money(s.spent_total)} c="var(--red)" />
-          <Kv k={t('Пригласил друзей')} v={s.referrals} />
-          <div className="row g6 wrap">{RARITIES.map((r) => <span key={r} className={`rtag r-${r}`}>{RARITY[r].name} · {p.garage.rarities[r] ?? 0}</span>)}</div>
-        </div>
+        {stats && <StatsBody id={id} />}
       </Sheet>
 
       <Sheet open={!!car} onClose={() => setCar(null)}>

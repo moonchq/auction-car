@@ -3,7 +3,7 @@ import { COPIES } from './sql.js';
 import { applyTune, tuneTotal } from './tune.js';
 import { tuneOf } from './tuning.js';
 // читают одно и то же отсюда, поэтому всё, что меняется в одном, сразу видно в другом.
-import { settings, getUser, chances, nextTier, bonusState, sellRate, now } from './engine.js';
+import { GameError, settings, getUser, chances, nextTier, bonusState, sellRate, now } from './engine.js';
 
 export const RARITY = {
   // значки — сердечки цвета редкости: у них есть анимированные премиум-версии
@@ -122,6 +122,31 @@ export async function profileView(db, uid) {
       quick: u.is_vip ? st.comm_quick_vip_bps : st.comm_quick_bps, state: u.is_vip ? st.comm_state_vip_bps : st.comm_state_bps,
       player: u.is_vip ? st.comm_player_vip_bps : st.comm_player_bps, transfer: u.is_vip ? st.comm_transfer_vip_bps : st.comm_transfer_bps,
     },
+  };
+}
+
+// подробная статистика игрока — одна для бота (/stats) и Mini App (профиль → «Статистика»); только чтение
+export async function statsView(db, uid, { full = true } = {}) {
+  const u = await getUser(db, uid);
+  if (!u || u.id <= 0) throw new GameError('USER_NOT_FOUND');
+  const p = await profileView(db, uid);
+  const q = { ':u': uid };
+  const one = async (sql, d = 0) => (await db.get(sql, q).catch(() => null))?.n ?? d;
+  const upg = (await db.get('SELECT count(*) AS n, COALESCE(sum(won), 0) AS w FROM upgrades WHERE user_id = :u', q).catch(() => null)) ?? { n: 0, w: 0 };
+  const pvp = (await db.get('SELECT elo, races, wins FROM pvp_profile WHERE user_id = :u', q).catch(() => null)) ?? { elo: 1000, races: 0, wins: 0 };
+  const byR = Object.fromEntries((await db.all(`SELECT c.rarity AS r, count(*) AS n FROM user_cars uc JOIN cars c ON c.id = uc.car_id
+    WHERE uc.user_id = :u AND uc.status = 'owned' GROUP BY c.rarity`, q).catch(() => [])).map((x) => [x.r, x.n]));
+  return {
+    auction: { bids: u.bids_made, played: await one('SELECT count(DISTINCT auction_id) AS n FROM bids WHERE user_id = :u'), wins: u.wins,
+      top_win: await one("SELECT max(current_bid) AS n FROM auctions WHERE leader_id = :u AND status = 'won'"), opened: u.containers_opened },
+    garage: { owned: p.garage.owned, capacity: p.garage.capacity, value: p.garage.value, rarities: byR, best: p.best ?? null, got: u.cars_obtained, sold: u.cars_sold },
+    race: { elo: pvp.elo, pvp_races: pvp.races, pvp_wins: pvp.wins,
+      races: await one("SELECT count(*) AS n FROM races WHERE status = 'done' AND (host_id = :u OR guest_id = :u)"),
+      race_wins: await one("SELECT count(*) AS n FROM races WHERE status = 'done' AND winner_id = :u") },
+    money: { balance: full ? u.balance : null, earned: u.earned_total, spent: u.spent_total, upgrades: upg.n, upgrades_won: upg.w,
+      sales: await one("SELECT count(*) AS n FROM market_listings WHERE seller_id = :u AND status = 'sold'"),
+      buys: await one("SELECT count(*) AS n FROM market_listings WHERE buyer_id = :u AND status = 'sold'") },
+    more: { place: p.place, referrals: u.referrals_count, since: u.created_at ?? null },
   };
 }
 

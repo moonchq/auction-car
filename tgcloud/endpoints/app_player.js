@@ -3,12 +3,14 @@ import { endpoint } from '../lib/endpoint.js';
 import { GameError } from '../lib/engine.js';
 import { sendFeedback, myFeedback } from '../lib/stars.js';
 import { tasksView, openTask, claimTask } from '../lib/tasks.js';
+import { statsView } from '../lib/views.js';
 import { cosmeticsView, buyCosmetic, equipCosmetic } from '../lib/cosmetics.js';
 import { playerView, addFriend, removeFriend, friendsView, skillView, buySkill, containerPrices, userSettings, saveUserSettings } from '../lib/engine3.js';
 
 export default endpoint(async (db, uid, input, { api }) => {
   const a = input.action ?? 'get';
   if (a === 'get') return playerView(db, uid, input.id ?? uid);
+  if (a === 'stats') { const id = Number(input.id ?? uid); if (!Number.isSafeInteger(id) || id <= 0) throw new GameError('BAD_INPUT'); return statsView(db, id, { full: id === uid }); }
   if (a === 'friends') return friendsView(db, uid);
   if (a === 'add_friend') { const f = await addFriend(db, uid, input.id != null ? Number(input.id) : input.ref); return { id: f.id }; }
   if (a === 'remove_friend') { await removeFriend(db, uid, input.id); return { ok: true }; }

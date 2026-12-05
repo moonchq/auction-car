@@ -10,6 +10,7 @@ import * as U from '../tgcloud/lib/pvp_rules.js';
 import * as R from '../tgcloud/lib/pvp_race.js';
 import * as G from '../tgcloud/lib/engine3.js';
 import * as B from '../tgcloud/lib/botui.js';
+import { statsView } from '../tgcloud/lib/views.js';
 
 let db, clock = 0, seq = 0;
 const NOW = '(SELECT now FROM v_now)';
@@ -98,6 +99,10 @@ test('поиск в приложении: равные рейтинги свод
   // и в карточке профиля бота, и в статистике
   assert.ok((await B.profileScreen(db, 2, 'ru')).text.includes(`ELO <b>${p2.elo}</b> · 1 на 1 <b>${p2.wins}/1</b>`));
   assert.ok((await B.profileScreen(db, 9, 'en')).text.includes('ELO <b>1000</b> · 1v1 <b>0/0</b>'));
+  const sv = await statsView(db, 2, { full: false });
+  assert.equal(sv.race.elo, p2.elo); assert.equal(sv.race.pvp_races, 1); assert.equal(sv.money.balance, null, 'чужой баланс скрыт');
+  assert.equal(typeof (await statsView(db, 2)).money.balance, 'number');
+  await assert.rejects(statsView(db, 987654), /USER_NOT_FOUND/);
   assert.match((await B.statsScreen(db, 2, 'ru')).text, new RegExp(`ELO <b>${p2.elo}</b>[\\s\\S]*Гонок 1 на 1 <b>1</b>`));
   // с запуском нового PvP кнопка старых вызовов скрыта
   assert.equal((await G.racesView(db, 2)).legacy_open, false);

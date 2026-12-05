@@ -1,7 +1,7 @@
 // lib/botui.js — экраны бота. Навигация — клавиатура под полем ввода (главное меню и настройки),
 // каждый раздел — карточка: баннер раздела (web/public/cargoo/w/<раздел>-<язык>.jpg), короткий текст блоками
 // и, если нужно, кнопки действий под карточкой. Тексты — lib/bot_i18n.js, данные — views.js (те же, что в Mini App).
-import { profileView, topView, money, esc, nick, RARITY } from './views.js';
+import { profileView, statsView, topView, money, esc, nick, RARITY } from './views.js';
 import { settings, getUser } from './engine.js';
 import { tr, rarityName } from './bot_i18n.js';
 import { table } from './richui.js';
@@ -109,33 +109,21 @@ export const supportScreen = (lang) => card('support', lang, 'support', {}, [[{ 
 // статистика — только игрок, подробно: аукционы, гараж (по редкостям), гонки, деньги и сделки, друзья, стаж
 export async function statsScreen(db, uid, lang) {
   const u = await getUser(db, uid);
-  const p = await profileView(db, uid);
-  const q = { ':u': uid };
-  const one = async (sql, d = 0) => (await db.get(sql, q).catch(() => null))?.n ?? d;
-  const played = await one('SELECT count(DISTINCT auction_id) AS n FROM bids WHERE user_id = :u');
-  const topWin = await one("SELECT max(current_bid) AS n FROM auctions WHERE leader_id = :u AND status = 'won'");
-  const races = await one("SELECT count(*) AS n FROM races WHERE status = 'done' AND (host_id = :u OR guest_id = :u)");
-  const raceWins = await one("SELECT count(*) AS n FROM races WHERE status = 'done' AND winner_id = :u");
-  const pvp = await pvpOf(db, uid);
-  const upg = await db.get('SELECT count(*) AS n, COALESCE(sum(won), 0) AS w FROM upgrades WHERE user_id = :u', q).catch(() => null) ?? { n: 0, w: 0 };
-  const sales = await one("SELECT count(*) AS n FROM market_listings WHERE seller_id = :u AND status = 'sold'");
-  const buys = await one("SELECT count(*) AS n FROM market_listings WHERE buyer_id = :u AND status = 'sold'");
-  const byR = Object.fromEntries((await db.all(`SELECT c.rarity AS r, count(*) AS n FROM user_cars uc JOIN cars c ON c.id = uc.car_id
-    WHERE uc.user_id = :u AND uc.status = 'owned' GROUP BY c.rarity`, q).catch(() => [])).map((x) => [x.r, x.n]));
+  const { auction: A, garage: G, race: R, money: M, more: X } = await statsView(db, uid);
   const L = (k, v) => tr(lang, k, v);
   const rate = (w, n) => (n ? Math.round((w * 100) / n) + '%' : '—');
-  const since = u.created_at ? new Date(u.created_at * 1000).toISOString().slice(0, 10).split('-').reverse().join('.') : '—';
+  const since = X.since ? new Date(X.since * 1000).toISOString().slice(0, 10).split('-').reverse().join('.') : '—';
   const rows = {
-    auction: [['🔥', L('st_bids'), u.bids_made], ['🎯', L('st_played'), played], ['🏆', L('st_wins'), `${u.wins} · ${rate(u.wins, played)}`],
-      ['💎', L('st_top_win'), topWin ? money(topWin) : '—'], ['🎁', L('st_opened'), u.containers_opened]],
-    garage: [['🚗', L('st_now'), `${p.garage.owned}/${p.garage.capacity}`], ['💰', L('st_value'), money(p.garage.value)],
-      ...['mystic', 'mythic', 'epic', 'rare', 'common'].filter((r) => byR[r]).map((r) => [RARITY[r]?.icon ?? '', rarityName(lang, r), byR[r]]),
-      ['⭐️', L('st_best'), p.best ? esc(p.best.name) : '—'], ['📥', L('st_got'), u.cars_obtained], ['💸', L('st_sold'), u.cars_sold]],
-    race: [['🏆', L('st_pvp_elo'), pvp.elo], ['🏁', L('st_pvp_races'), pvp.races], ['🥇', L('st_pvp_wins'), `${pvp.wins} · ${rate(pvp.wins, pvp.races)}`],
-      ...(races ? [['🏁', L('st_races'), races], ['🥇', L('st_race_wins'), `${raceWins} · ${rate(raceWins, races)}`]] : [])],
-    money: [['🪙', L('st_balance'), money(u.balance)], ['📈', L('st_earned'), money(u.earned_total)], ['🛒', L('st_spent'), money(u.spent_total)],
-      ['✨', L('st_upgrades'), `${upg.n} · ${L('st_upg_won')} ${upg.w}`], ['🏪', L('st_market'), `${sales} / ${buys}`]],
-    more: [['🏅', L('st_place'), '#' + p.place], ['🤝', L('st_refs'), u.referrals_count], ['📆', L('st_since'), since]],
+    auction: [['🔥', L('st_bids'), A.bids], ['🎯', L('st_played'), A.played], ['🏆', L('st_wins'), `${A.wins} · ${rate(A.wins, A.played)}`],
+      ['💎', L('st_top_win'), A.top_win ? money(A.top_win) : '—'], ['🎁', L('st_opened'), A.opened]],
+    garage: [['🚗', L('st_now'), `${G.owned}/${G.capacity}`], ['💰', L('st_value'), money(G.value)],
+      ...['mystic', 'mythic', 'epic', 'rare', 'common'].filter((r) => G.rarities[r]).map((r) => [RARITY[r]?.icon ?? '', rarityName(lang, r), G.rarities[r]]),
+      ['⭐️', L('st_best'), G.best ? esc(G.best.name) : '—'], ['📥', L('st_got'), G.got], ['💸', L('st_sold'), G.sold]],
+    race: [['🏆', L('st_pvp_elo'), R.elo], ['🏁', L('st_pvp_races'), R.pvp_races], ['🥇', L('st_pvp_wins'), `${R.pvp_wins} · ${rate(R.pvp_wins, R.pvp_races)}`],
+      ...(R.races ? [['🏁', L('st_races'), R.races], ['🥇', L('st_race_wins'), `${R.race_wins} · ${rate(R.race_wins, R.races)}`]] : [])],
+    money: [['🪙', L('st_balance'), money(M.balance)], ['📈', L('st_earned'), money(M.earned)], ['🛒', L('st_spent'), money(M.spent)],
+      ['✨', L('st_upgrades'), `${M.upgrades} · ${L('st_upg_won')} ${M.upgrades_won}`], ['🏪', L('st_market'), `${M.sales} / ${M.buys}`]],
+    more: [['🏅', L('st_place'), '#' + X.place], ['🤝', L('st_refs'), X.referrals], ['📆', L('st_since'), since]],
   };
   const t = (key, list) => table([[L(key), ''], ...list.map(([i, k, v]) => [`${i} ${k}`, `<b>${v}</b>`])], ['left', 'right']);
   const richHtml = `<h3>📊 ${L('b_stats').replace(/^\S+\s/, '')} · ${nick(u)}</h3>`
