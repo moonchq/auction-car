@@ -8,18 +8,20 @@ export const levelOf = (xp) => Math.min(SKILL_MAX, Math.floor(Math.sqrt(Math.max
 export const XP = { win: 40, loss: 15, close: 5, dnf: 5, dailyRaces: 40, pairRaces: 3 };
 // опыт за гонку: победа 40, поражение 15, близкий финиш (< 0,5 с) +5, сход 5
 export const raceXp = ({ won, dnf, close }) => (dnf ? XP.dnf : (won ? XP.win : XP.loss) + (close ? XP.close : 0));
-// цена одной единицы опыта на уровне L: 0,709·(L+1)² $; цена покупки считается поштучно по уровню, на котором единица опыта
-export const xpUnitPrice = (L) => 0.709 * (L + 1) ** 2;
-// стоимость покупки n опыта при текущей сумме опыта total (заработанный + купленный)
+// цена одной единицы опыта на уровне L: 0,709·(L+1)² $ = 709·(L+1)² тысячных доллара (целые числа, как в базе);
+// цена покупки считается поштучно по уровню, на котором находится каждая единица опыта
+export const xpUnitMilli = (L) => 709 * (L + 1) ** 2;
+export const xpUnitPrice = (L) => xpUnitMilli(L) / 1000;
+// накопленная цена (тысячные $) первых x единиц опыта — то же, что таблица pvp_xp_levels в базе
+export function xpCumMilli(x) {
+  let c = 0;
+  for (let L = 0; L < SKILL_MAX; L++) { const a = xpForLevel(L), b = xpForLevel(L + 1); if (x <= a) break; c += (Math.min(x, b) - a) * xpUnitMilli(L); }
+  return c;
+}
+// стоимость покупки n опыта при текущей сумме опыта total (заработанный + купленный), целые $ с округлением вверх
 export function xpCost(total, n) {
-  let cost = 0, x = total, left = n;
-  while (left > 0) {
-    const L = levelOf(x);
-    if (L >= SKILL_MAX) break;
-    const step = Math.min(left, xpForLevel(L + 1) - x);
-    cost += step * xpUnitPrice(L); x += step; left -= step;
-  }
-  return { cost: Math.ceil(cost), bought: n - left };
+  const bought = Math.max(0, Math.min(n, xpForLevel(SKILL_MAX) - total));
+  return { cost: Math.ceil((xpCumMilli(total + bought) - xpCumMilli(total)) / 1000), bought };
 }
 // сколько опыта можно купить: купленного не больше заработанного и не выше 30 уровня
 export const xpBuyable = (earned, paid) => Math.max(0, Math.min(earned - paid, xpForLevel(SKILL_MAX) - earned - paid));

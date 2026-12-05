@@ -81,6 +81,7 @@ test('брошенный заезд: ставка сгорает, новый с�
 });
 
 test('вызов: автор едет первым, соперник — против его времени; банк победителю; занятый вызов возвращает залог', async () => {
+  await db.run("UPDATE settings SET v = 1 WHERE k = 'legacy_pvp_open'"); // старые вызовы: проверка прежней механики
   const uc = await give(2, 8), uc3 = await give(3, 16), uc4 = await give(4, 16);
   const h = await R.driveStart(db, 2, { mode: 'host', carId: uc, track: 'rally', stake: 2000, opId: op() });
   await tick(200); // запас: трасса из прогноза может быть длинной, а финиш раньше времени заезда отклоняется (TOO_FAST)
@@ -108,6 +109,15 @@ test('вызов: автор едет первым, соперник — про�
   await G.raceCancel(db, 2, cf.race.id);
   assert.equal(await bal(2), b2 + 500, 'отменённый вызов возвращает залог');
   await assert.rejects(R.driveStart(db, 3, { mode: 'guest', carId: uc3, raceId: cf.race.id, opId: op() }), { code: 'RACE_CLOSED' });
+  // закрытие старых вызовов (миграция 71): новый вызов не создать, но открытый можно принять и доехать
+  const o = await R.driveStart(db, 2, { mode: 'host', carId: uc, track: 'drag', stake: 500, opId: op() });
+  await tick(200);
+  const of = await R.driveFinish(db, 2, { driveId: o.id, inputs: play(o).inputs });
+  await db.run("UPDATE settings SET v = 0 WHERE k = 'legacy_pvp_open'");
+  await assert.rejects(R.driveStart(db, 2, { mode: 'host', carId: uc, track: 'drag', stake: 500, opId: op() }), { code: 'PVP_LEGACY_CLOSED' });
+  const og = await R.driveStart(db, 3, { mode: 'guest', carId: uc3, raceId: of.race.id, opId: op() });
+  await tick(200);
+  assert.equal((await R.driveFinish(db, 3, { driveId: og.id, inputs: play(og).inputs })).race.status, 'done', 'начатый вызов завершается');
   await ok();
 });
 

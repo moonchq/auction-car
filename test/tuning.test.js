@@ -101,7 +101,8 @@ test('автозаезд: водитель-ИИ игрока проезжает 
   const again = await R.driveAuto(db, 2, { mode: 'bot', carId: uc, track: 'circuit', stake: 1000, opId: o });
   assert.equal(again.drive.id, r.drive.id);
   assert.equal(await bal(2), won ? b0 + r.result.race.payout : b0 - 1000);
-  // вызов и принятие вызова — тоже автоматически
+  // вызов и принятие вызова — тоже автоматически (старые вызовы открыты для проверки прежней механики)
+  await db.run("UPDATE settings SET v = 1 WHERE k = 'legacy_pvp_open'");
   const uc3 = await give(3, car.id);
   const h = await R.driveAuto(db, 2, { mode: 'host', carId: uc, track: 'drag', stake: 2000, opId: op() });
   assert.equal(h.result.race.status, 'open');

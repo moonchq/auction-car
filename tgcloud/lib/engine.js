@@ -532,6 +532,32 @@ export async function adminLog(db, adminId, action, details) {
 }
 
 // ---------- проверка целостности ----------
+// PvP: ставки активных матчей заморожены, у завершённых сумма проводок = −комиссия (или 0), занятость = активные матчи,
+// ELO профиля = последняя запись журнала
+async function auditPvp(db) {
+  const out = [];
+  const net = (u) => `COALESCE((SELECT sum(delta) FROM ledger WHERE ref = m.id AND user_id = ${u} AND kind IN ('pvp_stake', 'pvp_win', 'pvp_refund')), 0)`;
+  const esc = await db.all(
+    `SELECT m.id, m.status, m.stake, m.winner, ${net('m.a')} AS net_a, ${net('m.b')} AS net_b FROM pvp_matches m
+     WHERE CASE WHEN m.status IN ('confirm', 'picking', 'started') THEN ${net('m.a')} <> -m.stake OR ${net('m.b')} <> -m.stake
+                WHEN m.status = 'cancelled' OR m.winner = -1 THEN ${net('m.a')} <> 0 OR ${net('m.b')} <> 0
+                ELSE ${net('m.a')} + ${net('m.b')} <> -(2 * m.stake - m.stake * 2 * (10000 - m.fee_bps) / 10000) END
+     LIMIT 10`);
+  for (const e of esc) out.push({ kind: 'pvp_escrow_mismatch', ...e });
+  const busy = await db.all(
+    `SELECT m.id, m.a AS user_id FROM pvp_matches m WHERE m.status IN ('confirm', 'picking', 'started') AND NOT EXISTS (SELECT 1 FROM pvp_busy WHERE user_id = m.a AND match_id = m.id)
+     UNION ALL SELECT m.id, m.b FROM pvp_matches m WHERE m.status IN ('confirm', 'picking', 'started') AND NOT EXISTS (SELECT 1 FROM pvp_busy WHERE user_id = m.b AND match_id = m.id)
+     UNION ALL SELECT b.match_id, b.user_id FROM pvp_busy b WHERE NOT EXISTS (SELECT 1 FROM pvp_matches WHERE id = b.match_id AND status IN ('confirm', 'picking', 'started'))
+     LIMIT 10`);
+  for (const b of busy) out.push({ kind: 'pvp_busy_mismatch', ...b });
+  const elo = await db.all(
+    `SELECT p.user_id, p.elo, (SELECT elo_after FROM pvp_elo_log WHERE user_id = p.user_id ORDER BY created_at DESC, match_id DESC LIMIT 1) AS logged
+     FROM pvp_profile p WHERE p.elo <> COALESCE((SELECT elo_after FROM pvp_elo_log WHERE user_id = p.user_id ORDER BY created_at DESC, match_id DESC LIMIT 1), 1000)
+     LIMIT 10`);
+  for (const e of elo) out.push({ kind: 'pvp_elo_mismatch', ...e });
+  return out;
+}
+
 export async function audit(db) {
   const problems = [];
   const bad = await db.all(
@@ -558,5 +584,6 @@ export async function audit(db) {
     `SELECT u.id, u.garage_capacity, (SELECT count(*) FROM user_cars WHERE user_id = u.id AND status = 'owned') AS owned
      FROM users u WHERE (SELECT count(*) FROM user_cars WHERE user_id = u.id AND status = 'owned') > u.garage_capacity LIMIT 10`);
   for (const o of over) problems.push({ kind: 'garage_over_capacity', ...o });
+  if (await db.get("SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = 'pvp_matches'")) problems.push(...await auditPvp(db));
   return problems;
 }

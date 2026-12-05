@@ -17,6 +17,7 @@ export const PLAYER_TABLES = [
   'market_listings', 'outbox', 'promo_uses', 'racer_skill', 'races', 'referrals', 'room_members', 'room_msgs', 'rooms',
   'sale_offers', 'shop_purchases', 'skill_buys', 'transfers', 'tuning_buys', 'upgrades', 'user_containers', 'user_cosmetics',
   'vip_grants', 'task_claims', 'task_opens', 'ledger',
+  'pvp_profile', 'pvp_queue', 'pvp_matches', 'pvp_busy', 'pvp_pair_slots', 'pvp_elo_log', 'pvp_challenges', 'pvp_flags', 'pvp_flag_races', 'pvp_xp_buys',
 ];
 // таблицы, где остаётся часть строк (машины из keep) или строки сбрасываются (users)
 const PARTIAL = ['user_cars', 'car_tuning', 'users'];
@@ -79,6 +80,7 @@ const PERSONAL = [
   ['user_containers', 'user_id'], ['user_cosmetics', 'user_id'], ['bp_progress', 'user_id'], ['bp_claims', 'user_id'],
   ['room_members', 'user_id'], ['friends', 'user_id'], ['friends', 'friend_id'], ['referrals', 'inviter_id'], ['referrals', 'invited_id'],
   ['bot_widgets', 'chat_id'], ['outbox', 'chat_id'], ['room_msgs', 'chat_id'],
+  ['pvp_queue', 'user_id'], ['pvp_challenges', 'from_id'],
 ];
 export async function deleteAccount(db, uid, adminId, opId) {
   const id = Math.floor(Number(uid));
@@ -86,6 +88,8 @@ export async function deleteAccount(db, uid, adminId, opId) {
   if (!u || id <= 0) throw new Error('USER_NOT_FOUND');
   if (u.is_admin) throw new Error('IS_ADMIN');
   const existing = new Set((await db.all(`SELECT name FROM sqlite_master WHERE type = 'table'`)).map((r) => r.name));
+  // идёт PvP-гонка — ставка заморожена; сначала матч должен закончиться или отмениться
+  if (existing.has('pvp_busy') && await db.get('SELECT 1 AS x FROM pvp_busy WHERE user_id = :u', { ':u': id })) throw new Error('PVP_BUSY');
   const touched = [...new Set([...PERSONAL.map(([t]) => t), 'user_cars', 'car_tuning', 'market_listings', 'sale_offers', 'users'])].filter((t) => existing.has(t));
   // баланс — в ноль обычной проводкой (до снятия триггеров: она проходит все проверки денег)
   if (u.balance) await adminAdjust(db, adminId, id, -u.balance, 'удаление аккаунта по запросу', opId);

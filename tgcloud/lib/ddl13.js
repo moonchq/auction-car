@@ -1,0 +1,239 @@
+// lib/ddl13.js — миграция 71: PvP 1 на 1 (утверждённый план v3).
+// Каждая операция — одна команда, все последствия (ставки, выплаты, ELO, опыт, слоты пары) — триггеры в том же запросе.
+//
+// Жизнь матча: confirm (найден в фоне, ждём подтверждения) → picking (трасса и погода объявлены, выбор машин)
+//   → started (машины зафиксированы, зерно записано) → done; до старта — cancelled (ставки возвращаются).
+// Ставка замораживается при создании матча (pvp_stake), возвращается при отмене (pvp_refund), банк − комиссия — победителю (pvp_win).
+// Лимиты пары — «слоты» pvp_pair_slots: у пары 2 слота; старт гонки занимает свободный слот одним условным UPDATE
+// (свободен — гонка в нём началась 24 ч назад или раньше). Две одновременные попытки не могут занять одну строку,
+// слотов два — поэтому начавшихся гонок пары за любые 24 ч не больше двух (kind 'stake' — ставки, kind 'elo' — рейтинг).
+// Отменённые до старта матчи слот не занимают.
+import { NOW, S, post } from './sql.js';
+import { xpForLevel, xpUnitMilli, xpCumMilli, SKILL_MAX } from './pvp_rules.js';
+
+const IMMUTABLE = (t) => [
+  `CREATE TRIGGER IF NOT EXISTS ${t}_no_update BEFORE UPDATE ON ${t} BEGIN SELECT RAISE(ABORT, 'IMMUTABLE'); END`,
+  `CREATE TRIGGER IF NOT EXISTS ${t}_no_delete BEFORE DELETE ON ${t} BEGIN SELECT RAISE(ABORT, 'IMMUTABLE'); END`,
+];
+// занять слот пары (kind) для матча NEW.id; если занят — откат всего запроса с ошибкой err
+const CLAIM = (kind, err, when) => `
+     INSERT OR IGNORE INTO pvp_pair_slots (kind, lo, hi, slot, match_id, started_at)
+       SELECT '${kind}', NEW.lo, NEW.hi, 1, NULL, -1000000000 WHERE ${when}
+       UNION ALL SELECT '${kind}', NEW.lo, NEW.hi, 2, NULL, -1000000000 WHERE ${when};
+     UPDATE pvp_pair_slots SET match_id = NEW.id, started_at = ${NOW}
+       WHERE ${when} AND kind = '${kind}' AND lo = NEW.lo AND hi = NEW.hi AND started_at <= ${NOW} - 86400
+         AND slot = (SELECT min(slot) FROM pvp_pair_slots WHERE kind = '${kind}' AND lo = NEW.lo AND hi = NEW.hi AND started_at <= ${NOW} - 86400);
+     SELECT RAISE(ABORT, '${err}') WHERE ${when}
+       AND NOT EXISTS (SELECT 1 FROM pvp_pair_slots WHERE kind = '${kind}' AND lo = NEW.lo AND hi = NEW.hi AND match_id = NEW.id);`;
+const FROZEN = (u) => `EXISTS (SELECT 1 FROM pvp_flags WHERE user_id = ${u} AND status IN ('open', 'upheld'))`;
+const POT = '(NEW.stake * 2 * (10000 - NEW.fee_bps) / 10000)';
+// накопленная цена x единиц опыта в тысячных $ (таблица уровней)
+const CUM = (x) => `(SELECT cum_milli + ((${x}) - xp_from) * unit_milli FROM pvp_xp_levels WHERE xp_from <= (${x}) ORDER BY xp_from DESC LIMIT 1)`;
+
+function xpLevels() {
+  const rows = [];
+  for (let L = 0; L < SKILL_MAX; L++) rows.push(`(${L}, ${xpForLevel(L)}, ${xpUnitMilli(L)}, ${xpCumMilli(xpForLevel(L))})`);
+  rows.push(`(${SKILL_MAX}, ${xpForLevel(SKILL_MAX)}, 0, ${xpCumMilli(xpForLevel(SKILL_MAX))})`);
+  return `INSERT OR IGNORE INTO pvp_xp_levels (level, xp_from, unit_milli, cum_milli) VALUES ${rows.join(', ')}`;
+}
+
+export const MIGRATION_71 = [
+  `INSERT OR IGNORE INTO settings (k, v) VALUES ('legacy_pvp_open', 0)`,
+  // ---------- профиль PvP: ELO, рейтинговые гонки, опыт навыка (заработанный и купленный)
+  `CREATE TABLE IF NOT EXISTS pvp_profile (
+     user_id INTEGER PRIMARY KEY, elo INTEGER NOT NULL DEFAULT 1000 CHECK (elo >= 100),
+     ranked INTEGER NOT NULL DEFAULT 0, races INTEGER NOT NULL DEFAULT 0, wins INTEGER NOT NULL DEFAULT 0,
+     xp_earned INTEGER NOT NULL DEFAULT 0 CHECK (xp_earned >= 0),
+     xp_paid INTEGER NOT NULL DEFAULT 0 CHECK (xp_paid >= 0 AND xp_paid <= xp_earned),
+     created_at INTEGER NOT NULL
+   )`,
+  // ---------- очередь поиска
+  `CREATE TABLE IF NOT EXISTS pvp_queue (
+     user_id INTEGER PRIMARY KEY, mode TEXT NOT NULL CHECK (mode IN ('free', 'stake')), stake INTEGER NOT NULL DEFAULT 0,
+     started_at INTEGER NOT NULL, seen_at INTEGER NOT NULL, background INTEGER NOT NULL DEFAULT 0, notified_at INTEGER,
+     CHECK ((mode = 'stake') = (stake > 0))
+   )`,
+  `CREATE TRIGGER IF NOT EXISTS pvp_queue_bi BEFORE INSERT ON pvp_queue BEGIN
+     SELECT RAISE(ABORT, 'STAKE_REVIEW') WHERE NEW.mode = 'stake' AND ${FROZEN('NEW.user_id')};
+     SELECT RAISE(ABORT, 'BAD_STAKE') WHERE NEW.mode = 'stake' AND (NEW.stake < ${S('race_min_stake')} OR NEW.stake > ${S('race_max_stake')});
+     SELECT RAISE(ABORT, 'PVP_BUSY') WHERE EXISTS (SELECT 1 FROM pvp_busy WHERE user_id = NEW.user_id);
+   END`,
+  // ---------- матчи
+  `CREATE TABLE IF NOT EXISTS pvp_matches (
+     id INTEGER PRIMARY KEY AUTOINCREMENT, op_id TEXT NOT NULL UNIQUE,
+     a INTEGER NOT NULL, b INTEGER NOT NULL, lo INTEGER NOT NULL, hi INTEGER NOT NULL,
+     mode TEXT NOT NULL CHECK (mode IN ('free', 'stake', 'friend')),
+     stake INTEGER NOT NULL DEFAULT 0, fee_bps INTEGER NOT NULL DEFAULT 0,
+     track TEXT NOT NULL CHECK (track IN ('drag', 'highway', 'city', 'mountain', 'rally')),
+     weather TEXT NOT NULL CHECK (weather IN ('sun', 'rain', 'fog')),
+     seed INTEGER NOT NULL,
+     status TEXT NOT NULL CHECK (status IN ('confirm', 'picking', 'started', 'done', 'cancelled')),
+     ok_a INTEGER NOT NULL DEFAULT 0, ok_b INTEGER NOT NULL DEFAULT 0,
+     car_a INTEGER, car_b INTEGER, snap_a TEXT, snap_b TEXT, level_a INTEGER, level_b INTEGER,
+     ranked INTEGER NOT NULL DEFAULT 0 CHECK (ranked IN (0, 1)), elo_a INTEGER, elo_b INTEGER,
+     winner INTEGER CHECK (winner IS NULL OR winner IN (-1, 0, 1)), ms_a INTEGER, ms_b INTEGER, close INTEGER,
+     d_elo_a INTEGER, d_elo_b INTEGER, xp_a INTEGER, xp_b INTEGER, cancel_reason TEXT,
+     created_at INTEGER NOT NULL, deadline INTEGER NOT NULL, started_at INTEGER, finished_at INTEGER,
+     CHECK (a <> b AND lo = min(a, b) AND hi = max(a, b)),
+     CHECK ((mode = 'stake') = (stake > 0))
+   )`,
+  'CREATE INDEX IF NOT EXISTS idx_pvp_m_a ON pvp_matches (a, id)',
+  'CREATE INDEX IF NOT EXISTS idx_pvp_m_b ON pvp_matches (b, id)',
+  'CREATE INDEX IF NOT EXISTS idx_pvp_m_pair ON pvp_matches (lo, hi, started_at)',
+  'CREATE INDEX IF NOT EXISTS idx_pvp_m_status ON pvp_matches (status, deadline)',
+  // один игрок — одна активная гонка
+  `CREATE TABLE IF NOT EXISTS pvp_busy (user_id INTEGER PRIMARY KEY, match_id INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS pvp_pair_slots (
+     kind TEXT NOT NULL CHECK (kind IN ('stake', 'elo')), lo INTEGER NOT NULL, hi INTEGER NOT NULL,
+     slot INTEGER NOT NULL CHECK (slot IN (1, 2)), match_id INTEGER, started_at INTEGER NOT NULL,
+     PRIMARY KEY (kind, lo, hi, slot)
+   )`,
+  `CREATE TABLE IF NOT EXISTS pvp_elo_log (
+     match_id INTEGER NOT NULL, user_id INTEGER NOT NULL, elo_before INTEGER NOT NULL, elo_after INTEGER NOT NULL, created_at INTEGER NOT NULL,
+     PRIMARY KEY (match_id, user_id)
+   )`,
+  'CREATE INDEX IF NOT EXISTS idx_pvp_elo_user ON pvp_elo_log (user_id, created_at)',
+  ...IMMUTABLE('pvp_elo_log'),
+  // создание матча: оба свободны, ставка в пределах, ставки не заморожены; деньги замораживаются триггером
+  `CREATE TRIGGER IF NOT EXISTS pvp_m_bi BEFORE INSERT ON pvp_matches BEGIN
+     SELECT RAISE(ABORT, 'PVP_BAD') WHERE NEW.status NOT IN ('confirm', 'picking') OR NEW.created_at <> ${NOW} OR NEW.deadline <= ${NOW}
+       OR NEW.car_a IS NOT NULL OR NEW.car_b IS NOT NULL OR NEW.winner IS NOT NULL OR NEW.started_at IS NOT NULL OR NEW.ranked <> 0;
+     SELECT RAISE(ABORT, 'PVP_NO_USER') WHERE (SELECT count(*) FROM users WHERE id IN (NEW.a, NEW.b)) <> 2;
+     SELECT RAISE(ABORT, 'BAD_STAKE') WHERE NEW.mode = 'stake' AND (NEW.stake < ${S('race_min_stake')} OR NEW.stake > ${S('race_max_stake')});
+     SELECT RAISE(ABORT, 'PVP_BAD_FEE') WHERE NEW.fee_bps <> CASE WHEN NEW.mode = 'stake' THEN ${S('race_pvp_fee_bps')} ELSE 0 END;
+     SELECT RAISE(ABORT, 'STAKE_REVIEW') WHERE NEW.mode = 'stake' AND (${FROZEN('NEW.a')} OR ${FROZEN('NEW.b')});
+     SELECT RAISE(ABORT, 'PVP_BUSY') WHERE EXISTS (SELECT 1 FROM pvp_busy WHERE user_id IN (NEW.a, NEW.b));
+   END`,
+  `CREATE TRIGGER IF NOT EXISTS pvp_m_ai AFTER INSERT ON pvp_matches BEGIN
+     INSERT INTO pvp_busy (user_id, match_id) VALUES (NEW.a, NEW.id), (NEW.b, NEW.id);
+     INSERT OR IGNORE INTO pvp_profile (user_id, created_at) VALUES (NEW.a, ${NOW}), (NEW.b, ${NOW});
+     ${post("'pvpst:' || NEW.id", 'NEW.a', 'pvp_stake', '-NEW.stake', 'NEW.id')}
+     ${post("'pvpst:' || NEW.id", 'NEW.b', 'pvp_stake', '-NEW.stake', 'NEW.id')}
+     DELETE FROM pvp_queue WHERE user_id IN (NEW.a, NEW.b);
+   END`,
+  // неизменяемые поля и допустимые переходы
+  `CREATE TRIGGER IF NOT EXISTS pvp_m_bu BEFORE UPDATE ON pvp_matches BEGIN
+     SELECT RAISE(ABORT, 'PVP_CLOSED') WHERE OLD.status IN ('done', 'cancelled');
+     SELECT RAISE(ABORT, 'PVP_FIXED') WHERE NEW.a <> OLD.a OR NEW.b <> OLD.b OR NEW.mode <> OLD.mode OR NEW.stake <> OLD.stake OR NEW.fee_bps <> OLD.fee_bps
+       OR NEW.track <> OLD.track OR NEW.weather <> OLD.weather OR NEW.seed <> OLD.seed OR NEW.op_id <> OLD.op_id OR NEW.created_at <> OLD.created_at;
+     SELECT RAISE(ABORT, 'PVP_BAD_STATUS') WHERE NEW.status <> OLD.status AND NOT (
+       (OLD.status = 'confirm' AND NEW.status IN ('picking', 'cancelled')) OR (OLD.status = 'picking' AND NEW.status IN ('started', 'cancelled'))
+       OR (OLD.status = 'started' AND NEW.status = 'done'));
+     SELECT RAISE(ABORT, 'PVP_STARTED') WHERE OLD.status = 'started'
+       AND (NEW.car_a IS NOT OLD.car_a OR NEW.car_b IS NOT OLD.car_b OR NEW.snap_a IS NOT OLD.snap_a OR NEW.snap_b IS NOT OLD.snap_b
+         OR NEW.level_a IS NOT OLD.level_a OR NEW.level_b IS NOT OLD.level_b OR NEW.ranked <> OLD.ranked OR NEW.elo_a IS NOT OLD.elo_a OR NEW.elo_b IS NOT OLD.elo_b);
+   END`,
+  'CREATE TRIGGER IF NOT EXISTS pvp_m_bd BEFORE DELETE ON pvp_matches BEGIN SELECT RAISE(ABORT, \'IMMUTABLE\'); END',
+  // старт: машины принадлежат игрокам, снимок и уровни записаны, ELO до гонки совпадает с профилем; занимаются слоты пары
+  `CREATE TRIGGER IF NOT EXISTS pvp_m_start BEFORE UPDATE OF status ON pvp_matches WHEN OLD.status = 'picking' AND NEW.status = 'started' BEGIN
+     SELECT RAISE(ABORT, 'PVP_NO_CAR') WHERE NOT EXISTS (SELECT 1 FROM user_cars WHERE id = NEW.car_a AND user_id = NEW.a AND status = 'owned')
+       OR NOT EXISTS (SELECT 1 FROM user_cars WHERE id = NEW.car_b AND user_id = NEW.b AND status = 'owned');
+     SELECT RAISE(ABORT, 'PVP_BAD') WHERE NEW.snap_a IS NULL OR NEW.snap_b IS NULL OR NEW.level_a IS NULL OR NEW.level_b IS NULL
+       OR NEW.level_a NOT BETWEEN 0 AND 30 OR NEW.level_b NOT BETWEEN 0 AND 30 OR NEW.started_at IS NOT ${NOW}
+       OR NEW.elo_a IS NOT (SELECT elo FROM pvp_profile WHERE user_id = NEW.a) OR NEW.elo_b IS NOT (SELECT elo FROM pvp_profile WHERE user_id = NEW.b)
+       OR (NEW.mode = 'friend' AND NEW.ranked <> 0);
+     SELECT RAISE(ABORT, 'STAKE_REVIEW') WHERE NEW.mode = 'stake' AND (${FROZEN('NEW.a')} OR ${FROZEN('NEW.b')});
+     ${CLAIM('stake', 'PAIR_STAKE_LIMIT', "NEW.mode = 'stake'")}
+     ${CLAIM('elo', 'PVP_RANKED_LIMIT', 'NEW.ranked = 1')}
+   END`,
+  // итог: выплата по ставке, ELO и опыт; занятость снимается
+  `CREATE TRIGGER IF NOT EXISTS pvp_m_done_bu BEFORE UPDATE OF status ON pvp_matches WHEN OLD.status = 'started' AND NEW.status = 'done' BEGIN
+     SELECT RAISE(ABORT, 'PVP_BAD') WHERE NEW.winner IS NULL OR NEW.finished_at IS NOT ${NOW}
+       OR NEW.xp_a NOT BETWEEN 0 AND 45 OR NEW.xp_b NOT BETWEEN 0 AND 45 OR NEW.xp_a IS NULL OR NEW.xp_b IS NULL
+       OR (NEW.mode = 'friend' AND (NEW.xp_a <> 0 OR NEW.xp_b <> 0))
+       OR (NEW.ranked = 0 AND (COALESCE(NEW.d_elo_a, 0) <> 0 OR COALESCE(NEW.d_elo_b, 0) <> 0))
+       OR (NEW.ranked = 1 AND (NEW.d_elo_a IS NULL OR NEW.d_elo_b IS NULL OR abs(NEW.d_elo_a) > 40 OR abs(NEW.d_elo_b) > 40));
+     SELECT RAISE(ABORT, 'PVP_ELO_CHANGED') WHERE NEW.ranked = 1 AND (NEW.elo_a IS NOT (SELECT elo FROM pvp_profile WHERE user_id = NEW.a)
+       OR NEW.elo_b IS NOT (SELECT elo FROM pvp_profile WHERE user_id = NEW.b));
+   END`,
+  `CREATE TRIGGER IF NOT EXISTS pvp_m_done AFTER UPDATE OF status ON pvp_matches WHEN OLD.status = 'started' AND NEW.status = 'done' BEGIN
+     ${post("'pvpwin:' || NEW.id", 'NEW.a', 'pvp_win', `CASE WHEN NEW.stake > 0 AND NEW.winner = 0 THEN ${POT} ELSE 0 END`, 'NEW.id')}
+     ${post("'pvpwin:' || NEW.id", 'NEW.b', 'pvp_win', `CASE WHEN NEW.stake > 0 AND NEW.winner = 1 THEN ${POT} ELSE 0 END`, 'NEW.id')}
+     ${post("'pvpref:' || NEW.id", 'NEW.a', 'pvp_refund', 'CASE WHEN NEW.winner = -1 THEN NEW.stake ELSE 0 END', 'NEW.id')}
+     ${post("'pvpref:' || NEW.id", 'NEW.b', 'pvp_refund', 'CASE WHEN NEW.winner = -1 THEN NEW.stake ELSE 0 END', 'NEW.id')}
+     INSERT INTO pvp_elo_log (match_id, user_id, elo_before, elo_after, created_at)
+       SELECT NEW.id, NEW.a, NEW.elo_a, max(100, NEW.elo_a + NEW.d_elo_a), ${NOW} WHERE NEW.ranked = 1
+       UNION ALL SELECT NEW.id, NEW.b, NEW.elo_b, max(100, NEW.elo_b + NEW.d_elo_b), ${NOW} WHERE NEW.ranked = 1;
+     UPDATE pvp_profile SET
+       elo = CASE WHEN NEW.ranked = 1 THEN max(100, elo + CASE user_id WHEN NEW.a THEN NEW.d_elo_a ELSE NEW.d_elo_b END) ELSE elo END,
+       ranked = ranked + NEW.ranked, races = races + 1,
+       wins = wins + CASE WHEN (user_id = NEW.a AND NEW.winner = 0) OR (user_id = NEW.b AND NEW.winner = 1) THEN 1 ELSE 0 END,
+       xp_earned = xp_earned + CASE user_id WHEN NEW.a THEN NEW.xp_a ELSE NEW.xp_b END
+     WHERE user_id IN (NEW.a, NEW.b);
+     DELETE FROM pvp_busy WHERE match_id = NEW.id;
+   END`,
+  `CREATE TRIGGER IF NOT EXISTS pvp_m_cancel AFTER UPDATE OF status ON pvp_matches WHEN NEW.status = 'cancelled' BEGIN
+     SELECT RAISE(ABORT, 'PVP_BAD') WHERE NEW.cancel_reason IS NULL OR NEW.finished_at IS NOT ${NOW};
+     ${post("'pvpref:' || NEW.id", 'NEW.a', 'pvp_refund', 'NEW.stake', 'NEW.id')}
+     ${post("'pvpref:' || NEW.id", 'NEW.b', 'pvp_refund', 'NEW.stake', 'NEW.id')}
+     DELETE FROM pvp_busy WHERE match_id = NEW.id;
+   END`,
+  // ---------- покупка опыта за $: цена по таблице уровней, купленного не больше заработанного, не выше 30 уровня
+  `CREATE TABLE IF NOT EXISTS pvp_xp_levels (level INTEGER PRIMARY KEY, xp_from INTEGER NOT NULL UNIQUE, unit_milli INTEGER NOT NULL, cum_milli INTEGER NOT NULL)`,
+  xpLevels(),
+  `CREATE TABLE IF NOT EXISTS pvp_xp_buys (
+     id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, total_before INTEGER NOT NULL,
+     amount INTEGER NOT NULL CHECK (amount > 0), price INTEGER NOT NULL CHECK (price > 0), created_at INTEGER NOT NULL
+   )`,
+  ...IMMUTABLE('pvp_xp_buys'),
+  `CREATE TRIGGER IF NOT EXISTS pvp_xp_bi BEFORE INSERT ON pvp_xp_buys BEGIN
+     SELECT RAISE(ABORT, 'PVP_BAD') WHERE NEW.created_at <> ${NOW};
+     SELECT RAISE(ABORT, 'XP_CHANGED') WHERE NEW.total_before IS NOT (SELECT xp_earned + xp_paid FROM pvp_profile WHERE user_id = NEW.user_id);
+     SELECT RAISE(ABORT, 'XP_LIMIT') WHERE (SELECT xp_paid FROM pvp_profile WHERE user_id = NEW.user_id) + NEW.amount > (SELECT xp_earned FROM pvp_profile WHERE user_id = NEW.user_id)
+       OR NEW.total_before + NEW.amount > ${xpForLevel(SKILL_MAX)};
+     SELECT RAISE(ABORT, 'XP_PRICE') WHERE NEW.price <> (${CUM('NEW.total_before + NEW.amount')} - ${CUM('NEW.total_before')} + 999) / 1000;
+   END`,
+  `CREATE TRIGGER IF NOT EXISTS pvp_xp_ai AFTER INSERT ON pvp_xp_buys BEGIN
+     ${post("'pvpxp:' || NEW.id", 'NEW.user_id', 'pvp_xp', '-NEW.price', 'NEW.id')}
+     UPDATE pvp_profile SET xp_paid = xp_paid + NEW.amount WHERE user_id = NEW.user_id;
+   END`,
+  // ---------- вызовы друзей по ссылке (без ELO, ставок и опыта)
+  `CREATE TABLE IF NOT EXISTS pvp_challenges (
+     id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT NOT NULL UNIQUE, from_id INTEGER NOT NULL, to_id INTEGER,
+     status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'accepted', 'cancelled', 'expired')),
+     match_id INTEGER, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL
+   )`,
+  'CREATE INDEX IF NOT EXISTS idx_pvp_ch_from ON pvp_challenges (from_id, status)',
+  // ---------- отметки антиабуза: полная причина и снимок гонок; блокировка ставок — до решения администратора
+  `CREATE TABLE IF NOT EXISTS pvp_flags (
+     id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, rule TEXT NOT NULL, rule_version INTEGER NOT NULL,
+     blocks_stakes INTEGER NOT NULL DEFAULT 0 CHECK (blocks_stakes IN (0, 1)),
+     params TEXT NOT NULL, signal TEXT NOT NULL, elo_from INTEGER, elo_to INTEGER, last_match_id INTEGER NOT NULL,
+     status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'cleared', 'upheld', 'info')),
+     created_at INTEGER NOT NULL, decided_by INTEGER, decided_at INTEGER, note TEXT, reminded_at INTEGER,
+     UNIQUE (user_id, rule, last_match_id)
+   )`,
+  'CREATE INDEX IF NOT EXISTS idx_pvp_flags_status ON pvp_flags (status, created_at)',
+  `CREATE TRIGGER IF NOT EXISTS pvp_flags_bi BEFORE INSERT ON pvp_flags BEGIN
+     SELECT RAISE(ABORT, 'PVP_BAD') WHERE NEW.created_at <> ${NOW} OR NEW.decided_by IS NOT NULL OR NEW.decided_at IS NOT NULL
+       OR NEW.status <> CASE WHEN NEW.blocks_stakes = 1 THEN 'open' ELSE 'info' END;
+   END`,
+  `CREATE TRIGGER IF NOT EXISTS pvp_flags_bu BEFORE UPDATE ON pvp_flags BEGIN
+     SELECT RAISE(ABORT, 'PVP_FIXED') WHERE NEW.user_id <> OLD.user_id OR NEW.rule <> OLD.rule OR NEW.rule_version <> OLD.rule_version
+       OR NEW.blocks_stakes <> OLD.blocks_stakes OR NEW.params <> OLD.params OR NEW.signal <> OLD.signal OR NEW.elo_from IS NOT OLD.elo_from
+       OR NEW.elo_to IS NOT OLD.elo_to OR NEW.last_match_id <> OLD.last_match_id OR NEW.created_at <> OLD.created_at;
+     SELECT RAISE(ABORT, 'FLAG_BAD_STATUS') WHERE NEW.status <> OLD.status AND NOT (
+       (OLD.status = 'open' AND NEW.status IN ('cleared', 'upheld')) OR (OLD.status = 'upheld' AND NEW.status = 'cleared'));
+     SELECT RAISE(ABORT, 'NOT_ADMIN') WHERE NEW.status <> OLD.status
+       AND NOT EXISTS (SELECT 1 FROM users WHERE id = NEW.decided_by AND is_admin = 1);
+     SELECT RAISE(ABORT, 'FLAG_NOTE') WHERE NEW.status <> OLD.status AND NEW.status = 'upheld' AND length(trim(COALESCE(NEW.note, ''))) < 3;
+     SELECT RAISE(ABORT, 'PVP_BAD') WHERE NEW.status <> OLD.status AND NEW.decided_at IS NOT ${NOW};
+   END`,
+  'CREATE TRIGGER IF NOT EXISTS pvp_flags_bd BEFORE DELETE ON pvp_flags BEGIN SELECT RAISE(ABORT, \'IMMUTABLE\'); END',
+  // снимок подозрительных гонок на момент отметки (сила машин в десятых долях пункта)
+  `CREATE TABLE IF NOT EXISTS pvp_flag_races (
+     flag_id INTEGER NOT NULL, match_id INTEGER NOT NULL, opponent_id INTEGER NOT NULL, mode TEXT NOT NULL, stake INTEGER NOT NULL,
+     track TEXT NOT NULL, weather TEXT NOT NULL, car_id INTEGER, car_pts INTEGER, best_car_id INTEGER, best_pts INTEGER,
+     result TEXT NOT NULL, elo_before INTEGER, elo_after INTEGER, created_at INTEGER NOT NULL,
+     PRIMARY KEY (flag_id, match_id)
+   )`,
+  ...IMMUTABLE('pvp_flag_races'),
+  // ---------- старые PvP-вызовы (races, kind = 'pvp'): новые закрыты; заезды, начатые до закрытия, досчитываются
+  // (их вызов появляется), принять открытый вызов и доехать его можно, история хранится, гонки с ботами не трогаются
+  `CREATE TRIGGER IF NOT EXISTS drives_pvp_legacy BEFORE INSERT ON drives WHEN NEW.mode = 'host' BEGIN
+     SELECT RAISE(ABORT, 'PVP_LEGACY_CLOSED') WHERE COALESCE(${S('legacy_pvp_open')}, 0) = 0;
+   END`,
+  `CREATE TRIGGER IF NOT EXISTS races_pvp_legacy BEFORE INSERT ON races WHEN NEW.kind = 'pvp' AND NEW.held = 0 BEGIN
+     SELECT RAISE(ABORT, 'PVP_LEGACY_CLOSED') WHERE COALESCE(${S('legacy_pvp_open')}, 0) = 0;
+   END`,
+];

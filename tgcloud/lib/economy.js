@@ -9,6 +9,8 @@ export const GROUPS = {
   'Админ': ['admin_adjust', 'econ_rescale'],
   'Аукционы (нетто)': ['bid', 'bid_refund'],
   'Гонки (нетто)': ['race_hold', 'race', 'race_win', 'race_refund'],
+  'PvP 1 на 1 (нетто: комиссия)': ['pvp_stake', 'pvp_win', 'pvp_refund'],
+  'Навык PvP (опыт за $)': ['pvp_xp'],
   'Тюнинг': ['tuning'],
   'Апгрейдер (доплата)': ['upgrade_cash'],
   'Гараж, навык, оформление, VIP, BP': ['garage_upgrade', 'skill', 'cosmetic', 'vip', 'bp', 'buy_car'],
