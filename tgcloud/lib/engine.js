@@ -18,6 +18,7 @@ const HINTS = [
   [/UNIQUE.*promo_uses/i, 'PROMO_USED'],
   [/UNIQUE.*garage_upgrades/i, 'BAD_TIER'],
   [/UNIQUE.*vip_grants/i, 'ALREADY_VIP'],
+  [/UNIQUE.*pvp_busy/i, 'PVP_BUSY'],
   [/UNIQUE.*uq_auction_active|auctions\.room_id/i, 'AUCTION_RUNNING'],
   [/UNIQUE.*promo_codes/i, 'PROMO_EXISTS'],
 ];

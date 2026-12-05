@@ -250,3 +250,29 @@ export const MIGRATION_72 = [
    WHERE id = 990 AND exclusive = 1`,
   'CREATE INDEX IF NOT EXISTS idx_uc_car_status ON user_cars (car_id, status)',
 ];
+
+// 73: PvP — данные для серверной логики. Рейтинг подбора в очереди (на ставки — с учётом пика за 14 суток),
+// пропущенные подтверждения подряд и пауза поиска, сила выбранной и лучшей машины на старте (×10, для отметок),
+// кто играл из фона (уведомления в боте). После старта эти поля не меняются.
+export const MIGRATION_73 = [
+  'ALTER TABLE pvp_queue ADD COLUMN rating INTEGER NOT NULL DEFAULT 1000',
+  'ALTER TABLE pvp_profile ADD COLUMN miss_streak INTEGER NOT NULL DEFAULT 0',
+  'ALTER TABLE pvp_profile ADD COLUMN lock_until INTEGER NOT NULL DEFAULT 0',
+  'ALTER TABLE pvp_matches ADD COLUMN pts_a INTEGER',
+  'ALTER TABLE pvp_matches ADD COLUMN pts_b INTEGER',
+  'ALTER TABLE pvp_matches ADD COLUMN best_a INTEGER',
+  'ALTER TABLE pvp_matches ADD COLUMN best_b INTEGER',
+  'ALTER TABLE pvp_matches ADD COLUMN best_car_a INTEGER',
+  'ALTER TABLE pvp_matches ADD COLUMN best_car_b INTEGER',
+  'ALTER TABLE pvp_matches ADD COLUMN bg_a INTEGER NOT NULL DEFAULT 0',
+  'ALTER TABLE pvp_matches ADD COLUMN bg_b INTEGER NOT NULL DEFAULT 0',
+  'CREATE INDEX IF NOT EXISTS idx_pvp_q_mode ON pvp_queue (mode, stake, rating)',
+  `CREATE TRIGGER IF NOT EXISTS pvp_m_start_pts BEFORE UPDATE OF status ON pvp_matches WHEN OLD.status = 'picking' AND NEW.status = 'started' BEGIN
+     SELECT RAISE(ABORT, 'PVP_BAD') WHERE NEW.pts_a IS NULL OR NEW.pts_b IS NULL OR NEW.best_a IS NULL OR NEW.best_b IS NULL
+       OR NEW.pts_a > NEW.best_a OR NEW.pts_b > NEW.best_b;
+   END`,
+  `CREATE TRIGGER IF NOT EXISTS pvp_m_fixed_pts BEFORE UPDATE ON pvp_matches WHEN OLD.status IN ('started', 'done') BEGIN
+     SELECT RAISE(ABORT, 'PVP_STARTED') WHERE NEW.pts_a IS NOT OLD.pts_a OR NEW.pts_b IS NOT OLD.pts_b OR NEW.best_a IS NOT OLD.best_a
+       OR NEW.best_b IS NOT OLD.best_b OR NEW.best_car_a IS NOT OLD.best_car_a OR NEW.best_car_b IS NOT OLD.best_car_b OR NEW.bg_a <> OLD.bg_a OR NEW.bg_b <> OLD.bg_b;
+   END`,
+];

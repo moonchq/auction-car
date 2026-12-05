@@ -42,3 +42,13 @@ export const ACTIVE_SEARCH_S = 120, BACKGROUND_S = 900, CONFIRM_S = 60, PICK_S =
 export const PEAK_WINDOW_S = 14 * 86400, PEAK_MARGIN = 50;
 export const stakeRating = (elo, peak14) => Math.max(elo, (peak14 ?? elo) - PEAK_MARGIN);
 export const STAKE_PAIR_DAY = 2; // не больше 2 начавшихся гонок на ставки одной пары за скользящие 24 ч
+// ставки — фиксированные ступени (равные ставки: соперник подбирается с той же ступенью)
+export const STAKE_TIERS = [500, 1000, 5000, 10000, 50000, 100000, 250000, 500000];
+export const MISS_LIMIT = 3, MISS_LOCK_S = 600; // 3 неподтверждённых матча подряд — поиск на паузе 10 мин
+export const SEEN_S = 10;                       // игрок «в приложении», если опрашивал поиск не дольше 10 с назад
+export const CHALLENGE_S = 3600;                // ссылка-вызов другу действует 1 час
+// отметка «подозрительная серия поражений» (правило 1): 7+ поражений из последних 10, из них 5+ на машине,
+// которая на этой трассе слабее лучшей машины игрока на 8+ пунктов, и ELO упал на 150+ от максимума последних 30 гонок
+export const FLAG_LOSS = { version: 1, last: 10, losses: 7, weak: 5, gap: 8, drop: 150, eloWindow: 30 };
+// сигналы только для отчёта: частые встречи пары (4+ за 7 дней, 80%+ побед одной стороны) и односторонний поток денег
+export const FLAG_PAIR = { version: 1, days: 7, meets: 4, share: 0.8 };

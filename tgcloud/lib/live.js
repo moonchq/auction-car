@@ -5,6 +5,7 @@
 // когда в комнате что-то изменилось (rooms.rev) или идёт отсчёт таймера. Таймеров на
 // платформе нет, поэтому всё это происходит при каждом обращении к боту или Mini App:
 // sync() «догоняет» время, обновляет устаревшие сообщения и отправляет уведомления.
+import { pvpTick } from './pvp.js';
 import { COPIES } from './sql.js';
 import { pumpBroadcasts } from './broadcast.js';
 import { tick, sellRate } from './engine.js';
@@ -217,7 +218,7 @@ export async function deliverOutbox(db, api, InputFile, { limit = 3 } = {}) {
   return n;
 }
 
-const NOTIFY = { won: 'n_auction', kicked: 'n_auction', offer: 'n_deals', offer_done: 'n_deals', transfer: 'n_deals', market_sold: 'n_deals', race: 'n_races' };
+const NOTIFY = { won: 'n_auction', kicked: 'n_auction', offer: 'n_deals', offer_done: 'n_deals', transfer: 'n_deals', market_sold: 'n_deals', race: 'n_races', pvp_done: 'n_races' };
 async function sendOne(db, api, InputFile, o) {
   const key = NOTIFY[o.kind];
   if (key) {
@@ -277,15 +278,56 @@ async function sendOne(db, api, InputFile, o) {
   } else if (o.kind === 'feedback_reply') {
     const f = await db.get('SELECT * FROM feedback WHERE id = :i', { ':i': o.ref });
     if (f?.answer) await send(L('n_reply', { id: f.id, q: esc(f.text.slice(0, 200)), a: esc(f.answer) }));
+  } else if (o.kind.startsWith('pvp_')) {
+    await sendPvp(db, o, L, send);
   } else if (o.kind === 'transfer') {
     const t = await db.get('SELECT t.*, u.username, u.first_name FROM transfers t LEFT JOIN users u ON u.id = t.from_id WHERE t.id = :i', { ':i': o.ref });
     if (t) await send(L('n_transfer', { nick: nick({ id: t.from_id, username: t.username, first_name: t.first_name }), m: money(t.amount - t.commission) }));
   }
 }
 
+// PvP 1 на 1: найден соперник (подтверждение из фона), отмена, итог, поиск без результата; админам — отметки антиабуза
+async function sendPvp(db, o, L, send) {
+  const app = { text: L('b_pvp_open'), web_app: { url: MINI_APP_URL + '#pvp' } };
+  if (o.kind === 'pvp_nomatch') return send(L('n_pvp_nomatch'));
+  if (o.kind === 'pvp_flag') {
+    const f = await db.get('SELECT f.*, u.username, u.first_name FROM pvp_flags f LEFT JOIN users u ON u.id = f.user_id WHERE f.id = :i', { ':i': o.ref });
+    if (!f || f.status !== 'open') return;
+    const sg = JSON.parse(f.signal || '{}');
+    const h = Math.floor(((await db.get('SELECT now FROM v_now')).now - f.created_at) / 3600);
+    return send(`🚩 <b>PvP: отметка №${f.id}</b> — ${nick({ id: f.user_id, username: f.username, first_name: f.first_name })} (id ${f.user_id})\n`
+      + `Серия поражений: ${sg.losses} из ${sg.races}, на заметно слабой машине — ${sg.weak}; ELO ${sg.elo_max} → ${sg.elo_now}.\n`
+      + `Ставки игрока закрыты до решения. ${h ? `Ждёт решения ${h} ч.` : 'Новая отметка.'}`,
+      { reply_markup: { inline_keyboard: [[{ text: '🛡 Открыть отчёт', web_app: { url: MINI_APP_URL + '#admin' } }]] } });
+  }
+  const m = await db.get('SELECT * FROM pvp_matches WHERE id = :i', { ':i': o.ref });
+  if (!m) return;
+  const side = m.a === o.chat_id ? 0 : 1;
+  const opp = await db.get('SELECT u.id, u.username, u.first_name, COALESCE(p.elo, 1000) AS elo FROM users u LEFT JOIN pvp_profile p ON p.user_id = u.id WHERE u.id = :u', { ':u': side ? m.a : m.b });
+  const who = nick(opp ?? {});
+  const track = L('pvp_track_' + m.track), weather = L('pvp_w_' + m.weather);
+  if (o.kind === 'pvp_found') {
+    if (m.status !== 'confirm') return;
+    const text = m.mode === 'friend' ? L('n_pvp_friend', { nick: who, track, weather })
+      : L('n_pvp_found', { nick: who, elo: opp?.elo ?? 1000, mode: m.stake ? L('n_pvp_stake', { m: money(m.stake) }) : L('n_pvp_free'), track, weather });
+    return send(text, { reply_markup: { inline_keyboard: [[{ text: L('b_pvp_ok'), callback_data: `pv:${m.id}`, style: 'success' }, { text: L('b_pvp_no'), callback_data: `pn:${m.id}`, style: 'danger' }]] } });
+  }
+  if (o.kind === 'pvp_cancel') return send(L('n_pvp_cancel', { nick: who, why: m.stake ? L('n_pvp_cancel_stake') : '' }));
+  if (o.kind === 'pvp_done' && m.status === 'done') {
+    const me = side ? 'b' : 'a';
+    const res = m.winner === -1 ? L('n_pvp_draw') : m.winner === side ? L('n_pvp_won') : L('n_pvp_lost');
+    const d = m[`d_elo_${me}`], xp = m[`xp_${me}`];
+    const pot = m.stake ? Math.floor((m.stake * 2 * (10000 - m.fee_bps)) / 10000) : 0;
+    return send(L('n_pvp_done', { nick: who, track, res,
+      elo: m.ranked ? L('n_pvp_elo', { d: (d > 0 ? '+' : '') + d }) : '', xp: xp ? L('n_pvp_xp', { n: xp }) : '',
+      money: m.stake && m.winner === side ? L('n_pvp_money', { m: money(pot) }) : '' }), { reply_markup: { inline_keyboard: [[app]] } });
+  }
+}
+
 // Главная точка синхронизации: вызывается в каждом обработчике и endpoint.
 export async function sync(db, api, InputFile, { roomId = null, limit = 4 } = {}) {
   try { await tick(db); } catch (e) { console.warn('tick', String(e?.message ?? e)); }
+  try { await pvpTick(db); } catch (e) { console.warn('pvp', String(e?.message ?? e)); }
   try {
     if (roomId) await refreshMessages(db, api, InputFile, { roomId, limit: 8 });
     await refreshMessages(db, api, InputFile, { limit });

@@ -68,6 +68,21 @@ export const ERRORS = {
   BAD_URL: 'Ссылка должна начинаться с https:// или @',
   BAD_IMAGE: 'Нужна картинка JPEG, PNG или WebP',
   BAD_CHAT: 'Канал — @username или числовой id',
+  PVP_BUSY: "У тебя уже идёт гонка 1 на 1",
+  PVP_SEARCH_LOCKED: "Поиск на паузе 10 минут: три найденных соперника подряд не были подтверждены",
+  NO_CARS: "Для гонки нужна хотя бы одна машина в гараже",
+  STAKE_REVIEW: "Гонки на ставку временно недоступны — идёт проверка. Гонки без ставки доступны",
+  PVP_NOT_FOUND: "Гонка не найдена",
+  PVP_NOT_PICKING: "Выбор машины уже закончился",
+  PVP_CHALLENGE_NOT_FOUND: "Вызов не найден",
+  PVP_CHALLENGE_CLOSED: "Вызов уже принят или истёк",
+  XP_LIMIT: "Купить можно не больше опыта, чем заработано в гонках, и не выше 30 уровня",
+  XP_PRICE: "Цена изменилась — попробуй ещё раз",
+  XP_CHANGED: "Опыт изменился — попробуй ещё раз",
+  PVP_LEGACY_CLOSED: "Старые вызовы закрыты — играй в гонки 1 на 1",
+  PAIR_STAKE_LIMIT: "С этим соперником сегодня уже было 2 гонки на ставку",
+  PVP_FLAG_CHANGED: "Отметку уже решил другой админ",
+  FLAG_NOTE: "Чтобы оставить ограничение, напиши комментарий",
 };
 // Числа в текстах ошибок — из текущих настроек игры (единый источник: таблица settings),
 // чтобы бот и Mini App показывали то же, что проверяет сервер. Деньги — с $ и пробелами.
@@ -147,7 +162,22 @@ export const ERRORS_EN = {
  "NO_CONTAINER": "You do not have this container",
  "RECIPIENT_NOT_FOUND": "Player not found — they must start the bot at least once",
  "BUYER_NOT_FOUND": "Buyer not found",
- "LIMIT_REACHED": "The purchase limit for this item is reached"
+ "LIMIT_REACHED": "The purchase limit for this item is reached",
+ "PVP_BUSY": "You already have a 1v1 race in progress",
+ "PVP_SEARCH_LOCKED": "Search is paused for 10 minutes: three found opponents in a row were not confirmed",
+ "NO_CARS": "You need at least one car in the garage to race",
+ "STAKE_REVIEW": "Stake races are temporarily unavailable — a review is in progress. Races without a stake are available",
+ "PVP_NOT_FOUND": "Race not found",
+ "PVP_NOT_PICKING": "Car selection is already over",
+ "PVP_CHALLENGE_NOT_FOUND": "Challenge not found",
+ "PVP_CHALLENGE_CLOSED": "The challenge was already accepted or has expired",
+ "XP_LIMIT": "You can buy no more XP than you earned in races, and not above level 30",
+ "XP_PRICE": "The price changed — please try again",
+ "XP_CHANGED": "Your XP changed — please try again",
+ "PVP_LEGACY_CLOSED": "Old challenges are closed — play 1v1 races",
+ "PAIR_STAKE_LIMIT": "You already had 2 stake races with this opponent today",
+ "PVP_FLAG_CHANGED": "Another admin already decided this flag",
+ "FLAG_NOTE": "Write a comment to keep the restriction"
 };
 // текст ошибки на языке игрока (lang: 'en' | 'ru'; без языка — русский, как раньше)
 export const errText = (e, st, lang = 'ru') => fill((lang === 'en' ? ERRORS_EN[e?.code] ?? 'Something went wrong, please try again' : ERRORS[e?.code] ?? 'Не получилось, попробуй ещё раз'), errorVars(e?.code, st));

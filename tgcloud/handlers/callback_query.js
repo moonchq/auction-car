@@ -9,7 +9,9 @@
 //   s:<машина>              продать машину
 //   oc:<контейнер> открыть, oa:/od:<предложение> купить / отказаться
 //   bonus, vip, buy:<лот>, top:<вид>, st:<товар за звёзды>
+//   pv:/pn:<матч>           PvP 1 на 1: принять / отказаться от найденного в фоне соперника
 import { COPIES } from '../lib/sql.js';
+import { confirm as pvpConfirm } from '../lib/pvp.js';
 import { api as rawApi, db, InputFile } from 'sdk';
 import { ensureUser, joinRoom, leaveRoom, bid, sellCar, openContainer, upgradeGarage, answerOffer, claimBonus, buyVip, buyLot, toGameError, getUser, settings } from '../lib/engine.js';
 import { saveUserSettings } from '../lib/engine3.js';
@@ -259,6 +261,12 @@ async function handle(q) {
       const kb = uc.status === 'owned' ? { inline_keyboard: [[{ text: L('b_sell'), callback_data: `s:${uc.id}` }, { text: L('b_garage'), web_app: { url: MINI_APP_URL + '#garage' } }]] } : undefined;
       await sendCar(db, api, InputFile, chat.id, car.id, caption, kb,
         (url) => carRich(car, { lang, imageUrl: url, title: L('cont_open').replace(/<\/?b>/g, ''), autoSold: uc.status === 'sold' ? uc.sold_amount : null }));
+    } else if (kind === 'pv' || kind === 'pn') {
+      // PvP: подтверждение соперника, найденного в фоне
+      const v = await pvpConfirm(db, uid, Number(x), kind === 'pv');
+      await answer(q, kind === 'pn' ? L('cb_pvp_no') : v.status === 'picking' ? L('cb_pvp_ok') : L('cb_pvp_wait'), kind === 'pv');
+      if (q.message) await api.editMessageReplyMarkup({ chat_id: chat.id, message_id: q.message.message_id,
+        reply_markup: { inline_keyboard: kind === 'pv' ? [[{ text: L('b_pvp_open'), web_app: { url: MINI_APP_URL + '#pvp' } }]] : [] } }).catch(() => {});
     } else if (kind === 'oa' || kind === 'od') {
       const o = await answerOffer(db, uid, Number(x), kind === 'oa');
       await answer(q, kind === 'oa' ? L('cb_offer_ok', { m: money(o.price) }) : L('cb_offer_no'), true);

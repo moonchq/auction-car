@@ -36,7 +36,7 @@ async function go(id, opts = {}) {
   const m = await db.get('SELECT a, b, mode FROM pvp_matches WHERE id = :i', { ':i': id });
   const ranked = opts.ranked ?? (m.mode === 'friend' ? 0 : 1);
   return db.run(
-    `UPDATE pvp_matches SET status = 'started', car_a = :ca, car_b = :cb, snap_a = '{}', snap_b = '{}', level_a = 0, level_b = 0, ranked = :r,
+    `UPDATE pvp_matches SET status = 'started', car_a = :ca, car_b = :cb, snap_a = '{}', snap_b = '{}', pts_a = 500, pts_b = 500, best_a = 600, best_b = 600, level_a = 0, level_b = 0, ranked = :r,
        elo_a = (SELECT elo FROM pvp_profile WHERE user_id = a), elo_b = (SELECT elo FROM pvp_profile WHERE user_id = b), started_at = ${NOW}
      WHERE id = :i AND status = 'picking'`,
     { ':i': id, ':r': ranked, ':ca': opts.carA ?? CAR[m.a], ':cb': opts.carB ?? CAR[m.b] });
@@ -123,7 +123,7 @@ test('проданную машину выставить нельзя; ELO на 
   await E.sellCar(db, 2, CAR[2]);
   await assert.rejects(go(id), /PVP_NO_CAR/);
   CAR[2] = await give(2);
-  await assert.rejects(db.run(`UPDATE pvp_matches SET status = 'started', car_a = :a, car_b = :b, snap_a = '{}', snap_b = '{}', level_a = 0, level_b = 0,
+  await assert.rejects(db.run(`UPDATE pvp_matches SET status = 'started', car_a = :a, car_b = :b, snap_a = '{}', snap_b = '{}', pts_a = 500, pts_b = 500, best_a = 600, best_b = 600, level_a = 0, level_b = 0,
       elo_a = 1500, elo_b = 1000, started_at = ${NOW} WHERE id = :i`, { ':a': CAR[2], ':b': CAR[3], ':i': id }), /PVP_BAD/);
 });
 
@@ -299,7 +299,7 @@ test('параллельные процессы: лимит пары и выпл
         const m = Number(r.lastInsertRowid);
         try {
           db.prepare(\`UPDATE pvp_matches SET status = 'started', car_a = (SELECT id FROM user_cars WHERE user_id = a), car_b = (SELECT id FROM user_cars WHERE user_id = b),
-            snap_a = '{}', snap_b = '{}', level_a = 0, level_b = 0, ranked = 0, elo_a = (SELECT elo FROM pvp_profile WHERE user_id = a),
+            snap_a = '{}', snap_b = '{}', pts_a = 500, pts_b = 500, best_a = 600, best_b = 600, level_a = 0, level_b = 0, ranked = 0, elo_a = (SELECT elo FROM pvp_profile WHERE user_id = a),
             elo_b = (SELECT elo FROM pvp_profile WHERE user_id = b), started_at = \${NOW} WHERE id = ? AND status = 'picking'\`).run(m);
           out.started++;
           db.prepare(\`UPDATE pvp_matches SET status = 'done', winner = 0, d_elo_a = 0, d_elo_b = 0, xp_a = 40, xp_b = 15, finished_at = \${NOW} WHERE id = ?\`).run(m);
