@@ -281,3 +281,39 @@ export const MIGRATION_73 = [
 export const MIGRATION_74 = [
   "UPDATE settings SET v = 0 WHERE k = 'legacy_pvp_open'",
 ];
+
+// ---------- 75: новые трассы PvP «Шпильки» (hairpin) и «Кольцо» (circuit). У pvp_matches трасса ограничена CHECK,
+// а SQLite не меняет CHECK — таблица пересобирается как в миграции 28: новая таблица → копия строк → старая удаляется →
+// новая получает старое имя. Триггеры и индексы снимаются и ставятся обратно из своих определений в sqlite_master.
+// Строки матчей (ставки, ELO, итоги) копируются без изменений. Шаги идемпотентны: после обрыва повторный запуск продолжает.
+const TRACKS_OLD = "CHECK (track IN ('drag', 'highway', 'city', 'mountain', 'rally'))";
+const TRACKS_NEW = "CHECK (track IN ('drag', 'highway', 'city', 'mountain', 'rally', 'hairpin', 'circuit'))";
+export async function migration75(db) {
+  const safe = async (q, p) => { try { await db.run(q, p); } catch (e) { if (!/looks like a read one/i.test(String(e?.message))) throw e; } };
+  const master = await db.all('SELECT type, name, tbl_name, sql FROM sqlite_master WHERE sql IS NOT NULL');
+  const has = (n) => master.some((m) => m.name === n);
+  await safe('CREATE TABLE IF NOT EXISTS mig75_saved (name TEXT PRIMARY KEY, type TEXT NOT NULL, sql TEXT NOT NULL)');
+  const cur = master.find((m) => m.type === 'table' && m.name === 'pvp_matches');
+  if (!(cur && cur.sql.includes("'hairpin'") && !has('pvp_matches_v2'))) {
+    const deps = master.filter((m) => (m.type === 'trigger' || m.type === 'view') && /\bpvp_matches\b/.test(m.sql));
+    const idx = master.filter((m) => m.type === 'index' && m.tbl_name === 'pvp_matches');
+    for (const d of [...deps, ...idx]) await safe('INSERT INTO mig75_saved (name, type, sql) VALUES (:n, :t, :s) ON CONFLICT (name) DO NOTHING', { ':n': d.name, ':t': d.type, ':s': d.sql });
+    for (const d of deps) await safe(`DROP ${d.type === 'view' ? 'VIEW' : 'TRIGGER'} IF EXISTS ${d.name}`);
+    if (!has('pvp_matches_v2')) {
+      if (!cur?.sql?.includes(TRACKS_OLD)) throw new Error('mig75: unexpected pvp_matches schema');
+      await db.run(cur.sql.replace(/CREATE TABLE (IF NOT EXISTS )?pvp_matches\b/, 'CREATE TABLE pvp_matches_v2').replace(TRACKS_OLD, TRACKS_NEW));
+    }
+    if (cur) {
+      await safe('INSERT INTO pvp_matches_v2 SELECT * FROM pvp_matches WHERE id NOT IN (SELECT id FROM pvp_matches_v2)');
+      const a = (await db.get('SELECT count(*) AS n FROM pvp_matches')).n, b = (await db.get('SELECT count(*) AS n FROM pvp_matches_v2')).n;
+      if (a !== b) throw new Error(`mig75: copy mismatch ${a} vs ${b}`);
+      await db.run('DROP TABLE pvp_matches');
+    }
+    await db.run('ALTER TABLE pvp_matches_v2 RENAME TO pvp_matches');
+  }
+  const saved = await db.all('SELECT name, type, sql FROM mig75_saved');
+  const now = new Set((await db.all('SELECT name FROM sqlite_master')).map((r) => r.name));
+  const order = { index: 0, view: 1, trigger: 2 };
+  for (const s of saved.sort((x, y) => order[x.type] - order[y.type])) if (!now.has(s.name)) await db.run(s.sql);
+  await db.run('DROP TABLE mig75_saved');
+}

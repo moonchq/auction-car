@@ -620,4 +620,13 @@ export const EN: Record<string, string> = {
   'Отметка не найдена': "Flag not found",
   '{n} мин': "{n} min",
   '{n} ч': "{n} h",
+  'Техничная': "Technical",
+  'Серпантин': "Serpentine",
+  'Шпильки': "Hairpin",
+  'скорость · управляемость · мощность': "speed · handling · power",
+  ' км': " km",
+  ' м': " m",
+  'осталось {d}': "{d} to go",
+  'финиш': "finish",
+  'Пересмотреть': "Watch again",
 };

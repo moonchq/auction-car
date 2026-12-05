@@ -8,24 +8,11 @@ import { money, RARITY } from '../format';
 import { CarArt, Sheet } from '../components';
 import { Li, Nick, Seg, Empty } from '../ui';
 import { useApp } from '../App';
+import { PvpRace, TrackThumb, trackLength, TRACK, WEATHER } from '../PvpRace';
 import { t } from '../i18n';
-import { fx } from '../sound';
 
 const api = (action: string, input: Record<string, unknown> = {}) => call('app_pvp', { action, ...input });
-export const TRACK: Record<string, { name: string; stats: string }> = {
-  drag: { name: 'Драг', stats: 'разгон · мощность · скорость' },
-  highway: { name: 'Шоссе', stats: 'скорость · мощность · аэродинамика' },
-  city: { name: 'Город', stats: 'управляемость · разгон · лёгкость' },
-  mountain: { name: 'Горы', stats: 'мощность · управляемость · лёгкость' },
-  rally: { name: 'Ралли', stats: 'надёжность · управляемость · лёгкость' },
-};
-export const WEATHER: Record<string, { name: string; icon: string }> = { sun: { name: 'Солнце', icon: '☀️' }, rain: { name: 'Дождь', icon: '🌧️' }, fog: { name: 'Туман', icon: '🌫️' } };
-const EVENT: Record<string, string> = {
-  skid: 'Занос', speedloss: 'Потеря скорости', exit: 'Вылет с траектории', overheat: 'Перегрев', overtake: 'Обгон', puncture: 'Прокол',
-  collision: 'Столкновение', spin: 'Разворот', suspension: 'Подвеска', engine: 'Отказ двигателя — сход',
-};
 const mmss = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
-const secs = (ms: number | null | undefined) => (ms == null ? t('сход') : (ms / 1000).toFixed(2).replace('.', ',') + t(' с'));
 const sign = (n: number) => (n > 0 ? '+' : n < 0 ? '−' : '±') + Math.abs(n);
 
 // таймер от значения сервера: сколько осталось сейчас
@@ -161,7 +148,7 @@ export function Pvp() {
       <Sheet open={skill} onClose={() => setSkill(false)} title={t('Навык гонщика')}>{skill && <SkillSheet p={p} reload={load} />}</Sheet>
       <Sheet open={!!hist} onClose={() => setHist(null)} title={t('История гонок 1 на 1')}>{hist && <History list={hist} />}</Sheet>
       <Sheet open={!!friend} onClose={() => setFriend(null)} title={t('Вызов другу')}>{friend && <FriendLink f={friend} />}</Sheet>
-      {view && <PvpReplay v={view} onClose={() => { setView(null); load(); }} />}
+      {view && <PvpRace v={view} onClose={() => { setView(null); load(); }} />}
     </>
   );
 }
@@ -191,7 +178,14 @@ function Conditions({ m }: { m: any }) {
   const w = WEATHER[m.weather];
   return (
     <div className="pvp-cond">
-      <div><span className="xs muted">{t('Трасса')}</span><b>{t(TRACK[m.track]?.name ?? m.track)}</b><span className="xs muted">{t('решают: {s}', { s: t(TRACK[m.track]?.stats ?? '') })}</span></div>
+      <div className="pvp-cond-track">
+        {m.sectors && <TrackThumb track={m.track} sectors={m.sectors} size={58} />}
+        <div className="col" style={{ gap: 2, minWidth: 0 }}>
+          <span className="xs muted">{t('Трасса')}{m.sectors ? ' · ' + trackLength(m.sectors) : ''}</span>
+          <b>{t(TRACK[m.track]?.name ?? m.track)}</b>
+          <span className="xs muted">{t('решают: {s}', { s: t(TRACK[m.track]?.stats ?? '') })}</span>
+        </div>
+      </div>
       <div><span className="xs muted">{t('Погода')}</span><b>{w?.icon} {t(w?.name ?? m.weather)}</b><span className="xs muted">{m.mode === 'stake' ? t('ставка {m}', { m: money(m.stake) }) : m.mode === 'friend' ? t('вызов друга') : t('без ставки')}</span></div>
     </div>
   );
@@ -306,146 +300,6 @@ function FriendLink({ f }: { f: any }) {
         <button className="btn" onClick={copy}><Copy size={16} /> {t('Скопировать')}</button>
         <button className="btn go" onClick={share}><Share2 size={16} /> {t('Отправить')}</button>
       </div>
-    </div>
-  );
-}
-
-// ---------- проигрывание гонки: вид сверху, две точки по участкам трассы
-type Pt = { x: number; y: number };
-function buildPath(track: string, sectors: [string, number][]) {
-  // каждый участок — отрезок своей длины; прямые — прямо, быстрые повороты — пологая дуга, медленные — крутая, грунт — волной
-  const pts: Pt[] = [{ x: 0, y: 0 }]; const marks: number[] = [0];
-  let a = 0, x = 0, y = 0, dir = 1;
-  for (const [type, len] of sectors) {
-    const turn = track === 'drag' ? 0 : type === 'slow' ? 1.9 : type === 'fast' ? 0.8 : 0;
-    const n = Math.max(6, Math.round(len / 12));
-    for (let i = 1; i <= n; i++) {
-      const step = len / n;
-      if (turn) a += (turn * dir) / n;
-      const wob = type === 'rough' ? Math.sin(i * 1.7) * 0.25 : 0;
-      x += Math.cos(a + wob) * step; y += Math.sin(a + wob) * step;
-      pts.push({ x, y });
-    }
-    marks.push(pts.length - 1);
-    if (turn) dir = Math.abs(a) > 2.4 ? -Math.sign(a) : -dir;
-  }
-  // длина пути до каждой точки
-  const d = [0]; for (let i = 1; i < pts.length; i++) d.push(d[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
-  const minX = Math.min(...pts.map((p) => p.x)), maxX = Math.max(...pts.map((p) => p.x)), minY = Math.min(...pts.map((p) => p.y)), maxY = Math.max(...pts.map((p) => p.y));
-  return { pts, d, marks, box: { minX, maxX, minY, maxY } };
-}
-function at(path: ReturnType<typeof buildPath>, dist: number) {
-  const { pts, d } = path; let i = 1;
-  while (i < d.length - 1 && d[i] < dist) i++;
-  const k = d[i] === d[i - 1] ? 0 : Math.max(0, Math.min(1, (dist - d[i - 1]) / (d[i] - d[i - 1])));
-  const p = { x: pts[i - 1].x + (pts[i].x - pts[i - 1].x) * k, y: pts[i - 1].y + (pts[i].y - pts[i - 1].y) * k };
-  return { ...p, nx: -(pts[i].y - pts[i - 1].y), ny: pts[i].x - pts[i - 1].x };
-}
-
-export function PvpReplay({ v, onClose }: { v: any; onClose: () => void }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  const [done, setDone] = useState(false);
-  const [feed, setFeed] = useState<{ k: string; text: string; mine: boolean }[]>([]);
-  const skip = useRef(false);
-  const r = v.race, me = v.side, op = 1 - me;
-  useEffect(() => {
-    const cv = ref.current!; const ctx = cv.getContext('2d')!;
-    const W = cv.clientWidth, H = cv.clientHeight, dpr = window.devicePixelRatio || 1;
-    cv.width = W * dpr; cv.height = H * dpr; ctx.scale(dpr, dpr);
-    const sectors: [string, number][] = v.sectors;
-    const path = buildPath(v.track, sectors);
-    const { minX, maxX, minY, maxY } = path.box, pad = 22;
-    const sc = Math.min((W - 2 * pad) / Math.max(1, maxX - minX), (H - 2 * pad) / Math.max(1, maxY - minY));
-    const ox = (W - (maxX - minX) * sc) / 2 - minX * sc, oy = (H - (maxY - minY) * sc) / 2 - minY * sc;
-    const P = (p: Pt) => ({ x: ox + p.x * sc, y: oy + p.y * sc });
-    const lens = sectors.map(([, l]) => l), cum = [0]; for (const l of lens) cum.push(cum[cum.length - 1] + l);
-    const total = cum[cum.length - 1], scaleD = path.d[path.d.length - 1] / total;
-    // время на конце каждого участка (мс) → пройденное расстояние в момент T
-    const distAt = (car: number, T: number) => {
-      const sp: (number | null)[] = r.splits[car];
-      let prev = 0;
-      for (let i = 0; i < sp.length; i++) {
-        const end = sp[i];
-        if (end == null) return (cum[i] + lens[i] * 0.35) * scaleD; // сход на этом участке
-        if (T <= end) return (cum[i] + lens[i] * Math.max(0, (T - prev) / Math.max(1, end - prev))) * scaleD;
-        prev = end;
-      }
-      return total * scaleD;
-    };
-    const finish = Math.max(...r.splits.map((s: (number | null)[]) => Math.max(0, ...s.filter((x) => x != null) as number[])));
-    const speed = Math.max(1, finish / 9000); // вся гонка — примерно за 9 секунд
-    const evs = r.log.map((e: any, i: number) => ({ ...e, k: String(i), shown: false }));
-    const sectorStart = (car: number, i: number) => (i === 0 ? 0 : r.splits[car][i - 1] ?? Infinity);
-    const sectorEnd = (car: number, i: number) => r.splits[car][i] ?? sectorStart(car, i) + 1500;
-    const t0 = performance.now(); let raf = 0;
-    const draw = (T: number) => {
-      ctx.clearRect(0, 0, W, H);
-      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-      ctx.strokeStyle = '#262c3a'; ctx.lineWidth = 16; ctx.beginPath();
-      path.pts.forEach((p, i) => { const q = P(p); i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y); }); ctx.stroke();
-      // границы участков
-      ctx.fillStyle = '#3a3a42';
-      for (const mk of path.marks.slice(1, -1)) { const q = P(path.pts[mk]); ctx.beginPath(); ctx.arc(q.x, q.y, 2.5, 0, 7); ctx.fill(); }
-      const s = P(path.pts[0]), f = P(path.pts[path.pts.length - 1]);
-      ctx.fillStyle = '#9a9aa3'; ctx.fillRect(s.x - 3, s.y - 9, 6, 18);
-      for (let i = 0; i < 6; i++) { ctx.fillStyle = i % 2 ? '#f5f5f7' : '#0b0b0d'; ctx.fillRect(f.x - 4 + (i % 2) * 4, f.y - 9 + Math.floor(i / 2) * 6, 4, 6); }
-      for (const car of [op, me]) {
-        const q = at(path, distAt(car, T)); const n = Math.hypot(q.nx, q.ny) || 1; const off = (car === 0 ? -4 : 4) / n;
-        const c = P({ x: q.x + q.nx * off / sc * 1, y: q.y + q.ny * off / sc * 1 });
-        const dnf = r.dnf[car] && T > sectorStart(car, r.splits[car].indexOf(null));
-        ctx.fillStyle = dnf ? '#64646c' : car === me ? '#ff6b2c' : '#2f8cff';
-        ctx.beginPath(); ctx.arc(c.x, c.y, car === me ? 7 : 6, 0, 7); ctx.fill();
-        ctx.strokeStyle = '#0b0b0d'; ctx.lineWidth = 2; ctx.stroke();
-      }
-    };
-    const loop = (now: number) => {
-      const T = skip.current ? finish + 1 : (now - t0) * speed;
-      draw(Math.min(T, finish));
-      const fresh: { k: string; text: string; mine: boolean }[] = [];
-      for (const e of evs) {
-        if (e.shown) continue;
-        const car = e.car ?? 0;
-        const when = (sectorStart(car, e.i) + Math.min(sectorEnd(car, e.i), sectorStart(car, e.i) + 4000)) / 2;
-        if (T < when) continue;
-        e.shown = true;
-        if (skip.current) continue;
-        const who = e.ev === 'weather' ? '' : e.car === me ? t('Ты') : t('Соперник');
-        const text = e.ev === 'weather' ? `${WEATHER[e.to]?.icon ?? ''} ${t('Погода меняется: {w}', { w: t(WEATHER[e.to]?.name ?? e.to).toLowerCase() })}`
-          : `${who}: ${t(EVENT[e.ev] ?? e.ev)}${e.lose ? ` −${e.lose.toFixed(1).replace('.', ',')}${t(' с')}` : e.gain ? ` +${e.gain.toFixed(1).replace('.', ',')}${t(' с')}` : ''}`;
-        fresh.push({ k: e.k, text, mine: e.car === me });
-      }
-      if (fresh.length) setFeed((f) => [...fresh.reverse(), ...f].slice(0, 4));
-      if (T >= finish) { setDone(true); (v.won ? fx.win : fx.error)(); return; }
-      raf = requestAnimationFrame(loop);
-    };
-    raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
-  }, [v]);
-
-  const myMs = r.ms[me], opMs = r.ms[op];
-  return (
-    <div className="pvp-replay">
-      <div className="pvp-rp-head">
-        <span className="sb">{t(TRACK[v.track]?.name ?? v.track)} · {WEATHER[v.weather]?.icon} {t(WEATHER[v.weather]?.name ?? v.weather)}</span>
-        <span className="row g6 xs"><i className="dot me" /> {t('Ты')} <i className="dot op" /> {String(v.opponent?.first_name || v.opponent?.username || t('Соперник')).slice(0, 14)}</span>
-      </div>
-      <canvas ref={ref} className="pvp-canvas" />
-      <div className="pvp-feed">{feed.map((f) => <div key={f.k} className={`pvp-ev${f.mine ? ' mine' : ''}`}>{f.text}</div>)}</div>
-      {!done ? <button className="btn ghost w" onClick={() => { skip.current = true; }}>{t('Пропустить')}</button> : (
-        <div className={`drive-card ${v.won ? 'win' : v.draw ? '' : 'lose'}`}>
-          <div className={`h1 ${v.won ? 'c-green' : v.draw ? '' : 'c-red'}`}>{v.won ? t('Победа!') : v.draw ? t('Ничья — сошли оба') : t('Поражение')}</div>
-          <div className="grid2">
-            <div><div className="xs muted">{t('Ты')} · {v.cars[me]?.name}</div><b className="num big-time">{secs(myMs)}</b></div>
-            <div><div className="xs muted">{t('Соперник')} · {v.cars[op]?.name}</div><b className="num big-time">{secs(opMs)}</b></div>
-          </div>
-          <div className="pvp-res-row">
-            <span>{v.ranked ? <>ELO <b className={`num ${v.d_elo[me] > 0 ? 'c-green' : v.d_elo[me] < 0 ? 'c-red' : ''}`}>{sign(v.d_elo[me])}</b></> : <span className="muted">{v.mode === 'friend' ? t('вызов друга') : t('без изменения ELO')}</span>}</span>
-            {v.xp > 0 && <span>{t('опыт')} <b className="num c-green">+{v.xp}</b></span>}
-            {v.stake > 0 && <span>{v.payout > 0 ? <b className="num c-green">+{money(v.payout)}</b> : <b className="num c-red">−{money(v.stake)}</b>}</span>}
-          </div>
-          <button className="btn go w" onClick={onClose}>{t('Готово')}</button>
-        </div>
-      )}
     </div>
   );
 }

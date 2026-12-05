@@ -24,7 +24,9 @@ export function norm(c) {
   };
 }
 
-export const TRACK_IDS = ['drag', 'highway', 'city', 'mountain', 'rally'];
+// city — «Техничная» (короткие прямые, связки поворотов), mountain — «Серпантин» (змейка влево-вправо);
+// id прежние: по ним досчитываются и показываются уже сыгранные гонки
+export const TRACK_IDS = ['drag', 'highway', 'city', 'mountain', 'rally', 'hairpin', 'circuit'];
 // веса показателей (сумма 100) и участки [тип, длина м]
 export const TRACKS = {
   drag:     { w: { A: 34, P: 30, S: 20, R: 6, H: 4, M: 3, D: 3 }, sec: [['launch', 100], ['straight', 302]] },
@@ -32,6 +34,10 @@ export const TRACKS = {
   city:     { w: { H: 28, A: 22, M: 18, P: 12, R: 8, S: 6, D: 6 }, sec: [['launch', 80], ['slow', 150], ['straight', 220], ['slow', 140], ['slow', 160], ['straight', 200], ['slow', 150], ['fast', 100]] },
   mountain: { w: { P: 26, H: 24, M: 14, D: 10, R: 10, A: 10, S: 6 }, sec: [['launch', 80], ['slow', 150], ['fast', 200], ['slow', 160], ['rough', 120], ['fast', 200], ['slow', 150], ['straight', 180]] },
   rally:    { w: { R: 30, H: 24, M: 14, P: 14, A: 8, S: 6, D: 4 }, sec: [['launch', 80], ['rough', 220], ['slow', 140], ['rough', 220], ['fast', 180], ['rough', 200], ['straight', 140], ['rough', 160]] },
+  // «Шпильки»: три разворота на 180°, торможение и разгон из поворота
+  hairpin:  { w: { H: 30, A: 24, M: 16, P: 12, R: 8, D: 6, S: 4 }, sec: [['launch', 80], ['straight', 160], ['slow', 110], ['straight', 150], ['slow', 110], ['straight', 150], ['slow', 110], ['straight', 140], ['fast', 120]] },
+  // «Кольцо»: замкнутый круг — прямые и четыре поворота
+  circuit:  { w: { S: 24, H: 22, P: 16, A: 12, D: 12, M: 8, R: 6 }, sec: [['launch', 100], ['straight', 300], ['fast', 160], ['straight', 240], ['slow', 130], ['straight', 400], ['fast', 160], ['straight', 240], ['slow', 130]] },
 };
 export const SECTOR_V = { launch: 32, straight: 88, fast: 62, slow: 26, rough: 34 };
 export const WEATHER_IDS = ['sun', 'rain', 'fog'];
@@ -62,6 +68,9 @@ const TRACK_EV = {
   city: { exit: 1.4, skid: 1.2, collision: 1.5 },
   mountain: { exit: 1.3, overheat: 1.3, spin: 1.2 },
   rally: { puncture: 2.5, suspension: 3, skid: 1.3, speedloss: 1.2 },
+  // новые трассы откалиброваны так, чтобы утверждённые частоты событий за гонку не изменились
+  hairpin: { skid: 1.0, speedloss: 1.05, exit: .88, overheat: 1.05, overtake: .58, puncture: 1.12, collision: .9, spin: .94, suspension: 1.39, engine: 1.14 },
+  circuit: { skid: 1.02, speedloss: 1.03, exit: .87, overheat: 1.06, overtake: .63, puncture: 1.23, collision: .97, spin: .9, suspension: 1.22, engine: .96 },
 };
 const OT_TYPE = { launch: .5, straight: 1.3, fast: .9, slow: 1.1, rough: .7 };
 // калибровка: частоты событий совпадают с базовыми (симуляции плана v3)

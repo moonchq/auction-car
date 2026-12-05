@@ -127,7 +127,8 @@ export async function matchQueue(db) {
           }
           return null;
         }
-        if (ge && ['PVP_BUSY', 'CONSTRAINT'].includes(ge.code)) return null; // уже сведён другим запросом
+        // уже сведён другим запросом (конфликт уникальности); любая другая ошибка схемы не глушится
+        if (ge && (ge.code === 'PVP_BUSY' || (ge.code === 'CONSTRAINT' && /UNIQUE/i.test(String(e?.message))))) return null;
         throw e;
       });
       if (id) { used.add(q.user_id); used.add(v.user_id); made++; break; }

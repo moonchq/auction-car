@@ -652,7 +652,7 @@ function Stars() {
 // ---------- PvP: отметки антиабуза. Серия поражений замораживает ставки игрока до решения админа (автоснятия нет);
 // частые встречи пары — только сигнал. Решение «Снять» / «Оставить» (с комментарием) пишется в журнал админа.
 const FLAG_STATUS: Record<string, string> = { open: '⏳ ждёт решения', upheld: '⛔ ставки закрыты', cleared: '✅ снято', info: 'ℹ️ сигнал' };
-const PVP_TRACK: Record<string, string> = { drag: 'Драг', highway: 'Шоссе', city: 'Город', mountain: 'Горы', rally: 'Ралли' };
+const PVP_TRACK: Record<string, string> = { drag: 'Драг', highway: 'Шоссе', city: 'Техничная', mountain: 'Серпантин', rally: 'Ралли', hairpin: 'Шпильки', circuit: 'Кольцо' };
 const PVP_W: Record<string, string> = { sun: '☀️', rain: '🌧️', fog: '🌫️' };
 const hours = (s: number) => (s < 3600 ? `${Math.max(1, Math.floor(s / 60))} мин` : s < 172800 ? `${Math.floor(s / 3600)} ч` : `${Math.floor(s / 86400)} дн`);
 function PvpFlags() {

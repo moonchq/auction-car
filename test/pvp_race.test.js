@@ -74,7 +74,7 @@ test('навык 30 против 0 на равных машинах — 59–63%
 
 test('трассы любят разное: главный показатель у трасс свой, лучшие машины на драге и ралли не совпадают', () => {
   const main = R.TRACK_IDS.map((t) => Object.entries(R.TRACKS[t].w).sort((a, b) => b[1] - a[1])[0][0]);
-  assert.deepEqual(main, ['A', 'S', 'H', 'P', 'R']);
+  assert.deepEqual(main, ['A', 'S', 'H', 'P', 'R', 'H', 'S']);
   for (const rar of ['common', 'rare', 'epic']) {
     const top = (t) => new Set(byTrack[t].filter((c) => c.rarity === rar).slice(-10).map((c) => c.id));
     const d = top('drag'), r = top('rally');
