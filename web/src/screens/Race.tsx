@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Flag, Swords, Timer as TimerIcon, Gauge, Trophy, X, Zap, RotateCw, Mountain, Minus, Plus, Play, Bot, RotateCcw } from 'lucide-react';
+import { Flag, Swords, Timer as TimerIcon, Trophy, X, Zap, RotateCw, Mountain, Play, RotateCcw } from 'lucide-react';
 import { call, clientId, errorText, haptic, toast } from '../tg';
 import { money } from '../format';
 import { CarArt, Sheet } from '../components';
-import { AppBar, Li, Nick, Seg, CarPicker, Ic, Empty } from '../ui';
+import { AppBar, Li, Nick, Seg, CarPicker, Empty } from '../ui';
 import { useApp } from '../App';
 import { t } from '../i18n';
 import { RaceMap, WICON, type Side } from '../RaceMap';
@@ -24,12 +24,10 @@ const condName = (r: any) => { const c = D.conditions(r.track, r.seed ?? 0); ret
 type Play = { drive: any; me: Side; rival: Side | null; params: any; result: any };
 
 export function Race() {
-  const { me, reload, push } = useApp();
+  const { me, reload } = useApp();
   const [d, setD] = useState<any>(null);
-  const [tab, setTab] = useState<'duel' | 'go' | 'pvp' | 'history'>('duel');
+  const [tab, setTab] = useState<'duel' | 'pvp' | 'history'>('duel');
   const [car, setCar] = useState<any>(null);
-  const [track, setTrack] = useState('drag');
-  const [stake, setStake] = useState(5000);
   const [busy, setBusy] = useState(false);
   const [accept, setAccept] = useState<any>(null);
   const [play, setPlay] = useState<Play | null>(null);
@@ -76,81 +74,18 @@ export function Race() {
   };
 
   const lim = d?.limits ?? { min: 100, max: 100000, bot_win_bps: 9000, fee_bps: 500 };
-  const step = stake >= 50000 ? 25000 : stake >= 10000 ? 5000 : 2500;
-  const setS = (v: number) => setStake(Math.max(lim.min, Math.min(lim.max, v)));
-  const win = Math.floor(stake * lim.bot_win_bps / 10000);
-  const canGo = !busy && car && stake <= me.balance;
 
   return (
     <>
       <AppBar title={t('Гонки')} help={<>
-        <p>{t('Заезд едет сам: машину ведёт твой водитель, ты выбираешь трассу, машину и ставку.')}</p>
-        <p>{t('Решают характеристики машины, тюнинг и навык гонщика. Погода и события (аварии, масло, поломки, ямы) случаются по ходу заезда — о них сообщат на карте.')}</p>
-        <p>{t('С ботом: соперник на машине такой же силы, выигрыш — {p}% ставки.', { p: lim.bot_win_bps / 100 })}</p>
         <p>{t('1 на 1: соперник подбирается по ELO, трасса и погода объявляются после подбора. Без ставки — меняются ELO и опыт навыка; на ставку — победитель забирает банк минус 5%; вызов друга — просто на интерес.')}</p>
         {d?.legacy_open && <p>{t('Вызов: твоё время увидят все, кто его обгонит — заберёт банк, не обгонят — банк твой. Комиссия {n}%.', { n: lim.fee_bps / 100 })}</p>}
       </>} />
       <div className="page">
-        <Seg value={tab} onChange={setTab} options={[['duel', t('1 на 1')], ['go', t('С ботом')],
+        <Seg value={tab} onChange={setTab} options={[['duel', t('1 на 1')],
           ...(d?.legacy_open || d?.open?.length ? [['pvp', t('Вызовы') + (d?.open?.length ? ' · ' + d.open.length : '')] as ['pvp', string]] : []), ['history', t('История')]]} />
 
         {tab === 'duel' && <Pvp />}
-
-        {tab === 'go' && (
-          <>
-            <div className="tracks2">
-              {TRACKS.map((x) => (
-                <button key={x.id} className={`trk press t-${x.id}${track === x.id ? ' on' : ''}`} onClick={() => setTrack(x.id)}>
-                  <div className="trk-art" />
-                  <x.icon size={20} />
-                  <b>{t(x.name)}</b>
-                  <span>{t(x.how)}</span>
-                  <i>{t('решают: {s}', { s: t(x.stats) })}</i>
-                </button>
-              ))}
-            </div>
-
-            <div className="card col g8">
-              <div className="row between"><span className="sb">{t('Машина')}</span>{car && <span className="xs muted ell">{car.name}</span>}</div>
-              <CarPicker value={car?.user_car_id ?? null} onPick={setCar} auto />
-              {car && (
-                <div className="spec-chips">
-                  <span><b>{car.max_speed}</b> {t('км/ч')}</span>
-                  <span><b>{(car.accel_x100 / 100).toFixed(1).replace('.', ',')}</b> {t('с до 100')}</span>
-                  <span><b>{car.power}</b> {t('л.с.')}</span>
-                  <span><b>{car.handling}</b> {t('управл.')}</span>
-                  <span><b>{car.reliability}</b> {t('надёжн.')}</span>
-                  <span><b>{(D.carMass(car) / 1000).toFixed(2).replace('.', ',')}</b> {t('т')}</span>
-                  <span><b>{Math.round(D.carAero(car) * 100)}</b> {t('аэро')}</span>
-                </div>
-              )}
-            </div>
-
-            <div className="card stake-card">
-              <div className="row between"><span className="sb">{t('Ставка')}</span><span className="xs muted">{t('выигрыш у бота +{m}', { m: money(win) })}</span></div>
-              <div className="stake-row">
-                <button className="stake-btn press" onClick={() => setS(stake - step)} aria-label="−"><Minus size={20} /></button>
-                <input className="stake-val num" inputMode="numeric" value={money(stake)} onChange={(e) => setStake(Number(e.target.value.replace(/\D/g, '')) || 0)} onBlur={() => setS(stake)} />
-                <button className="stake-btn press" onClick={() => setS(stake + step)} aria-label="+"><Plus size={20} /></button>
-              </div>
-              <div className="chips">{[5000, 25000, 50000, 100000, 250000].filter((v) => v <= lim.max).map((v) => <button key={v} className={`chip${stake === v ? ' on' : ''}`} onClick={() => setS(v)}>{money(v)}</button>)}</div>
-              <button className="btn go xl w" disabled={!canGo} onClick={() => start({ mode: 'bot', carId: car.user_car_id, track, stake })}>
-                <Bot size={19} /> {t('Гонка с ботом')}
-              </button>
-              {d?.legacy_open && (
-                <button className="btn w" disabled={!canGo} onClick={() => start({ mode: 'host', carId: car.user_car_id, track, stake })}>
-                  <Swords size={18} /> {t('Бросить вызов')}
-                </button>
-              )}
-            </div>
-
-            {d && (
-              <div className="card list">
-                <Li icon={Gauge} title={t('Навык гонщика · {n} из 100', { n: d.skill.level })} sub={t('Чем выше, тем быстрее старт')} onClick={() => push({ name: 'skill' })} />
-              </div>
-            )}
-          </>
-        )}
 
         {tab === 'pvp' && (
           d?.open?.length ? (
@@ -203,9 +138,7 @@ export function Race() {
 
       {play && (
         <RaceMap key={play.drive.id} track={play.drive.track} seed={play.drive.seed} me={play.me} rival={play.rival} onDone={arrived} done={!!res}
-          overlay={res && <ResultCard res={res} meId={me.user.id} mode={play.drive.mode}
-            onAgain={() => start(play.params.mode === 'guest' ? { mode: 'bot', carId: play.params.carId, track: play.drive.track, stake: play.drive.stake } : play.params)}
-            onClose={close} busy={busy} />} />
+          overlay={res && <ResultCard res={res} meId={me.user.id} mode={play.drive.mode} onClose={close} />} />
       )}
       {replay && (
         <RaceMap key={replay.key} track={replay.track} seed={replay.seed} me={replay.me} rival={replay.rival} onDone={() => {}} done={false}
@@ -215,7 +148,7 @@ export function Race() {
   );
 }
 
-function ResultCard({ res, meId, mode, onAgain, onClose, busy }: { res: any; meId: number; mode: string; onAgain: () => void; onClose: () => void; busy: boolean }) {
+function ResultCard({ res, meId, mode, onClose }: { res: any; meId: number; mode: string; onClose: () => void }) {
   const r = res.race;
   if (!r) {
     return (
@@ -247,7 +180,7 @@ function ResultCard({ res, meId, mode, onAgain, onClose, busy }: { res: any; meI
       </div>
       {my < DNF && their < DNF && <div className="sm muted">{won ? t('быстрее на {s}', { s: sec(their - my) }) : t('медленнее на {s}', { s: sec(my - their) })}</div>}
       <div className={`h2 num ${won ? 'c-green' : 'c-red'}`}>{won ? `+${money(r.kind === 'bot' ? r.payout : r.payout - r.stake)}` : `−${money(r.stake)}`}</div>
-      <div className="grid2"><button className="btn ghost" onClick={onClose}>{t('Готово')}</button><button className="btn go" disabled={busy} onClick={onAgain}><RotateCcw size={16} /> {t('Ещё заезд')}</button></div>
+      <button className="btn go w" onClick={onClose}>{t('Готово')}</button>
     </div>
   );
 }
