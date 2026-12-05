@@ -1,7 +1,7 @@
 // stars.js — магазин за Telegram Stars и сообщения игроков о проблемах и идеях.
 // Счёт: createInvoiceLink (Mini App) или sendInvoice (бот) с payload «st:товар:игрок:сезон».
 // pre_checkout_query проверяет, что товар ещё можно купить; successful_payment выдаёт его.
-import { NOW } from './sql.js';
+import { NOW, COPIES } from './sql.js';
 import { GameError, getUser, settings, openContainer } from './engine.js';
 import { currentSeason } from './engine3.js';
 import { money, esc } from './views.js';
@@ -40,7 +40,7 @@ export async function starProducts(db, uid) {
   const list = await db.all(`SELECT * FROM star_products WHERE is_active = 1 AND kind <> 'cosmetic' ORDER BY sort, id`);
   const u = await getUser(db, uid);
   const b = await bpState(db, uid);
-  const carOf = (id) => (id ? db.get('SELECT * FROM cars WHERE id = :c', { ':c': id }) : null);
+  const carOf = (id) => (id ? db.get(`SELECT c.*, ${COPIES()} FROM cars c WHERE c.id = :c`, { ':c': id }) : null);
   const car = await carOf(b.se?.prem_car_id), dxCar = await carOf(b.se?.dx_car_id);
   const st = await settings(db);
   const vipCar = await carOf(st.vip_car_id);
@@ -162,12 +162,12 @@ export async function deliver(db, uid, sp) {
   if (kind === 'box') {
     let opened = null;
     try { opened = await openContainer(db, uid, box.id, 'box:' + charge); } catch (e) { console.warn('box open', String(e?.code ?? e?.message ?? e)); }
-    const car = opened ? await db.get('SELECT * FROM cars WHERE id = :c', { ':c': opened.car_id }) : null;
+    const car = opened ? await db.get(`SELECT c.*, ${COPIES()} FROM cars c WHERE c.id = :c`, { ':c': opened.car_id }) : null;
     return { product: p?.id, kind, money: 0, stars, refund: false, charge, car, container: box, opened: !!opened };
   }
   const col = kind === 'bp' ? 'prem_car_id' : kind === 'bpdx' ? 'dx_car_id' : null;
-  const car = col ? await db.get(`SELECT c.* FROM bp_seasons s JOIN cars c ON c.id = s.${col} WHERE s.id = :s`, { ':s': season })
-    : kind === 'vip' ? await db.get(`SELECT c.* FROM cars c WHERE c.id = (SELECT v FROM settings WHERE k = 'vip_car_id')`) : null;
+  const car = col ? await db.get(`SELECT c.*, ${COPIES()} FROM bp_seasons s JOIN cars c ON c.id = s.${col} WHERE s.id = :s`, { ':s': season })
+    : kind === 'vip' ? await db.get(`SELECT c.*, ${COPIES()} FROM cars c WHERE c.id = (SELECT v FROM settings WHERE k = 'vip_car_id')`) : null;
   const cos = kind === 'cosmetic' ? await db.get('SELECT * FROM cosmetics WHERE id = :i', { ':i': cosId(p) }) : null;
   return { product: p?.id, kind, money: kind === 'money' ? amount : 0, stars, refund: kind === 'refund', charge, car, cosmetic: cos };
 }

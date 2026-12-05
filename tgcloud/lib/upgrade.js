@@ -1,5 +1,6 @@
 // lib/upgrade.js — апгрейдер: свои машины (1–6) и доплата деньгами → машина дороже с шансом по цене.
 // Шанс считается и проверяется в триггере upgrades_bi (lib/ddl12.js); здесь — подбор целей и бросок.
+import { COPIES } from './sql.js';
 import { GameError, toGameError, settings, getUser, idOf } from './engine.js';
 
 const NOW = '(SELECT now FROM v_now)';
@@ -57,7 +58,7 @@ export async function upgradeSpin(db, uid, itemIds, targetId, opId, cashIn = 0) 
 
 async function result(db, row) {
   const prize = row.won ? await db.get(`SELECT id, status, sold_amount FROM user_cars WHERE source = 'upgrade' AND source_ref = :i`, { ':i': row.id }) : null;
-  const car = await db.get('SELECT * FROM cars WHERE id = :c', { ':c': row.target_car_id });
+  const car = await db.get(`SELECT c.*, ${COPIES()} FROM cars c WHERE c.id = :c`, { ':c': row.target_car_id });
   return { id: row.id, won: !!row.won, chance_ppm: row.chance_ppm, roll: row.roll, in_value: row.in_value, cash: row.cash ?? 0, target_value: row.target_value,
     items: JSON.parse(row.items), car, user_car_id: prize?.id ?? null };
 }

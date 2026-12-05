@@ -6,6 +6,11 @@
 // того же запроса. Любая ошибка (RAISE или нарушенный CHECK) откатывает запрос целиком.
 
 export const NOW = '(SELECT now FROM v_now)';
+// эксклюзив: признак и сколько экземпляров сейчас существует на сервере (в гаражах, включая выставленные на рынок).
+// Считается из user_cars в момент запроса: продажа, покупка и передача между игроками число не меняют (та же строка),
+// продажа государству, апгрейдер и удаление аккаунта — уменьшают. Отдельного счётчика нет — нечему разойтись.
+export const COPIES = (c = 'c') => `${c}.exclusive AS is_exclusive,
+  CASE WHEN ${c}.exclusive = 1 THEN (SELECT count(*) FROM user_cars x WHERE x.car_id = ${c}.id AND x.status = 'owned') END AS copies`;
 export const DAY = `(${NOW} / 86400)`;
 export const S = (k) => `(SELECT v FROM settings WHERE k = '${k}')`;
 export const VIP = (u) => `(SELECT is_vip FROM users WHERE id = ${u})`;

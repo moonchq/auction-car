@@ -87,7 +87,7 @@ const T = {
     room_next: '⏳ Next container in <b>{s}s</b>…', room_closed: '🚩 The room is closed.',
     b_join: '🎮 Play', b_leave: '👋 Leave', b_app: '🎮 Open game',
     // ---------- машина ----------
-    car_exclusive: ' · 💎 EXCLUSIVE', car_speed: '🏁 {v} km/h · 0–100 in {a}s', car_power: '⚡️ {p} hp · 🎯 handling {h} · 💪 reliability {r}',
+    car_exclusive: ' · ✦ EXCLUSIVE', car_copies: ' · {n} pcs', car_speed: '🏁 {v} km/h · 0–100 in {a}s', car_power: '⚡️ {p} hp · 🎯 handling {h} · 💪 reliability {r}',
     car_price: '💰 Value: <b>{m}</b>', car_autosold: '💸 Garage is full — the car was sold at once for <b>{m}</b>',
     car_quick: '⚡️ Quick sale', car_state: '🏛 Sale to the state', car_sale: '{k}: <b>{m}</b> (fee {fee}%)',
     // ---------- уведомления ----------
@@ -259,7 +259,7 @@ const T = {
     room_nobids: '<blockquote>😴 <b>Без ставок</b> — никто не забрал</blockquote>', room_nobids_car: '<blockquote>😴 <b>Без ставок</b> — никто не забрал\n{icon} Внутри было: <b>{car}</b>\n{rarity} · стоимость <b>{price}</b></blockquote>', room_cancel: '<blockquote>Отменён</blockquote>',
     room_next: '⏳ Следующий контейнер через <b>{s} с</b>…', room_closed: '🚩 Комната закрыта.',
     b_join: '🎮 Играть', b_leave: '👋 Выйти', b_app: '🎮 Открыть игру',
-    car_exclusive: ' · 💎 ЭКСКЛЮЗИВ', car_speed: '🏁 {v} км/ч · 0–100 за {a} с', car_power: '⚡️ {p} л.с. · 🎯 управляемость {h} · 💪 надёжность {r}',
+    car_exclusive: ' · ✦ EXCLUSIVE', car_copies: ' · {n} шт.', car_speed: '🏁 {v} км/ч · 0–100 за {a} с', car_power: '⚡️ {p} л.с. · 🎯 управляемость {h} · 💪 надёжность {r}',
     car_price: '💰 Стоимость: <b>{m}</b>', car_autosold: '💸 Гараж полон — машина сразу продана за <b>{m}</b>',
     car_quick: '⚡️ Быстрая продажа', car_state: '🏛 Продажа государству', car_sale: '{k}: <b>{m}</b> (комиссия {fee}%)',
     n_won: '🏆 <b>Контейнер твой за {m}!</b>\n{icon} Внутри:',

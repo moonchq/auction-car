@@ -1,5 +1,6 @@
 // lib/engine3.js — гонки, навык гонщика, рынок, Battle Pass, друзья, профили игроков,
 // динамические цены контейнеров. Деньги проводят триггеры миграции 3 (lib/ddl3.js).
+import { COPIES } from './sql.js';
 import { GameError, toGameError, settings, getUser, findUser, now } from './engine.js';
 import { TRACKS } from './race.js';
 import { reaction, skillPrice, skillLevel, SKILL_MAX, SKILL_LEVELS } from './ddl3.js';
@@ -105,7 +106,7 @@ export async function marketView(db, uid, { rarity = null, country = null, sort 
   const order = { new: 'l.id DESC', cheap: 'l.price ASC', expensive: 'l.price DESC', deal: 'CAST(l.price AS REAL) / c.price ASC' }[sort] ?? 'l.id DESC';
   const rows = await db.all(
     `SELECT l.id AS listing_id, l.price AS ask, l.seller_id, l.created_at AS listed_at, uc.id AS user_car_id,
-            u.username, u.first_name, u.photo_url, u.is_vip, u.profile_frame, c.*
+            u.username, u.first_name, u.photo_url, u.is_vip, u.profile_frame, c.*, ${COPIES()}
      FROM market_listings l JOIN user_cars uc ON uc.id = l.user_car_id JOIN cars c ON c.id = uc.car_id JOIN users u ON u.id = l.seller_id
      WHERE ${where.join(' AND ')} ORDER BY ${order} LIMIT 60`, p);
   const sold = await db.all(
@@ -140,7 +141,7 @@ export async function bpView(db, uid) {
   const day = Math.floor((t + 10800) / 86400), capLvl = pr.cap_day === day ? pr.cap_lvl : Math.floor(pr.xp / se.xp_level);
   const todayDone = pr.cap_day === day && Math.floor(pr.xp / se.xp_level) >= capLvl + 1;
   const sp = Object.fromEntries((await db.all("SELECT id, stars FROM star_products WHERE is_active = 1 AND id IN ('bp', 'bpdx', 'bplvl')").catch(() => [])).map((r) => [r.id, r.stars]));
-  const cars = Object.fromEntries((await db.all(`SELECT * FROM cars WHERE id IN (SELECT prem_value FROM bp_levels WHERE season = :s AND prem_kind = 'model'
+  const cars = Object.fromEntries((await db.all(`SELECT c.*, ${COPIES()} FROM cars c WHERE c.id IN (SELECT prem_value FROM bp_levels WHERE season = :s AND prem_kind = 'model'
     UNION SELECT free_value FROM bp_levels WHERE season = :s AND free_kind = 'model' UNION SELECT prem_car_id FROM bp_seasons WHERE id = :s UNION SELECT dx_car_id FROM bp_seasons WHERE id = :s)`, { ':s': se.id })).map((c) => [c.id, c]));
   const levels = await db.all('SELECT * FROM bp_levels WHERE season = :s AND level <= :n ORDER BY level', { ':s': se.id, ':n': se.levels });
   const claims = await db.all('SELECT level, track FROM bp_claims WHERE user_id = :u AND season = :s', { ':u': uid, ':s': se.id });
@@ -183,7 +184,7 @@ export async function bpClaim(db, uid, level, track) {
   }
   await exec(db, `INSERT INTO bp_claims (user_id, season, level, track, car_id, created_at) VALUES (:u, :s, :l, :t, :c, ${NOW})`,
     { ':u': uid, ':s': se.id, ':l': l.level, ':t': t, ':c': carId });
-  return { kind, value, car: carId ? await db.get('SELECT * FROM cars WHERE id = :c', { ':c': carId }) : null };
+  return { kind, value, car: carId ? await db.get(`SELECT c.*, ${COPIES()} FROM cars c WHERE c.id = :c`, { ':c': carId }) : null };
 }
 
 // Админ: новый сезон начинается сейчас и длится days дней (по умолчанию 21); награды
@@ -286,7 +287,7 @@ export async function playerView(db, viewerId, targetId) {
   const st = await settings(db);
   const g = await db.get(`SELECT count(*) AS n, COALESCE(sum(c.price), 0) AS v FROM user_cars uc JOIN cars c ON c.id = uc.car_id WHERE uc.user_id = :u AND uc.status = 'owned'`, { ':u': u.id });
   const cars = await db.all(
-    `SELECT uc.id AS user_car_id, c.*, (SELECT id FROM market_listings WHERE user_car_id = uc.id AND status = 'open') AS listing_id,
+    `SELECT uc.id AS user_car_id, c.*, ${COPIES()}, (SELECT id FROM market_listings WHERE user_car_id = uc.id AND status = 'open') AS listing_id,
             (SELECT price FROM market_listings WHERE user_car_id = uc.id AND status = 'open') AS ask
      FROM user_cars uc JOIN cars c ON c.id = uc.car_id WHERE uc.user_id = :u AND uc.status = 'owned'
      ORDER BY c.price DESC LIMIT 60`, { ':u': u.id });

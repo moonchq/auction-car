@@ -1,4 +1,5 @@
 // lib/views.js — общие представления данных для бота и Mini App. И бот, и Mini App
+import { COPIES } from './sql.js';
 import { applyTune, tuneTotal } from './tune.js';
 import { tuneOf } from './tuning.js';
 // читают одно и то же отсюда, поэтому всё, что меняется в одном, сразу видно в другом.
@@ -35,9 +36,9 @@ export async function roomView(db, roomId, uid = null) {
        WHERE b.auction_id = :a ORDER BY b.id DESC LIMIT 8`, { ':a': a.id });
     const leader = a.leader_id ? await db.get(`SELECT ${USER_COLS} FROM users WHERE id = :u`, { ':u': a.leader_id }) : null;
     let car = null;
-    if (!a.car_id && a.shown_car_id) car = { ...(await db.get('SELECT * FROM cars WHERE id = :c', { ':c': a.shown_car_id })), shown: true };
+    if (!a.car_id && a.shown_car_id) car = { ...(await db.get(`SELECT c.*, ${COPIES()} FROM cars c WHERE c.id = :c`, { ':c': a.shown_car_id })), shown: true };
     if (a.car_id) {
-      car = await db.get('SELECT * FROM cars WHERE id = :c', { ':c': a.car_id });
+      car = await db.get(`SELECT c.*, ${COPIES()} FROM cars c WHERE c.id = :c`, { ':c': a.car_id });
       const uc = await db.get(`SELECT id, status, sold_amount FROM user_cars WHERE source = 'auction' AND source_ref = :a`, { ':a': a.id });
       car = { ...car, user_car_id: uc?.id ?? null, auto_sold: uc?.status === 'sold' ? uc.sold_amount : null };
     }
@@ -72,7 +73,7 @@ export async function garageView(db, uid, { page = 1, size = 30, rarity = null }
   const p = { ':u': uid, ...(rarity ? { ':r': rarity } : {}) };
   const total = (await db.get(`SELECT count(*) AS n FROM user_cars uc JOIN cars c ON c.id = uc.car_id WHERE ${where}`, p)).n;
   const rows = await db.all(
-    `SELECT uc.id AS user_car_id, uc.obtained_at, uc.source, uc.paid, c.*,
+    `SELECT uc.id AS user_car_id, uc.obtained_at, uc.source, uc.paid, c.*, ${COPIES()},
        (SELECT COALESCE(sum(level), 0) FROM car_tuning t WHERE t.user_car_id = uc.id) AS tune_level
      FROM user_cars uc JOIN cars c ON c.id = uc.car_id
      WHERE ${where} ORDER BY CASE c.rarity WHEN 'mystic' THEN -1 WHEN 'mythic' THEN 0 WHEN 'epic' THEN 1 WHEN 'rare' THEN 2 ELSE 3 END, c.price DESC, uc.id DESC
@@ -91,7 +92,7 @@ export async function garageView(db, uid, { page = 1, size = 30, rarity = null }
 
 export async function carView(db, uid, userCarId) {
   const r = await db.get(
-    `SELECT uc.id AS user_car_id, uc.user_id, uc.obtained_at, uc.source, uc.paid, uc.status, c.* FROM user_cars uc JOIN cars c ON c.id = uc.car_id
+    `SELECT uc.id AS user_car_id, uc.user_id, uc.obtained_at, uc.source, uc.paid, uc.status, c.*, ${COPIES()} FROM user_cars uc JOIN cars c ON c.id = uc.car_id
      WHERE uc.id = :i`, { ':i': userCarId });
   if (!r || r.user_id !== uid) return null;
   const sale = r.status === 'owned' ? await sellRate(db, uid, userCarId) : null;
@@ -138,7 +139,7 @@ export async function topView(db, kind = 'balance') {
 export async function catalogView(db) {
   const containers = await db.all('SELECT c.*, m.flag, m.min_price, m.max_price FROM containers c LEFT JOIN container_meta m ON m.container_id = c.id WHERE c.is_enabled = 1 ORDER BY c.price, c.id');
   const cars = await db.all(
-    `SELECT c.*, cc.container_id, cc.weight, CASE WHEN c.exclusive = 1 THEN (SELECT count(*) FROM user_cars u WHERE u.car_id = c.id) END AS issued
+    `SELECT c.*, ${COPIES()}, cc.container_id, cc.weight, CASE WHEN c.exclusive = 1 THEN (SELECT count(*) FROM user_cars u WHERE u.car_id = c.id) END AS issued
      FROM cars c JOIN container_cars cc ON cc.car_id = c.id WHERE c.is_active = 1 ORDER BY c.price DESC`);
   for (const c of containers) c.chances = await chances(db, c.id);
   return { containers, cars };
@@ -163,7 +164,7 @@ export const carNo = (c) => '№' + String(c?.code ?? c?.id ?? 0).padStart(3, '0
 export function carCardText(c, { sale = null, autoSold = null, lang = 'en' } = {}) {
   const r = RARITY[c.rarity] ?? RARITY.common;
   const L = (k, v) => tr(lang, k, v);
-  let t = `${r.icon} <b>${esc(c.name)}</b> · ${carNo(c)}${c.exclusive ? L('car_exclusive') : ''}\n<i>${rarityName(lang, c.rarity)}${c.country ? ' · ' + esc(nameL(lang, c.country)) : ''}</i>\n\n`;
+  let t = `${r.icon} <b>${esc(c.name)}</b> · ${carNo(c)}${c.exclusive ? L('car_exclusive') + (c.copies != null ? L('car_copies', { n: c.copies }) : '') : ''}\n<i>${rarityName(lang, c.rarity)}${c.country ? ' · ' + esc(nameL(lang, c.country)) : ''}</i>\n\n`;
   t += L('car_speed', { v: c.max_speed, a: (c.accel_x100 / 100).toFixed(1) }) + '\n';
   t += L('car_power', { p: c.power, h: c.handling, r: c.reliability }) + '\n';
   t += L('car_price', { m: money(c.price) });

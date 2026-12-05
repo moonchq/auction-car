@@ -237,3 +237,15 @@ export const MIGRATION_71 = [
      SELECT RAISE(ABORT, 'PVP_LEGACY_CLOSED') WHERE COALESCE(${S('legacy_pvp_open')}, 0) = 0;
    END`,
 ];
+
+// 72: VIP-машина BMV M5 F90 Competition (№990) — эксклюзивная легендарная, только за VIP (один раз на аккаунт).
+// Реальная база F90 Competition (625 л.с., 3,3 с, 305 км/ч) поднята, чтобы по силе она была между легендарными
+// и мистическими: 720 л.с., 0–100 за 2,9 с, 325 км/ч, управляемость 94, надёжность 90; цена $1 000 000.
+// Редкость, эксклюзивность, неактивность в контейнерах и остальные машины не меняются.
+export const VIP_CAR_990_V2 = { power: 720, accel_x100: 290, max_speed: 325, handling: 94, reliability: 90, price: 1_000_000 };
+export const MIGRATION_72 = [
+  `UPDATE cars SET power = ${VIP_CAR_990_V2.power}, accel_x100 = ${VIP_CAR_990_V2.accel_x100}, max_speed = ${VIP_CAR_990_V2.max_speed},
+     handling = ${VIP_CAR_990_V2.handling}, reliability = ${VIP_CAR_990_V2.reliability}, price = ${VIP_CAR_990_V2.price}
+   WHERE id = 990 AND exclusive = 1`,
+  'CREATE INDEX IF NOT EXISTS idx_uc_car_status ON user_cars (car_id, status)',
+];

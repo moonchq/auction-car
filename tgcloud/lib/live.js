@@ -5,6 +5,7 @@
 // когда в комнате что-то изменилось (rooms.rev) или идёт отсчёт таймера. Таймеров на
 // платформе нет, поэтому всё это происходит при каждом обращении к боту или Mini App:
 // sync() «догоняет» время, обновляет устаревшие сообщения и отправляет уведомления.
+import { COPIES } from './sql.js';
 import { pumpBroadcasts } from './broadcast.js';
 import { tick, sellRate } from './engine.js';
 import { roomView, roomText, roomKeyboard, carCardText, money, esc, nick, RARITY } from './views.js';
@@ -233,7 +234,7 @@ async function sendOne(db, api, InputFile, o) {
     if (m?.via === 'app') return;
     const uc = await db.get(`SELECT * FROM user_cars WHERE source = 'auction' AND source_ref = :a`, { ':a': o.ref });
     if (!a || !uc) return;
-    const car = await db.get('SELECT * FROM cars WHERE id = :c', { ':c': uc.car_id });
+    const car = await db.get(`SELECT c.*, ${COPIES()} FROM cars c WHERE c.id = :c`, { ':c': uc.car_id });
     const r = RARITY[car.rarity] ?? RARITY.common;
     let sale = null;
     if (uc.status === 'owned') sale = await sellRate(db, uc.user_id, uc.id).catch(() => null);

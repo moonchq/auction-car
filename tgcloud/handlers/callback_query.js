@@ -9,6 +9,7 @@
 //   s:<машина>              продать машину
 //   oc:<контейнер> открыть, oa:/od:<предложение> купить / отказаться
 //   bonus, vip, buy:<лот>, top:<вид>, st:<товар за звёзды>
+import { COPIES } from '../lib/sql.js';
 import { api as rawApi, db, InputFile } from 'sdk';
 import { ensureUser, joinRoom, leaveRoom, bid, sellCar, openContainer, upgradeGarage, answerOffer, claimBonus, buyVip, buyLot, toGameError, getUser, settings } from '../lib/engine.js';
 import { saveUserSettings } from '../lib/engine3.js';
@@ -251,7 +252,7 @@ async function handle(q) {
       }
     } else if (kind === 'oc') {
       const o = await openContainer(db, uid, Number(x), `cb${q.id}`);
-      const car = await db.get('SELECT * FROM cars WHERE id = :c', { ':c': o.car_id });
+      const car = await db.get(`SELECT c.*, ${COPIES()} FROM cars c WHERE c.id = :c`, { ':c': o.car_id });
       const uc = await db.get(`SELECT * FROM user_cars WHERE source = 'open' AND source_ref = :i`, { ':i': o.id });
       await answer(q, `${RARITY[car.rarity]?.icon ?? ''} ${car.name}!`);
       const caption = L('cont_open') + '\n\n' + carCardText(car, { lang, autoSold: uc.status === 'sold' ? uc.sold_amount : null });

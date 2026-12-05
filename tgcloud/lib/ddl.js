@@ -12,7 +12,7 @@ import { MIGRATION_25 } from './ddl10.js';
 import { migration28, migration31, migration32, migration34, migration36, migration38 } from './ddl11.js';
 import { MIGRATION_12, MIGRATION_13, MIGRATION_14, MIGRATION_15, MIGRATION_16, MIGRATION_17, MIGRATION_18, MIGRATION_19, MIGRATION_22, MIGRATION_23, MIGRATION_24, MIGRATION_26, MIGRATION_27, MIGRATION_29, MIGRATION_30, MIGRATION_33, MIGRATION_35, MIGRATION_37, MIGRATION_39, MIGRATION_40, MIGRATION_41 } from './ddl8.js';
 import { MIGRATION_42, MIGRATION_43, MIGRATION_44, MIGRATION_45, MIGRATION_46, MIGRATION_47, MIGRATION_48, MIGRATION_49, MIGRATION_50, MIGRATION_51, MIGRATION_52, MIGRATION_53, MIGRATION_54, MIGRATION_55, MIGRATION_56, MIGRATION_57, MIGRATION_58, MIGRATION_59, MIGRATION_60, MIGRATION_61, MIGRATION_62, MIGRATION_63, MIGRATION_64, MIGRATION_65, MIGRATION_66, MIGRATION_67, MIGRATION_68, MIGRATION_69, MIGRATION_70 } from './ddl12.js';
-import { MIGRATION_71 } from './ddl13.js';
+import { MIGRATION_71, MIGRATION_72 } from './ddl13.js';
 
 export const SETTINGS = {
   start_balance: 15_000,
@@ -713,4 +713,6 @@ export const MIGRATIONS = [
   { id: 70, statements: MIGRATION_70 },
   // 71: PvP 1 на 1 — матчи, ставки, ELO, навык, слоты пары, отметки антиабуза; старые PvP-вызовы закрыты (lib/ddl13.js)
   { id: 71, statements: MIGRATION_71 },
+  // 72: VIP-машина №990 — характеристики и цена $1 млн; индекс для счётчика эксклюзивов (lib/ddl13.js)
+  { id: 72, statements: MIGRATION_72 },
 ];

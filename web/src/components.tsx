@@ -164,14 +164,26 @@ export function Stat({ label, value, max = 100 }: { label: string; value: number
   );
 }
 
+// Эксклюзив: «✦ EXCLUSIVE» и сколько экземпляров сейчас существует на сервере (copies считает база).
+// Нет числа (не пришло с сервера) — показываем только метку, без выдуманного значения.
+export function ExclTag({ car, mini }: { car: any; mini?: boolean }) {
+  const n = car.copies;
+  return (
+    <div className={`excl-tag${mini ? ' mini' : ''}`}>
+      <span>✦ EXCLUSIVE</span>
+      {n != null && Number.isFinite(Number(n)) && <span className="excl-n">{t('{n} шт.', { n: Number(n).toLocaleString('ru-RU') })}</span>}
+    </div>
+  );
+}
+
 export function CarCard({ car, onClick, ribbon }: { car: any; onClick?: () => void; ribbon?: ReactNode }) {
   return (
     <button className={`carcard press r-${car.rarity}`} onClick={onClick}>
       {ribbon && <span className="ribbon">{ribbon}</span>}
-      {!ribbon && !!car.exclusive && <span className="excl">💎</span>}
       {car.tune_level > 0 && <span className="tune-badge">{t('Тюнинг {n}', { n: car.tune_level })}</span>}
       <CarArt car={car} height={72} />
       <div className="l2">{car.name}</div>
+      {!!car.exclusive && <ExclTag car={car} mini />}
       <div className="row between g6"><RarityTag r={car.rarity} /><span className="price">{money(car.price)}</span></div>
     </button>
   );
@@ -187,7 +199,7 @@ export function CarInfo({ car, priceLabel, children }: { car: any; priceLabel?: 
       <div className="reveal-art"><CarArt car={car} height={170} studio /></div>
       <div className="row between g8"><RarityTag r={car.rarity} /><span className="sm muted">{carNo(car)}{car.country ? ` · ${t(car.country)}` : ''}</span></div>
       <div className="h2">{car.name}</div>
-      {!!car.exclusive && <div className="excl-tag">💎 {t('Эксклюзив')}{car.edition ? ` · ${t('тираж {n} шт.', { n: car.edition })}${car.issued != null ? ` · ${t('выдано {n}', { n: car.issued })}` : ''}` : ''}</div>}
+      {!!car.exclusive && <ExclTag car={car} />}
       <div className="kv"><span>{priceLabel ?? t('Стоимость по каталогу')}</span><b>{money(car.price)}</b></div>
       <Stat label={t('Скорость, км/ч') + (car.factory != null && !(car.factory & 1) ? ' ≈' : '')} value={car.max_speed} max={500} />
       <Stat label={t('Мощность, л.с.')} value={car.power} max={1800} />

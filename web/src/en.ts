@@ -299,6 +299,7 @@ export const EN: Record<string, string> = {
   'Эксклюзив': 'Exclusive',
   'тираж {n} шт.': 'limited to {n}',
   'выдано {n}': '{n} issued',
+  '{n} шт.': '{n} pcs',
   '≈ — производитель не публикует, значение оценено по мощности': '≈ — not published by the maker, estimated from power',
   'Тебя выкинуло из комнаты': 'You were kicked from the room',
   '{n} контейнера подряд без ставки. Смотреть можно, а чтобы торговаться — вернись.': '{n} containers in a row without a bid. You can watch; come back to bid.',
