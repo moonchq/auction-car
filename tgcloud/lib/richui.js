@@ -28,7 +28,8 @@ export function toRich(text) {
 }
 
 // карточка раздела: баннер + своя rich-разметка экрана (если есть) или текст, переведённый в rich
-export const cardHtml = (screen, bannerUrl) => img(bannerUrl) + (screen.richHtml ?? toRich(screen.text));
+// картинка-баннер — только у меню (screen.photo), остальные разделы — без фото
+export const cardHtml = (screen, bannerUrl) => (screen.photo ? img(bannerUrl) : '') + (screen.richHtml ?? toRich(screen.text));
 
 // таблица: rows — массив строк, первая — заголовок; align — выравнивание колонок
 export function table(rows, align = []) {

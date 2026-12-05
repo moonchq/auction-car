@@ -18,7 +18,8 @@ export async function showWidget(db, api, chatId, screen, lang, { remove = [] } 
   try {
     m = await api.sendRichMessage({ chat_id: chatId, rich_message: { html: cardHtml(screen, bannerUrl(screen.banner ?? 'menu', lang)) }, ...(rm ? { reply_markup: rm } : {}) });
   } catch (e) { console.warn('widget rich', String(e?.description ?? e?.message ?? e)); m = null; }
-  if (!m) for (const photo of cached ? [cached.file_id, params.photo] : [params.photo]) {
+  // запасной вид: фото с подписью — только у меню, остальные — текстом
+  if (!m && screen.photo) for (const photo of cached ? [cached.file_id, params.photo] : [params.photo]) {
     try { m = await api.sendPhoto({ chat_id: chatId, ...params, photo }); break; }
     catch (e) { console.warn('widget photo', String(e?.description ?? e?.message ?? e)); }
   }

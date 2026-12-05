@@ -30,7 +30,7 @@ test('бот: онбординг и все кнопки клавиатуры о�
   let n = 1;
   const run = async (f) => { calls.length = 0; await f(); return calls.filter(([m]) => m !== 'answerCallbackQuery'); };
   const say = (text, extra = {}) => run(() => onMessage({ message_id: ++n, date: 0, chat, from, text, ...extra }));
-  const tap = (data) => run(() => onCb({ id: 'q' + ++n, from, data, message: { message_id: mid, chat, photo: [{}] } }));
+  const tap = (data) => run(() => onCb({ id: 'q' + ++n, from, data, message: { message_id: mid, chat, rich_message: { html: '' } } }));
   // текст карточки: rich-сообщение (основной вид) или подпись к фото (запасной)
   const caption = (c) => { const x = c.filter(([m]) => m === 'sendRichMessage' || m === 'sendPhoto').pop()?.[1]; return (x?.rich_message?.html ?? x?.caption ?? '').replace(/<[^>]+>/g, ''); };
   const kbOf = (c) => c.find(([, p]) => p.reply_markup?.keyboard)?.[1].reply_markup.keyboard.flat().map((b) => b.text);

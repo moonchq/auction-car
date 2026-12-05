@@ -72,7 +72,7 @@ export async function menuScreen(db, uid, lang) {
   const p = await profileView(db, uid);
   const bonus = p.bonus.available ? tr(lang, 'menu_bonus', { amount: money(p.bonus.amount) }) : '';
   return {
-    banner: 'menu', keyboard: mainKeyboard(lang),
+    banner: 'menu', photo: true, keyboard: mainKeyboard(lang),
     text: tr(lang, 'menu', { balance: money(p.balance), owned: p.garage.owned, cap: p.garage.capacity, place: p.place, bonus }),
   };
 }

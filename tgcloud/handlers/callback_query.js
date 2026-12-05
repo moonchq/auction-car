@@ -43,7 +43,14 @@ async function editWidget(q, screen, lang) {
       return;
     } catch (e) { if (/not modified/i.test(String(e?.description ?? ''))) return; }
   }
-  if (msg.photo && screen.banner) {
+  // карточка без фото (все, кроме меню) — меняется текст на месте
+  if (msg.text && !msg.rich_message && !screen.photo) {
+    try {
+      await api.editMessageText({ chat_id: msg.chat.id, message_id: msg.message_id, text: screen.text, parse_mode: 'HTML', reply_markup: screen.reply_markup });
+      return;
+    } catch (e) { if (/not modified/i.test(String(e?.description ?? ''))) return; }
+  }
+  if (msg.photo && screen.photo) {
     try {
       await api.editMessageMedia({ chat_id: msg.chat.id, message_id: msg.message_id, media: { type: 'photo', media: bannerUrl(screen.banner, lang), caption: screen.text, parse_mode: 'HTML' }, reply_markup: screen.reply_markup });
       return;
