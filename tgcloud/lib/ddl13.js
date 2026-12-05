@@ -328,8 +328,12 @@ export const MIGRATION_76 = Object.entries(CAR_COLORS).map(([id, c]) => `UPDATE 
 const LOCKED = (id) => `(SELECT locked FROM user_cars WHERE id = ${id}) = 1`;
 export async function migration77(db) {
   const ct = (await db.get("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'user_cars'")).sql;
-  if (!/\blocked\b/.test(ct)) await db.run('ALTER TABLE user_cars ADD COLUMN locked INTEGER NOT NULL DEFAULT 0 CHECK (locked IN (0, 1))');
+  if (!/\blocked\b/.test(ct)) await db.run('ALTER TABLE user_cars ADD COLUMN locked INTEGER NOT NULL DEFAULT 0');
+  // CHECK в ALTER TABLE платформа не разрешает — значение 0/1 проверяет триггер
   for (const q of [
+    `CREATE TRIGGER IF NOT EXISTS user_cars_lock_val BEFORE UPDATE OF locked ON user_cars WHEN NEW.locked NOT IN (0, 1) BEGIN
+       SELECT RAISE(ABORT, 'BAD_INPUT');
+     END`,
     `CREATE TRIGGER IF NOT EXISTS user_cars_lock BEFORE UPDATE ON user_cars WHEN OLD.locked = 1 BEGIN
        SELECT RAISE(ABORT, 'CAR_LOCKED') WHERE NEW.status <> OLD.status OR NEW.user_id <> OLD.user_id;
      END`,
