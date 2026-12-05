@@ -173,6 +173,9 @@ const T = {
     st_g_race: '🏁 Races',
     st_g_money: '💰 Money and deals',
     st_g_more: '👤 Other',
+    pay_box: '🎁 <b>Random container</b>: {c}\n🚗 Inside — <b>{car}</b>. It is already in your garage!',
+    pay_box_kept: '🎁 <b>Random container</b>: {c} — it is in your garage, open it there.',
+    box_title: 'Random container',
   },
   ru: {
     greet: '👋 Привет{name}!\n\n<b>Cargoo</b> — игра про машины из контейнеров.\n\n🔥 <b>Аукцион</b> — торгуйся за контейнеры в живых комнатах, внутри случайная машина.\n🚗 <b>Гараж</b> — собирай, тюнингуй, продавай и меняйся машинами.\n🏁 <b>Гонки</b> — заезды на деньги, решают характеристики и тюнинг.\n\nБот и приложение — одна игра.',
@@ -331,6 +334,9 @@ const T = {
     st_g_race: '🏁 Гонки',
     st_g_money: '💰 Деньги и сделки',
     st_g_more: '👤 Прочее',
+    pay_box: '🎁 <b>Случайный контейнер</b>: {c}\n🚗 Внутри — <b>{car}</b>. Машина уже в гараже!',
+    pay_box_kept: '🎁 <b>Случайный контейнер</b>: {c} — он в гараже, открой его там.',
+    box_title: 'Случайный контейнер',
   },
 };
 

@@ -2,7 +2,8 @@
 // Группы: своя комната аукциона. Все сообщения оформляются через lib/tgout.js (премиум-эмодзи, иконки кнопок).
 import { api as rawApi, db, InputFile } from 'sdk';
 import { ensureUser, joinRoom, leaveRoom, myRoom, bid, claimBonus, transfer, redeemPromo, toGameError, getUser, settings } from '../lib/engine.js';
-import { sync, postRoom } from '../lib/live.js';
+import { sync, postRoom, sendCar } from '../lib/live.js';
+import { carRich } from '../lib/richui.js';
 import { money, esc, nick } from '../lib/views.js';
 import { errText } from '../lib/texts.js';
 import { tr, langOf, chatLang } from '../lib/bot_i18n.js';
@@ -102,7 +103,12 @@ async function handle(m) {
     const lang = await langOf(db, uid);
     const r = await deliver(db, uid, m.successful_payment);
     if (r.refund) await api.refundStarPayment({ user_id: m.from.id, telegram_payment_charge_id: r.charge }).catch((e) => console.warn('refund', String(e?.message ?? e)));
-    await reply(m, deliveredText(r, lang), { reply_markup: { inline_keyboard: [[{ text: tr(lang, 'b_play'), web_app: { url: MINI_APP_URL } }]] } });
+    const markup = { inline_keyboard: [[{ text: tr(lang, 'b_play'), web_app: { url: MINI_APP_URL } }]] };
+    // случайный контейнер открылся — карточка выпавшей машины с фото
+    if (r.kind === 'box' && r.car && !r.duplicate) {
+      const head = deliveredText(r, lang);
+      await sendCar(db, api, InputFile, m.chat.id, r.car.id, head, markup, (url) => carRich(r.car, { lang, imageUrl: url, title: '🎁 ' + tr(lang, 'box_title') }));
+    } else await reply(m, deliveredText(r, lang), { reply_markup: markup });
     await sync(db, api, InputFile, { limit: 3 });
     return;
   }

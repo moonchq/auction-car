@@ -35,8 +35,8 @@ test('оплата валюты зачисляется один раз', async (
 
 test('VIP за звёзды; повторная покупка не проходит проверку, а оплаченная возвращается', async () => {
   const inv = await S.invoiceParams(db, 2, 'vip');
-  assert.equal(inv.currency, 'XTR'); assert.equal(inv.prices[0].amount, 199);
-  assert.deepEqual(await S.precheck(db, { invoice_payload: inv.payload, total_amount: 199, currency: 'XTR', from: { id: 2 } }), { ok: true });
+  assert.equal(inv.currency, 'XTR'); assert.equal(inv.prices[0].amount, 149);
+  assert.deepEqual(await S.precheck(db, { invoice_payload: inv.payload, total_amount: 149, currency: 'XTR', from: { id: 2 } }), { ok: true });
   await pay(2, 'vip', 149, 'v1');
   assert.equal((await E.getUser(db, 2)).is_vip, 1);
   assert.ok(await db.get("SELECT 1 FROM user_cars WHERE user_id = 2 AND car_id = 990 AND status = 'owned'"), 'VIP дарит эксклюзивную BMV M5 F90 Competition');
@@ -81,12 +81,12 @@ test('премиум Battle Pass за звёзды', async () => {
   await ok();
 });
 
-test('порядок в магазине: VIP, Battle Pass, деньги', async () => {
+test('порядок в магазине: VIP, Battle Pass, случайный контейнер, деньги', async () => {
   const ids = (await S.starProducts(db, 2)).map((p) => p.id);
-  assert.deepEqual(ids.slice(0, 4), ['vip', 'bp', 'bpdx', 'bplvl']);
-  assert.equal(ids[4], 'm50');
+  assert.deepEqual(ids.slice(0, 5), ['vip', 'bp', 'bpdx', 'bplvl', 'box']);
+  assert.equal(ids[5], 'm50');
   const vip = (await S.starProducts(db, 2)).find((p) => p.id === 'vip');
-  assert.equal(vip.stars, 199); // миграция 62
+  assert.equal(vip.stars, 149); assert.equal(vip.was_stars, 199); // миграция 67
   assert.equal(vip.car.id, 990);
   const bp = (await S.starProducts(db, 2)).find((p) => p.id === 'bp');
   assert.equal(bp.stars, 69); assert.equal(bp.was_stars, 99); // миграция 62
@@ -122,5 +122,22 @@ test('VIP: быстрая продажа 2 часа после получени�
   const c = await give(2);
   await setClock(db, 7300 + 7300);
   assert.equal((await E.sellRate(db, 2, c)).quick, false);
+  assert.deepEqual(await E.audit(db), []);
+});
+
+test('случайный контейнер за 4 ⭐: сразу открывается, машина в гараже; повтор платежа ничего не даёт; VIP 149 ⭐ вместо 199', async () => {
+  const p = await db.get("SELECT * FROM star_products WHERE id = 'box'");
+  assert.equal(p.stars, 4);
+  const vip = await db.get("SELECT stars, was_stars FROM star_products WHERE id = 'vip'");
+  assert.deepEqual({ ...vip }, { stars: 149, was_stars: 199 });
+  const before = (await db.get("SELECT count(*) AS n FROM user_cars WHERE user_id = 2")).n;
+  const r = await pay(2, 'box', 4, 'box1');
+  assert.equal(r.kind, 'box'); assert.ok(r.opened && r.car && r.container);
+  assert.equal((await db.get("SELECT count(*) AS n FROM user_cars WHERE user_id = 2")).n, before + 1);
+  assert.equal((await db.get('SELECT COALESCE(sum(qty), 0) AS n FROM user_containers WHERE user_id = 2')).n, 0, 'контейнер открыт, в запасе не остался');
+  const again = await pay(2, 'box', 4, 'box1');
+  assert.ok(again.duplicate);
+  assert.equal((await db.get("SELECT count(*) AS n FROM user_cars WHERE user_id = 2")).n, before + 1);
+  assert.match(S.deliveredText(r, 'ru'), /Случайный контейнер/);
   assert.deepEqual(await E.audit(db), []);
 });

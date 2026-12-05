@@ -2,10 +2,10 @@
 // Счёт: createInvoiceLink (Mini App) или sendInvoice (бот) с payload «st:товар:игрок:сезон».
 // pre_checkout_query проверяет, что товар ещё можно купить; successful_payment выдаёт его.
 import { NOW } from './sql.js';
-import { GameError, getUser, settings } from './engine.js';
+import { GameError, getUser, settings, openContainer } from './engine.js';
 import { currentSeason } from './engine3.js';
 import { money, esc } from './views.js';
-import { tr } from './bot_i18n.js';
+import { tr, nameL } from './bot_i18n.js';
 import { DELUXE_LEVELS } from './ddl6.js';
 import { APP_NAME } from './config.js';
 
@@ -149,9 +149,20 @@ export async function deliver(db, uid, sp) {
     if (why || (SEASONAL.includes(p.kind) && b.se.id !== pl.season)) kind = 'refund';
     else if (SEASONAL.includes(p.kind)) season = b.se.id;
   }
-  await db.run(`INSERT INTO star_payments (charge_id, user_id, product, kind, stars, money, season, created_at)
-    VALUES (:c, :u, :p, :k, :s, :m, :se, ${NOW}) ON CONFLICT (charge_id) DO NOTHING`,
-  { ':c': charge, ':u': uid, ':p': p?.id ?? pl?.product ?? '?', ':k': kind, ':s': stars, ':m': kind === 'money' ? amount : 0, ':se': season });
+  // случайный контейнер: любой включённый, в котором есть машины
+  const box = kind === 'box' ? await db.get(`SELECT c.id, c.name FROM containers c WHERE c.is_enabled = 1
+    AND EXISTS (SELECT 1 FROM container_cars cc JOIN cars x ON x.id = cc.car_id WHERE cc.container_id = c.id AND x.is_active = 1) ORDER BY random() LIMIT 1`) : null;
+  if (kind === 'box' && !box) kind = 'refund';
+  await db.run(`INSERT INTO star_payments (charge_id, user_id, product, kind, stars, money, season, ref, created_at)
+    VALUES (:c, :u, :p, :k, :s, :m, :se, :ref, ${NOW}) ON CONFLICT (charge_id) DO NOTHING`,
+  { ':c': charge, ':u': uid, ':p': p?.id ?? pl?.product ?? '?', ':k': kind, ':s': stars, ':m': kind === 'money' ? amount : 0, ':se': season, ':ref': box?.id ?? null });
+  // контейнер сразу открывается; не вышло (например, гараж полон) — остаётся у игрока, откроет сам
+  if (kind === 'box') {
+    let opened = null;
+    try { opened = await openContainer(db, uid, box.id, 'box:' + charge); } catch (e) { console.warn('box open', String(e?.code ?? e?.message ?? e)); }
+    const car = opened ? await db.get('SELECT * FROM cars WHERE id = :c', { ':c': opened.car_id }) : null;
+    return { product: p?.id, kind, money: 0, stars, refund: false, charge, car, container: box, opened: !!opened };
+  }
   const col = kind === 'bp' ? 'prem_car_id' : kind === 'bpdx' ? 'dx_car_id' : null;
   const car = col ? await db.get(`SELECT c.* FROM bp_seasons s JOIN cars c ON c.id = s.${col} WHERE s.id = :s`, { ':s': season })
     : kind === 'vip' ? await db.get(`SELECT c.* FROM cars c WHERE c.id = (SELECT v FROM settings WHERE k = 'vip_car_id')`) : null;
@@ -168,6 +179,7 @@ export function deliveredText(r, lang = 'en') {
   if (r.kind === 'bp') return L('pay_bp', { car: car('pay_bp_car') });
   if (r.kind === 'bpdx') return L('pay_bpdx', { n: DELUXE_LEVELS, car: car('pay_bpdx_car') });
   if (r.kind === 'bplvl') return L('pay_bplvl');
+  if (r.kind === 'box') return r.opened ? L('pay_box', { c: esc(nameL(lang, r.container?.name ?? '')), car: esc(r.car?.name ?? '') }) : L('pay_box_kept', { c: esc(nameL(lang, r.container?.name ?? '')) });
   if (r.kind === 'cosmetic') return L('pay_cos', { kind: L(r.cosmetic?.kind === 'frame' ? 'pay_frame' : 'pay_bg'), name: esc(r.cosmetic?.name ?? '') });
   return L('pay_money', { m: money(r.money) });
 }

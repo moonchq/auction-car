@@ -9,7 +9,22 @@ import { useApp } from '../App';
 
 // Оформление профиля: фоны карточки и рамки аватара. Нажатие — примерка, покупка — сразу надевает.
 export function StylePage() {
-  const { me, pop, reload } = useApp();
+  const { pop } = useApp();
+  return (
+    <>
+      <AppBar title={t('Оформление профиля')} back={pop} help={<StyleHelp />} />
+      <div className="page"><StyleBody /></div>
+    </>
+  );
+}
+export const StyleHelp = () => <>
+  <p>{t('Фоны и рамки покупаются за Telegram Stars — навсегда, сразу надеваются и видны всем игрокам.')}</p>
+  <p>{t('Нажми на оформление, чтобы примерить. Купленное можно снимать и надевать сколько угодно.')}</p>
+</>;
+
+// содержимое страницы оформления — и отдельной страницей, и вкладкой магазина
+export function StyleBody() {
+  const { me, reload } = useApp();
   const [d, setD] = useState<any>(null);
   const [kind, setKind] = useState<'bg' | 'frame'>('bg');
   const [pick, setPick] = useState<any>(null);
@@ -31,11 +46,6 @@ export function StylePage() {
 
   return (
     <>
-      <AppBar title={t('Оформление профиля')} back={pop} help={<>
-        <p>{t('Фоны и рамки покупаются за Telegram Stars — навсегда, сразу надеваются и видны всем игрокам.')}</p>
-        <p>{t('Нажми на оформление, чтобы примерить. Купленное можно снимать и надевать сколько угодно.')}</p>
-      </>} />
-      <div className="page">
         <div className="card phead" style={{ minHeight: 120 }}>
           <ProfileBg id={bg} />
           <div className="row">
@@ -79,7 +89,6 @@ export function StylePage() {
             )}
           </div>
         )}
-      </div>
     </>
   );
 }

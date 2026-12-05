@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Crown, Sparkles, Coins, Trophy, ParkingSquare, Gift, Zap, Landmark, Store, Send, CarFront } from 'lucide-react';
+import { Crown, Sparkles, Coins, Trophy, ParkingSquare, Gift, Zap, Landmark, Store, Send, CarFront, Dices } from 'lucide-react';
 import { call, clientId, errorText, haptic, toast, tg } from '../tg';
 import { money, RARITY } from '../format';
 import { CarCard, CarSheet, ContainerArt, CarArt, RarityTag, ProfileBg } from '../components';
-import { AppBar, Sect, Li, Ic, Kv } from '../ui';
+import { AppBar, Sect, Li, Ic, Kv, Seg } from '../ui';
+import { StyleBody, StyleHelp } from './Style';
 import { Chances } from './Auction';
 import { useApp } from '../App';
 import { CarFilterBar, applyCarFilter, F0, type CarF } from '../carfilter';
@@ -48,8 +49,14 @@ export function useStarsBuy(after: () => void) {
   return { buy, busy };
 }
 
+type Tab = 'main' | 'coins' | 'style';
+let lastTab: Tab = 'main';
+const SaleBtn = ({ p }: { p: any }) => <>{p.was_stars > p.stars && <s className="was">⭐ {p.was_stars}</s>} ⭐ {p.stars}{p.was_stars > p.stars && <span className="sale">−{Math.floor((1 - p.stars / p.was_stars) * 100)}%</span>}</>;
+
 export function ShopPage() {
-  const { reload, pop, push } = useApp();
+  const { reload, pop } = useApp();
+  const [tab, setTabRaw] = useState<Tab>(lastTab);
+  const setTab = (v: Tab) => { lastTab = v; setTabRaw(v); };
   const [s, setS] = useState<any>(null);
   const [busy, setBusy] = useState(false);
   const load = useCallback(() => call('app_shop', { action: 'list' }).then(setS, (e) => toast(errorText(e))), []);
@@ -66,10 +73,14 @@ export function ShopPage() {
   const bp = s?.stars?.find((p: any) => p.kind === 'bp');
   const dx = s?.stars?.find((p: any) => p.kind === 'bpdx');
   const lv = s?.stars?.find((p: any) => p.kind === 'bplvl');
+  const box = s?.stars?.find((p: any) => p.kind === 'box');
   return (
     <>
-      <AppBar title={t('Магазин')} back={pop} />
+      <AppBar title={t('Магазин')} back={pop} help={tab === 'style' ? <StyleHelp /> : undefined} />
       <div className="page">
+        <Seg value={tab} onChange={setTab} options={[['main', t('Главное')], ['coins', t('Монеты')], ['style', t('Оформление')]]} />
+        {tab === 'style' && <StyleBody />}
+        {tab === 'main' && <>
         {s && vip && (
           <div className="card gold">
             <div className="row"><Ic icon={Crown} tone="gold" size={46} /><div className="grow"><div className="h3">{s.vip.owned ? t('У тебя VIP') : t('VIP навсегда')}</div><div className="sm muted">{s.vip.owned ? t('Все привилегии уже действуют') : t('Покупается один раз и остаётся навсегда')}</div></div></div>
@@ -80,7 +91,7 @@ export function ShopPage() {
               })}
             </div>
             {!s.vip.owned && vip.car && <SeasonCar car={vip.car} label={t('В подарок с VIP')} />}
-            {!s.vip.owned && <button className="btn go xl w" disabled={stars.busy} onClick={() => stars.buy('vip')}>{t('Купить VIP за ⭐ {n}', { n: vip.stars })}</button>}
+            {!s.vip.owned && <button className="btn go xl w" disabled={stars.busy} onClick={() => stars.buy('vip')}>{t('Купить VIP за')} <SaleBtn p={vip} /></button>}
           </div>
         )}
 
@@ -88,7 +99,7 @@ export function ShopPage() {
           <div className="card" style={{ borderColor: 'rgba(180,107,255,.45)', background: 'linear-gradient(160deg, rgba(180,107,255,.18), var(--card) 60%)' }}>
             <div className="row"><Ic icon={Trophy} tone="gold" size={46} /><div className="grow"><div className="h3">Battle Pass · {bp.season}</div><div className="sm muted">{t('машины, контейнеры и навык на каждом уровне')}</div></div></div>
             {!bp.owned && bp.car && <SeasonCar car={bp.car} label={t('Сразу в гараж с премиумом')} />}
-            {!bp.owned ? <button className="btn go xl w" disabled={stars.busy} onClick={() => stars.buy('bp')}>{t('Премиум за')} {bp.was_stars > bp.stars && <s className="was">⭐ {bp.was_stars}</s>} ⭐ {bp.stars}{bp.was_stars > bp.stars && <span className="sale">−{Math.floor((1 - bp.stars / bp.was_stars) * 100)}%</span>}</button>
+            {!bp.owned ? <button className="btn go xl w" disabled={stars.busy} onClick={() => stars.buy('bp')}>{t('Премиум за')} <SaleBtn p={bp} /></button>
               : <div className="sm c-gold b">{t('Премиум уже открыт')}</div>}
             {dx && !dx.owned && (
               <div className="dx-box">
@@ -102,12 +113,27 @@ export function ShopPage() {
           </div>
         )}
 
-        <Sect action={t('Все')} onAction={() => push({ name: 'style' })}>{t('Оформление профиля')}</Sect>
-        <button className="card press" style={{ padding: 12 }} onClick={() => push({ name: 'style' })}>
-          <div className="cos-strip">{['neon', 'flames', 'aurora', 'goldrush'].map((id) => <span key={id}><ProfileBg id={id} /></span>)}</div>
-          <div className="row between"><div className="col"><b>{t('Фоны и рамки профиля')}</b><span className="xs muted">{t('За Telegram Stars · анимации и узоры, видят все игроки')}</span></div><span className="btn go s">{t('Смотреть')}</span></div>
-        </button>
+        {box && (
+          <div className="card box-card">
+            <div className="row"><Ic icon={Dices} tone="red" size={46} /><div className="grow"><div className="h3">{t('Случайный контейнер')}</div><div className="sm muted">{t('Любой контейнер из игры открывается сразу — машина попадает в гараж')}</div></div></div>
+            <button className="btn go xl w" disabled={stars.busy} onClick={() => stars.buy('box')}>{t('Открыть за')} ⭐ {box.stars}</button>
+          </div>
+        )}
+        {s?.lots?.length > 0 && (
+          <>
+            <Sect>{t('Наборы')}</Sect>
+            <div className="card list">
+              {s.lots.map((l: any) => (
+                <Li key={l.id} icon={Sparkles} tone="red" title={l.title}
+                  sub={l.description || [l.money ? money(l.money) : null, l.container_qty ? `${l.container_name} ×${l.container_qty}` : null, l.car_name ? `${RARITY[l.car_rarity]?.name ?? ''} ${l.car_name}` : null, l.vip ? 'VIP' : null].filter(Boolean).join(' · ')}
+                  right={<button className="btn go s" disabled={busy || (l.per_user_limit && l.bought >= l.per_user_limit)} onClick={() => run('app_shop', { action: 'buy', id: l.id }, t('Куплено'))}>{money(l.price)}</button>} />
+              ))}
+            </div>
+          </>
+        )}
+        </>}
 
+        {tab === 'coins' && <>
         <Sect>{t('Игровая валюта')}</Sect>
         <div className="xs muted" style={{ marginTop: -6 }}>{t('Чем больше пакет — тем больше денег за каждую звезду')}</div>
         <div className="grid2">
@@ -122,18 +148,7 @@ export function ShopPage() {
           ))}
         </div>
 
-        {s?.lots?.length > 0 && (
-          <>
-            <Sect>{t('Наборы')}</Sect>
-            <div className="card list">
-              {s.lots.map((l: any) => (
-                <Li key={l.id} icon={Sparkles} tone="red" title={l.title}
-                  sub={l.description || [l.money ? money(l.money) : null, l.container_qty ? `${l.container_name} ×${l.container_qty}` : null, l.car_name ? `${RARITY[l.car_rarity]?.name ?? ''} ${l.car_name}` : null, l.vip ? 'VIP' : null].filter(Boolean).join(' · ')}
-                  right={<button className="btn go s" disabled={busy || (l.per_user_limit && l.bought >= l.per_user_limit)} onClick={() => run('app_shop', { action: 'buy', id: l.id }, t('Куплено'))}>{money(l.price)}</button>} />
-              ))}
-            </div>
-          </>
-        )}
+        </>}
         <div className="xs faint center">{t('Покупки за Telegram Stars зачисляются сразу после оплаты.')}</div>
       </div>
     </>

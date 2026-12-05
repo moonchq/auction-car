@@ -403,3 +403,23 @@ export const MIGRATION_65 = [
 
 // 66: из комнаты выкидывает после 3 контейнеров подряд без ставки (было 2)
 export const MIGRATION_66 = ["UPDATE settings SET v = 3 WHERE k = 'kick_after'"];
+
+// 67: VIP за 149 ⭐ (зачёркнуто 199 ⭐); «случайный контейнер» за 4 ⭐ — товар 'box': при оплате выбирается случайный
+// контейнер (star_payments.ref), триггер кладёт его игроку, и он сразу открывается (stars.js, deliver).
+export const MIGRATION_67 = [
+  `CREATE TABLE IF NOT EXISTS star_products_v4 (
+     id TEXT PRIMARY KEY, kind TEXT NOT NULL CHECK (kind IN ('money', 'vip', 'bp', 'bpdx', 'bplvl', 'cosmetic', 'box')),
+     stars INTEGER NOT NULL CHECK (stars > 0), money INTEGER NOT NULL DEFAULT 0 CHECK (money >= 0),
+     badge TEXT, sort INTEGER NOT NULL DEFAULT 0, is_active INTEGER NOT NULL DEFAULT 1, was_stars INTEGER
+   )`,
+  'INSERT INTO star_products_v4 (id, kind, stars, money, badge, sort, is_active, was_stars) SELECT id, kind, stars, money, badge, sort, is_active, was_stars FROM star_products',
+  'DROP TABLE star_products',
+  'ALTER TABLE star_products_v4 RENAME TO star_products',
+  "INSERT INTO star_products (id, kind, stars, money, sort) VALUES ('box', 'box', 4, 0, 5) ON CONFLICT (id) DO NOTHING",
+  "UPDATE star_products SET stars = 149, was_stars = 199 WHERE id = 'vip'",
+  'ALTER TABLE star_payments ADD COLUMN ref INTEGER',
+  `CREATE TRIGGER IF NOT EXISTS star_pay_box AFTER INSERT ON star_payments WHEN NEW.kind = 'box' AND NEW.ref IS NOT NULL BEGIN
+     INSERT INTO user_containers (user_id, container_id, qty) VALUES (NEW.user_id, NEW.ref, 1)
+       ON CONFLICT (user_id, container_id) DO UPDATE SET qty = qty + 1;
+   END`,
+];
