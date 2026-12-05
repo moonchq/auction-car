@@ -81,5 +81,29 @@ test('бот: онбординг и все кнопки клавиатуры о�
     for (const t of ['Top', 'Profile', 'Referral', 'Statistics', 'Back']) assert.ok(caption(await say(t)), `английская кнопка «${t}»`);
     c = await tap('top:wins');
     assert.ok(['editMessageCaption', 'editMessageText'].includes(c[0][0]), 'вкладки топа меняют карточку на месте');
+
+    // рассылка: не админу слово «broadcast» ничего не делает
+    c = await say('broadcast');
+    assert.ok(!c.some(([, p]) => /Broadcast|Рассылка/.test(p?.text ?? '')), 'обычный игрок рассылку не видит');
+    await db.run('UPDATE users SET is_admin = 1 WHERE id = 4242');
+    for (const id of [5001, 5002, 5003]) await db.run(`INSERT INTO users (id, username, created_at, last_seen) VALUES (${id}, 'p${id}', 0, 0)`);
+    c = await say('broadcast');
+    assert.ok(c.some(([m, p]) => m === 'sendMessage' && /Send the message to broadcast/.test(p.text)), 'просит прислать сообщение');
+    // присылает фото с подписью — бот предлагает аудитории
+    c = await run(() => onMessage({ message_id: ++n, date: 0, chat, from, photo: [{ file_id: 'P1' }], caption: 'Новая коллекция!' }));
+    const pick = c.find(([m, p]) => m === 'sendMessage' && /Who gets it/.test(p.text));
+    assert.ok(pick, 'выбор аудитории');
+    const all = pick[1].reply_markup.inline_keyboard[0][0];
+    assert.match(all.text, /Everyone · 4/);
+    c = await tap(all.callback_data);
+    const go = c[0][1].reply_markup.inline_keyboard[0][0].callback_data;
+    assert.match(go, /^bc:\d+:go:all$/);
+    c = await tap(go);
+    const copies = calls.filter(([m]) => m === 'copyMessage');
+    assert.equal(copies.length, 4, 'всем четверым по одной копии (и самому админу — как проверка)');
+    assert.equal(copies[0][1].from_chat_id, 4242);
+    assert.match(c.filter(([m]) => m === 'editMessageText').at(-1)[1].text, /Done[\s\S]*Delivered: <b>4<\/b>/);
+    c = await tap(go);
+    assert.equal(calls.filter(([m]) => m === 'copyMessage').length, 0, 'повторное нажатие не шлёт заново');
   } finally { srv.close(); }
 });

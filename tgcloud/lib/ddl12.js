@@ -475,3 +475,19 @@ export const MIGRATION_69 = [
   `CREATE TRIGGER IF NOT EXISTS task_claims_nu BEFORE UPDATE ON task_claims BEGIN SELECT RAISE(ABORT, 'IMMUTABLE'); END`,
   `CREATE TRIGGER IF NOT EXISTS task_claims_nd BEFORE DELETE ON task_claims BEGIN SELECT RAISE(ABORT, 'IMMUTABLE'); END`,
 ];
+
+// 70: рассылка от админа (команда broadcast): копия любого сообщения (текст, фото, видео, кнопки) игрокам выбранной
+// аудитории. Очередь — по одному игроку, каждый получает рассылку один раз (ключ broadcast_id + user_id).
+export const MIGRATION_70 = [
+  `CREATE TABLE IF NOT EXISTS broadcasts (
+     id INTEGER PRIMARY KEY AUTOINCREMENT, admin_id INTEGER NOT NULL, from_chat_id INTEGER NOT NULL, message_id INTEGER NOT NULL,
+     audience TEXT, status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'sending', 'done', 'stopped')),
+     total INTEGER NOT NULL DEFAULT 0, sent INTEGER NOT NULL DEFAULT 0, failed INTEGER NOT NULL DEFAULT 0,
+     status_chat_id INTEGER, status_msg_id INTEGER, created_at INTEGER NOT NULL, started_at INTEGER, finished_at INTEGER
+   )`,
+  `CREATE TABLE IF NOT EXISTS broadcast_queue (
+     broadcast_id INTEGER NOT NULL, user_id INTEGER NOT NULL, claimed_at INTEGER, done_at INTEGER, ok INTEGER,
+     PRIMARY KEY (broadcast_id, user_id)
+   )`,
+  'CREATE INDEX IF NOT EXISTS idx_bq_pending ON broadcast_queue (broadcast_id, claimed_at)',
+];

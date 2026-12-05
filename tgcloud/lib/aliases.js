@@ -21,6 +21,7 @@ export const ALIASES = [
   { cmd: 'paysupport', args: 'opt', en: ['paysupport', 'pay'], ru: ['оплата', 'платеж', 'платёж'] },
   { cmd: 'settings', args: 'none', en: ['settings', 'set'], ru: ['настройки', 'настр'] },
   { cmd: 'help', args: 'none', en: ['help', 'commands', 'h'], ru: ['помощь', 'команды', 'хелп'] },
+  { cmd: 'broadcast', args: 'none', admin: true, en: ['broadcast', 'bc'], ru: ['рассылка'] },
   { cmd: 'rules', args: 'none', en: ['rules'], ru: ['правила'] },
 ];
 
@@ -31,11 +32,11 @@ for (const a of ALIASES) for (const w of [...a.en, ...a.ru]) {
 }
 
 // текст → { cmd, args } или null
-export function parseAlias(text, { group = false } = {}) {
+export function parseAlias(text, { group = false, admin = false } = {}) {
   const m = /^(\S+)(?:\s+([\s\S]+))?$/.exec(String(text ?? '').trim());
   if (!m) return null;
   const a = INDEX.get(m[1].toLowerCase());
-  if (!a || (group && !a.group)) return null;
+  if (!a || (group && !a.group) || (a.admin && !admin)) return null;
   const args = (m[2] ?? '').trim();
   if ((a.args === 'none' && args) || (a.args === 'need' && !args)) return null;
   if (a.cmd === 'bet' && !/^\$?[\d\s]+$/.test(args)) return null;

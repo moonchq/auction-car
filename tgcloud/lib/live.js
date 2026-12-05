@@ -5,6 +5,7 @@
 // когда в комнате что-то изменилось (rooms.rev) или идёт отсчёт таймера. Таймеров на
 // платформе нет, поэтому всё это происходит при каждом обращении к боту или Mini App:
 // sync() «догоняет» время, обновляет устаревшие сообщения и отправляет уведомления.
+import { pumpBroadcasts } from './broadcast.js';
 import { tick, sellRate } from './engine.js';
 import { roomView, roomText, roomKeyboard, carCardText, money, esc, nick, RARITY } from './views.js';
 import { tr, chatLang, langOf } from './bot_i18n.js';
@@ -289,4 +290,6 @@ export async function sync(db, api, InputFile, { roomId = null, limit = 4 } = {}
     await refreshMessages(db, api, InputFile, { limit });
   } catch (e) { console.warn('refresh', String(e?.message ?? e)); }
   try { await deliverOutbox(db, api, InputFile); } catch (e) { console.warn('outbox', String(e?.message ?? e)); }
+  // рассылка админа продолжается понемногу при каждом действии в игре
+  try { await pumpBroadcasts(db, api, { limit: 5, budgetMs: 800, gapMs: 0 }); } catch (e) { console.warn('broadcast', String(e?.message ?? e)); }
 }

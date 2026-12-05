@@ -28,6 +28,7 @@ import {
 import { ADMIN_IDS, BOT_USERNAME, MINI_APP_URL } from '../lib/config.js';
 import { invoiceParams } from '../lib/stars.js';
 import { tasksView, openTask, claimTask } from '../lib/tasks.js';
+import { AUDIENCES, getBroadcast, startBroadcast, stopBroadcast, pumpBroadcasts, pickScreen, confirmScreen, statusScreen } from '../lib/broadcast.js';
 
 const api = wrapApi(rawApi);
 // «query is too old» — нажатие ждало дольше ~15 с: если в это время этот же чат «вёл» торги, ведущего выключаем
@@ -164,6 +165,39 @@ async function handle(q) {
         await answer(q);
         if (s) await showWidget(db, api, chat.id, s, lang);
       }
+    } else if (kind === 'bc') {
+      // рассылка: выбор аудитории → подтверждение → отправка с прогрессом в этом же сообщении
+      if (!u.is_admin) return answer(q, L('bc_admin_only'), true);
+      const [, , act, aud] = data.split(':');
+      const b = await getBroadcast(db, x);
+      if (!b || !q.message) return answer(q);
+      const put = (sc) => api.editMessageText({ chat_id: chat.id, message_id: q.message.message_id, text: sc.text, parse_mode: 'HTML', reply_markup: sc.reply_markup }).catch(() => {});
+      const pump = async () => {
+        const t0 = Date.now();
+        for (;;) {
+          const n = await pumpBroadcasts(db, api, { limit: 60, budgetMs: 4000 });
+          const cur = await getBroadcast(db, b.id);
+          await put(statusScreen(cur, lang));
+          if (!n || cur.status !== 'sending' || Date.now() - t0 > 16000) break;
+        }
+      };
+      if (act === 'a' && AUDIENCES.includes(aud) && b.status === 'draft') { await answer(q); return put(await confirmScreen(db, b.id, aud, lang)); }
+      if (act === 'p' && b.status === 'draft') { await answer(q); return put(await pickScreen(db, b.id, lang)); }
+      if (act === 'x') {
+        if (b.status === 'draft') await stopBroadcast(db, b.id);
+        await answer(q, L('prompt_cancelled'));
+        return api.deleteMessage({ chat_id: chat.id, message_id: q.message.message_id }).catch(() => {});
+      }
+      if (act === 'go' && AUDIENCES.includes(aud)) {
+        if (b.status !== 'draft') { await answer(q); return put(statusScreen(b, lang)); }
+        if (!(await confirmScreen(db, b.id, aud, lang)).n) return answer(q, L('bc_empty'), true);
+        await answer(q, L('bc_sending'));
+        await put(statusScreen(await startBroadcast(db, b.id, aud, chat.id, q.message.message_id), lang));
+        return pump();
+      }
+      if (act === 'r') { await answer(q); return b.status === 'sending' ? pump() : put(statusScreen(b, lang)); }
+      if (act === 's') { await answer(q, L('bc_stopped')); return put(statusScreen(await stopBroadcast(db, b.id), lang)); }
+      return answer(q);
     } else if (kind === 'tk') {
       // задание: для бота и ссылки первое «Проверить» отмечает открытие, награда — после task_wait_s
       const id = Math.floor(Number(x));

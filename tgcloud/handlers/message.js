@@ -15,6 +15,7 @@ import {
 } from '../lib/botui.js';
 import { showWidget, logBot, askPrompt, takePrompt, clearPrompt } from '../lib/widget.js';
 import { drive, guardLag } from '../lib/driver.js';
+import { createDraft, pickScreen } from '../lib/broadcast.js';
 import { parseAlias } from '../lib/aliases.js';
 import { saveUserSettings } from '../lib/engine3.js';
 import { ADMIN_IDS, BOT_USERNAME, MINI_APP_URL, SITE_URL } from '../lib/config.js';
@@ -125,7 +126,12 @@ async function handle(m) {
   else if (isPrivate && buttonAction(text)) cmd = 'kb:' + buttonAction(text);
   else if (isPrivate && LEGACY[text]) cmd = LEGACY[text];
   // бот ждёт ответ (промокод, поддержка, оплата): обычный текст — это он; кнопка меню или команда запрос снимает
-  if (isPrivate) {
+  // админ ждёт исходник рассылки: подходит любое сообщение (текст, фото, видео…)
+  if (isPrivate && !cmd && await db.get("SELECT 1 AS x FROM bot_prompts WHERE chat_id = :c AND kind = 'broadcast'", { ':c': m.chat.id }).catch(() => null)) {
+    await takePrompt(db, api, m.chat.id);
+    cmd = 'bc_src';
+  }
+  if (isPrivate && cmd !== 'bc_src') {
     if (!cmd && text) {
       const k = await takePrompt(db, api, m.chat.id);
       if (k) { cmd = k === 'promo' ? 'promo' : k === 'pay' ? 'paysupport' : 'report'; args = text; }
@@ -133,7 +139,7 @@ async function handle(m) {
   }
   // команда словом, без «/»: «топ», «t», «ставка 7500», «перевод @alex 5000» (lib/aliases.js)
   if (!cmd && (isPrivate || isGroup)) {
-    const a = parseAlias(text, { group: !isPrivate });
+    const a = parseAlias(text, { group: !isPrivate, admin: true });
     if (a) { cmd = a.cmd; args = a.args; }
   }
   if (cmd === 'bet') args = String(args).replace(/[\s$]/g, '');
@@ -170,6 +176,16 @@ async function handle(m) {
         await show(m, await menuScreen(db, uid, lang), lang);
         break;
       case 'settings': if (isPrivate) await show(m, settingsScreen(lang), lang); break;
+      // рассылка: «broadcast» ответом на сообщение — сразу выбор аудитории, иначе бот попросит прислать сообщение
+      case 'broadcast': case 'bc_src': {
+        if (!isPrivate || !u.is_admin) break;
+        const src = cmd === 'bc_src' ? m : m.reply_to_message;
+        if (!src) { await askPrompt(db, api, m.chat.id, 'broadcast', L('bc_ask'), L('b_cancel')); break; }
+        const id = await createDraft(db, uid, m.chat.id, src.message_id);
+        const p = await pickScreen(db, id, lang);
+        await api.sendMessage({ chat_id: m.chat.id, text: p.text, parse_mode: 'HTML', reply_markup: p.reply_markup, reply_parameters: { message_id: src.message_id, allow_sending_without_reply: true } });
+        break;
+      }
       case 'help': await show(m, helpScreen(lang), lang); break;
       case 'rules': await show(m, rulesScreen(lang), lang); break;
       case 'stats': if (isPrivate) await show(m, await statsScreen(db, uid, lang), lang); break;
