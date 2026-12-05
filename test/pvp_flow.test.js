@@ -9,6 +9,7 @@ import * as P from '../tgcloud/lib/pvp.js';
 import * as U from '../tgcloud/lib/pvp_rules.js';
 import * as R from '../tgcloud/lib/pvp_race.js';
 import * as G from '../tgcloud/lib/engine3.js';
+import * as B from '../tgcloud/lib/botui.js';
 
 let db, clock = 0, seq = 0;
 const NOW = '(SELECT now FROM v_now)';
@@ -94,6 +95,10 @@ test('поиск в приложении: равные рейтинги свод
   const pv = (await G.playerView(db, 3, 2)).pvp;
   assert.deepEqual(pv, { elo: p2.elo, races: 1, wins: p2.wins, level: p2.level });
   assert.deepEqual((await G.playerView(db, 2, 9)).pvp, { elo: 1000, races: 0, wins: 0, level: 0 }, 'кто не играл — 1000');
+  // и в карточке профиля бота, и в статистике
+  assert.ok((await B.profileScreen(db, 2, 'ru')).text.includes(`ELO <b>${p2.elo}</b> · 1 на 1 <b>${p2.wins}/1</b>`));
+  assert.ok((await B.profileScreen(db, 9, 'en')).text.includes('ELO <b>1000</b> · 1v1 <b>0/0</b>'));
+  assert.match((await B.statsScreen(db, 2, 'ru')).text, new RegExp(`ELO <b>${p2.elo}</b>[\\s\\S]*Гонок 1 на 1 <b>1</b>`));
   // с запуском нового PvP кнопка старых вызовов скрыта
   assert.equal((await G.racesView(db, 2)).legacy_open, false);
   await ok();

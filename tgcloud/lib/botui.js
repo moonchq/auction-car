@@ -116,6 +116,7 @@ export async function statsScreen(db, uid, lang) {
   const topWin = await one("SELECT max(current_bid) AS n FROM auctions WHERE leader_id = :u AND status = 'won'");
   const races = await one("SELECT count(*) AS n FROM races WHERE status = 'done' AND (host_id = :u OR guest_id = :u)");
   const raceWins = await one("SELECT count(*) AS n FROM races WHERE status = 'done' AND winner_id = :u");
+  const pvp = await pvpOf(db, uid);
   const upg = await db.get('SELECT count(*) AS n, COALESCE(sum(won), 0) AS w FROM upgrades WHERE user_id = :u', q).catch(() => null) ?? { n: 0, w: 0 };
   const sales = await one("SELECT count(*) AS n FROM market_listings WHERE seller_id = :u AND status = 'sold'");
   const buys = await one("SELECT count(*) AS n FROM market_listings WHERE buyer_id = :u AND status = 'sold'");
@@ -130,7 +131,8 @@ export async function statsScreen(db, uid, lang) {
     garage: [['🚗', L('st_now'), `${p.garage.owned}/${p.garage.capacity}`], ['💰', L('st_value'), money(p.garage.value)],
       ...['mystic', 'mythic', 'epic', 'rare', 'common'].filter((r) => byR[r]).map((r) => [RARITY[r]?.icon ?? '', rarityName(lang, r), byR[r]]),
       ['⭐️', L('st_best'), p.best ? esc(p.best.name) : '—'], ['📥', L('st_got'), u.cars_obtained], ['💸', L('st_sold'), u.cars_sold]],
-    race: [['🏁', L('st_races'), races], ['🥇', L('st_race_wins'), `${raceWins} · ${rate(raceWins, races)}`]],
+    race: [['🏆', L('st_pvp_elo'), pvp.elo], ['🏁', L('st_pvp_races'), pvp.races], ['🥇', L('st_pvp_wins'), `${pvp.wins} · ${rate(pvp.wins, pvp.races)}`],
+      ...(races ? [['🏁', L('st_races'), races], ['🥇', L('st_race_wins'), `${raceWins} · ${rate(raceWins, races)}`]] : [])],
     money: [['🪙', L('st_balance'), money(u.balance)], ['📈', L('st_earned'), money(u.earned_total)], ['🛒', L('st_spent'), money(u.spent_total)],
       ['✨', L('st_upgrades'), `${upg.n} · ${L('st_upg_won')} ${upg.w}`], ['🏪', L('st_market'), `${sales} / ${buys}`]],
     more: [['🏅', L('st_place'), '#' + p.place], ['🤝', L('st_refs'), u.referrals_count], ['📆', L('st_since'), since]],
@@ -151,8 +153,12 @@ export async function groupsScreen(db, lang) {
   return card('groups', lang, 'groups', { list }, [[{ text: tr(lang, 'b_add_group'), url: `https://t.me/${BOT_USERNAME}?startgroup=play`, style: 'primary' }]]);
 }
 
+// рейтинг 1 на 1 — только чтение; кто ещё не играл — стартовые 1000
+const pvpOf = async (db, uid) => (await db.get('SELECT elo, races, wins FROM pvp_profile WHERE user_id = :u', { ':u': uid }).catch(() => null)) ?? { elo: 1000, races: 0, wins: 0 };
+
 export async function profileScreen(db, uid, lang) {
   const p = await profileView(db, uid);
+  const pvp = await pvpOf(db, uid);
   const best = p.best ? tr(lang, 'profile_best', { icon: RARITY[p.best.rarity]?.icon ?? '', name: esc(p.best.name), price: money(p.best.price) }) : '';
   const rows = [];
   if (p.bonus.available) rows.push([{ text: tr(lang, 'b_bonus', { amount: money(p.bonus.amount) }), callback_data: 'bonus', style: 'success' }]);
@@ -160,6 +166,7 @@ export async function profileScreen(db, uid, lang) {
   return card('profile', lang, 'profile', {
     nick: nick(p.user), vip: p.user.is_vip ? ' 👑' : '', balance: money(p.balance), place: p.place,
     owned: p.garage.owned, cap: p.garage.capacity, value: money(p.garage.value), best, wins: p.stats.wins, opened: p.stats.containers_opened,
+    elo: pvp.elo, pvp_races: pvp.races, pvp_wins: pvp.wins,
   }, rows);
 }
 
