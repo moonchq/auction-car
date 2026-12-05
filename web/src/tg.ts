@@ -94,6 +94,7 @@ const MESSAGES: Record<string, string> = {
   TASK_CHECK_FAILED: 'Не получилось проверить — попробуй позже',
   TASK_BOT_NOT_ADMIN: 'Добавь бота админом в этот канал — иначе подписку не проверить',
   BAD_URL: 'Ссылка должна начинаться с https:// или @',
+  BAD_IMAGE: 'Нужна картинка JPEG, PNG или WebP',
   BAD_CHAT: 'Канал — @username или числовой id',
   OWNER_ONLY: 'Только для владельца',
   BAD_INPUT: 'Проверь заполненные поля',

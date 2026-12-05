@@ -34,8 +34,10 @@ async function resizeImage(file: File): Promise<{ mime: string; data: string }> 
 }
 
 export function Admin() {
-  const { pop: onBack } = useApp();
+  const { pop: onBack, me } = useApp();
   const [tab, setTab] = useState('stats');
+  // открыть по адресу #admin может любой, но без прав здесь пусто: все действия проверяет сервер
+  if (!me?.user?.is_admin) return <><AppBar title="Cargoo" back={onBack} /><div className="page"><div className="card center muted">403</div></div></>;
   const tabs = [['stats', 'Обзор'], ['economy', 'Экономика'], ['feedback', 'Отзывы'], ['stars', 'Stars'], ['settings', 'Настройки'], ['cars', 'Машины'], ['containers', 'Контейнеры'], ['users', 'Игроки'], ['promo', 'Промо'], ['tasks', 'Задания'], ['lots', 'Магазин'], ['bp', 'Battle Pass'], ['rooms', 'Комнаты']];
   return (
     <>

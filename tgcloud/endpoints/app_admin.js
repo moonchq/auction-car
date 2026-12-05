@@ -24,6 +24,16 @@ const str = (v, max = 64) => {
   if (!s || s.length > max) throw new GameError('BAD_INPUT');
   return s;
 };
+// первые байты base64 → строка (без atob: в среде платформы его может не быть)
+const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+function b64head(s) {
+  let out = '';
+  for (let i = 0; i + 3 < s.length; i += 4) {
+    const n = (B64.indexOf(s[i]) << 18) | (B64.indexOf(s[i + 1]) << 12) | (B64.indexOf(s[i + 2]) << 6) | B64.indexOf(s[i + 3]);
+    out += String.fromCharCode((n >> 16) & 255, (n >> 8) & 255, n & 255);
+  }
+  return out;
+}
 const opt = (v, f) => (v === null || v === undefined || v === '' ? null : f(v));
 
 async function handler(db, uid, input, extra) {
@@ -180,6 +190,10 @@ async function handler(db, uid, input, extra) {
     const mime = ['image/jpeg', 'image/png', 'image/webp'].includes(input.mime) ? input.mime : null;
     const data = String(input.data ?? '').replace(/^data:[^,]*,/, '');
     if (!kind || !mime || !/^[A-Za-z0-9+/=]+$/.test(data) || data.length > 400_000) throw new GameError('IMAGE_TOO_BIG');
+    // настоящий формат — по первым байтам файла (а не по подписи mime): JPEG, PNG или WebP, иначе отказ
+    const head = data.slice(0, 16);
+    const real = head.startsWith('/9j/') ? 'image/jpeg' : head.startsWith('iVBORw0KGgo') ? 'image/png' : head.startsWith('UklGR') && b64head(head).slice(8, 12) === 'WEBP' ? 'image/webp' : null;
+    if (real !== mime) throw new GameError('BAD_IMAGE');
     await db.run(`INSERT INTO images (kind, ref_id, mime, data, v, updated_at) VALUES (:k, :i, :m, :d, 1, (SELECT now FROM v_now))
       ON CONFLICT (kind, ref_id) DO UPDATE SET mime = excluded.mime, data = excluded.data, v = images.v + 1, file_id = NULL, updated_at = excluded.updated_at`,
       { ':k': kind, ':i': id, ':m': mime, ':d': data });

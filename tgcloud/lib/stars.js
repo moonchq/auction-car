@@ -143,7 +143,9 @@ export async function deliver(db, uid, sp) {
   const stars = Number(sp.total_amount) || 0;
   const p = pl ? await db.get('SELECT * FROM star_products WHERE id = :p', { ':p': pl.product }) : null;
   let kind = p?.kind ?? 'refund', amount = p?.kind === 'money' ? p.money : 0, season = null;
-  if (p && p.kind !== 'money') {
+  // защита от подделки: счёт этого игрока, валюта — звёзды, оплачено не меньше цены товара (иначе — возврат)
+  if (p && (pl.uid !== Number(uid) || (sp.currency && sp.currency !== 'XTR') || stars < p.stars)) kind = 'refund';
+  if (p && kind !== 'refund' && p.kind !== 'money') {
     const b = await bpState(db, uid);
     const why = blocker({ ...p, is_active: 1 }, await getUser(db, uid), b, await ownedCos(db, uid));
     if (why || (SEASONAL.includes(p.kind) && b.se.id !== pl.season)) kind = 'refund';

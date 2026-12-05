@@ -58,11 +58,11 @@ test('премиум Battle Pass за звёзды', async () => {
   assert.ok(inv.payload.endsWith(':' + se.id));
   assert.equal((await S.precheck(db, { invoice_payload: inv.payload, total_amount: 1, currency: 'XTR', from: { id: 2 } })).ok, false); // не та цена
   await assert.rejects(S.invoiceParams(db, 2, 'bpdx'), { code: 'BP_NEED_PREMIUM' }, 'делюкс без премиума нельзя');
-  await pay(2, 'bp', 49, 'b1', se.id);
+  await pay(2, 'bp', 69, 'b1', se.id);
   assert.equal((await G.bpView(db, 2)).premium, true);
   await assert.rejects(S.invoiceParams(db, 2, 'bp'), (e) => e.code === 'BP_ALREADY');
   const before = (await db.get("SELECT count(*) AS n FROM user_cars uc JOIN cars c ON c.id = uc.car_id WHERE uc.user_id = 2 AND c.rarity = 'mythic'")).n;
-  await pay(2, 'bpdx', 49, 'd1', se.id);
+  await pay(2, 'bpdx', 59, 'd1', se.id);
   assert.equal((await db.get("SELECT count(*) AS n FROM user_cars uc JOIN cars c ON c.id = uc.car_id WHERE uc.user_id = 2 AND c.rarity = 'mythic'")).n, before + 1, 'делюкс даёт легендарную');
   let v = await G.bpView(db, 2);
   assert.equal(v.deluxe, true); assert.equal(v.level, 5, 'делюкс: +5 уровней');

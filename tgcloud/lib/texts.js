@@ -66,6 +66,7 @@ export const ERRORS = {
   TASK_CHECK_FAILED: 'Не получилось проверить — попробуй позже',
   TASK_BOT_NOT_ADMIN: 'Добавь бота админом в этот канал — иначе подписку не проверить',
   BAD_URL: 'Ссылка должна начинаться с https:// или @',
+  BAD_IMAGE: 'Нужна картинка JPEG, PNG или WebP',
   BAD_CHAT: 'Канал — @username или числовой id',
 };
 // Числа в текстах ошибок — из текущих настроек игры (единый источник: таблица settings),
@@ -132,6 +133,7 @@ export const ERRORS_EN = {
  "TASK_NOT_SUBSCRIBED": "Subscription not found — subscribe and tap “Check” again",
  "TASK_CHECK_FAILED": "Couldn’t check — try again later",
  "TASK_BOT_NOT_ADMIN": "Add the bot as an admin of this channel — otherwise subscriptions can’t be checked",
+ "BAD_IMAGE": "Use a JPEG, PNG or WebP image",
  "BAD_URL": "The link must start with https:// or @",
  "BAD_CHAT": "Channel — @username or numeric id",
  "AUCTION_OVER": "The container is already closed — wait for the next one",
