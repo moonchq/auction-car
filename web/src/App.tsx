@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Home as HomeIcon, Flag, Gavel, CarFront, UserRound } from 'lucide-react';
 import { call, tg, haptic } from './tg';
+import { initTheme } from './theme';
 import { Toasts } from './components';
 import { Logo } from './Logo';
 import { Home } from './screens/Home';
@@ -63,7 +64,7 @@ export function App() {
   }, []);
   useEffect(() => {
     tg?.ready?.(); tg?.expand?.();
-    try { tg?.setHeaderColor?.('#0b0b0d'); tg?.setBackgroundColor?.('#0b0b0d'); tg?.setBottomBarColor?.('#0b0b0d'); } catch { /* старый клиент */ }
+    initTheme();
     reload();
   }, [reload]);
 

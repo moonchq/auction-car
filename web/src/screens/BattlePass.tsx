@@ -14,6 +14,7 @@ const CAR_R: Record<number, string> = { 1: 'rare', 2: 'epic', 3: 'mythic' };
 function rewardText(r: any) {
   if (r.kind === 'money') return money(r.value);
   if (r.kind === 'container') return `${r.container?.emoji ?? '📦'} ${r.container?.name ? t(r.container.name) : t('Контейнер')}`;
+  if (r.kind === 'xp') return t('+{n} XP', { n: Number(r.value).toLocaleString('ru-RU') });
   if (r.kind === 'skill') return t('Навык +{n}', { n: r.value });
   if (r.kind === 'car') return t('{r} машина', { r: RARITY[CAR_R[r.value]]?.name });
   if (r.kind === 'model') return `🚗 ${r.car?.name ?? t('Машина')}`;
@@ -111,7 +112,7 @@ export function BattlePass() {
 
 // клетка награды на дорожке: иконка, название, состояние (забрать / получено / закрыто)
 function Reward({ r, prem, state, onClaim }: { r: any; prem?: boolean; state: 'got' | 'ready' | 'locked'; onClaim: () => void }) {
-  const icon = r.kind === 'money' ? '💵' : r.kind === 'container' ? (r.container?.emoji ?? '📦') : r.kind === 'skill' ? '⚡' : r.kind === 'car' ? '🚗' : null;
+  const icon = r.kind === 'money' ? '💵' : r.kind === 'container' ? (r.container?.emoji ?? '📦') : r.kind === 'xp' || r.kind === 'skill' ? '⚡' : r.kind === 'car' ? '🚗' : null;
   return (
     <button className={`bp2-cell${prem ? ' prem' : ''} ${state}`} onClick={state === 'ready' ? onClaim : undefined}>
       <span className="bp2-ic">{r.kind === 'model' && r.car ? <CarArt car={r.car} height={34} /> : icon}</span>

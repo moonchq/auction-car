@@ -4,6 +4,7 @@ import { makeDb, setClock } from './db-shim.js';
 import * as E from '../tgcloud/lib/engine.js';
 import * as G from '../tgcloud/lib/engine3.js';
 import * as S from '../tgcloud/lib/stars.js';
+import * as P from '../tgcloud/lib/pvp.js';
 
 let db;
 const bal = async (u) => (await E.getUser(db, u)).balance;
@@ -84,6 +85,16 @@ test('премиум Battle Pass за звёзды', async () => {
   assert.equal((await G.bpView(db, 2)).xp, 15000, 'не выше последнего уровня');
   const car = await G.bpClaim(db, 2, 15, 'premium');
   assert.equal(car.car.rarity, 'epic', 'в пассе легендарных нет');
+  // вместо навыка — опыт гонок 1 на 1 (миграция 83: 5 покупок навыка → 1000 XP)
+  const lv = (await G.bpView(db, 2)).levels.find((l) => l.premium.kind === 'xp');
+  assert.ok(lv, 'в пассе есть награда опытом'); assert.equal(lv.premium.value, 1000);
+  assert.ok(!(await G.bpView(db, 2)).levels.some((l) => l.free.kind === 'skill' || l.premium.kind === 'skill'), 'навыка в пассе больше нет');
+  const sk = (await db.get('SELECT purchases FROM racer_skill WHERE user_id = 2'))?.purchases ?? 0;
+  await G.bpClaim(db, 2, lv.level, 'premium');
+  assert.equal((await db.get('SELECT xp_bp FROM pvp_profile WHERE user_id = 2')).xp_bp, 1000);
+  assert.equal((await db.get('SELECT purchases FROM racer_skill WHERE user_id = 2'))?.purchases ?? 0, sk, 'старый навык не растёт');
+  assert.equal((await P.profile(db, 2)).xp, 1000, 'опыт из пасса входит в общий');
+  await assert.rejects(db.run('UPDATE pvp_profile SET xp_bp = 0 WHERE user_id = 2'), /PVP_BAD/);
   await assert.rejects(G.setLevelReward(db, { season: se.id, level: 15, track: 'premium', kind: 'car', value: 3 }), { code: 'BP_NO_LEGENDARY' });
   await ok();
 });

@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Languages, Volume2, Vibrate, Gavel, Handshake, Flag } from 'lucide-react';
+import { Languages, Volume2, Vibrate, Gavel, Handshake, Flag, SunMoon } from 'lucide-react';
+import { themePref, setThemePref, type ThemePref } from '../theme';
 import { call, errorText, toast } from '../tg';
 import { t, setLang } from '../i18n';
 import { setFx, fx } from '../sound';
@@ -16,6 +17,7 @@ export function SettingsPage() {
   const { me, pop, reload } = useApp();
   const [s, setS] = useState<any>(me.settings ?? { lang: 'ru', sound: 1, haptics: 1, n_auction: 1, n_deals: 1, n_races: 1 });
   const [cred, setCred] = useState(false);
+  const [theme, setTheme] = useState<ThemePref>(themePref());
   const save = async (patch: any) => {
     const next = { ...s, ...patch };
     setS(next); setFx(next);
@@ -28,6 +30,8 @@ export function SettingsPage() {
       <div className="page">
         <Sect>{t('Язык')}</Sect>
         <div className="card"><Li icon={Languages} tone="blue" title={t('Язык интерфейса')} /><Seg value={s.lang} onChange={(v) => save({ lang: v })} options={[['ru', 'Русский'], ['en', 'English']]} /></div>
+        <Sect>{t('Тема')}</Sect>
+        <div className="card"><Li icon={SunMoon} tone="gold" title={t('Цвет интерфейса')} /><Seg value={theme} onChange={(v) => { setTheme(v); setThemePref(v); }} options={[['auto', t('Как в Telegram')], ['light', t('Светлая')], ['dark', t('Тёмная')]]} /></div>
         <Sect>{t('Звук и вибрация')}</Sect>
         <div className="card list">
           <Li icon={Volume2} title={t('Звуки')} sub={t('Ставки, победы, монеты')} right={<Toggle on={!!s.sound} onChange={(v) => save({ sound: v ? 1 : 0 })} />} />

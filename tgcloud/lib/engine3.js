@@ -220,7 +220,7 @@ export async function createSeason(db, adminId, { name, days = 21, price, levels
   return id;
 }
 export async function setLevelReward(db, { season, level, track, kind, value }) {
-  if (!['money', 'container', 'car', 'skill', 'model'].includes(kind)) throw new GameError('BAD_INPUT');
+  if (!['money', 'container', 'car', 'xp', 'model'].includes(kind)) throw new GameError('BAD_INPUT');
   const v = intOf(value, 1, 1e9);
   if (kind === 'car' && ![1, 2, 3].includes(v)) throw new GameError('BAD_INPUT');
   if (kind === 'car' && v === 3) throw new GameError('BP_NO_LEGENDARY');
@@ -301,7 +301,7 @@ export async function playerView(db, viewerId, targetId) {
   const bp = se ? await db.get('SELECT xp, premium FROM bp_progress WHERE user_id = :u AND season = :s', { ':u': u.id, ':s': se.id }) : null;
   const skill = await skillOf(db, u.id);
   // гонки 1 на 1: ELO, победы, навык (без записи — профиль игрока только читается)
-  const pvp = (await db.get('SELECT elo, races, wins, xp_earned + xp_paid + xp_bought AS xp FROM pvp_profile WHERE user_id = :u', { ':u': u.id })) ?? { elo: 1000, races: 0, wins: 0, xp: 0 };
+  const pvp = (await db.get('SELECT elo, races, wins, xp_earned + xp_paid + xp_bought + xp_bp AS xp FROM pvp_profile WHERE user_id = :u', { ':u': u.id })) ?? { elo: 1000, races: 0, wins: 0, xp: 0 };
   const place = (await db.get('SELECT count(*) + 1 AS p FROM users WHERE id > 0 AND balance > :b', { ':b': u.balance })).p;
   const isFriend = !!(await db.get('SELECT 1 AS x FROM friends WHERE user_id = :v AND friend_id = :u', { ':v': viewerId, ':u': u.id }));
   const t = await now(db);

@@ -568,7 +568,7 @@ function Rooms() {
   );
 }
 
-const KINDS: [string, string][] = [['money', 'Деньги'], ['container', 'Контейнер (ID)'], ['skill', 'Навык +N'], ['car', 'Случайная (1 редкая · 2 эпическая)'], ['model', 'Конкретная машина (ID)']];
+const KINDS: [string, string][] = [['money', 'Деньги'], ['container', 'Контейнер (ID)'], ['xp', 'Опыт 1 на 1 (XP)'], ['car', 'Случайная (1 редкая · 2 эпическая)'], ['model', 'Конкретная машина (ID)']];
 function BpSeasons() {
   const [d, setD] = useState<any>(null);
   const [form, setForm] = useState<any>(null);
@@ -580,7 +580,7 @@ function BpSeasons() {
   const daysLeft = cur ? Math.max(0, Math.ceil((cur.ends_at - d.now) / 86400)) : 0;
   const cname = (id: number) => d.containers.find((c: any) => c.id === id)?.name ?? `#${id}`;
   const carName = (id: number) => d.cars.find((c: any) => c.id === id)?.name ?? `#${id}`;
-  const rw = (k: string, v: number) => k === 'money' ? money(v) : k === 'container' ? `📦 ${cname(v)}` : k === 'skill' ? `навык +${v}` : k === 'model' ? `🚗 ${carName(v)}` : `🚗 ${['', 'редкая', 'эпик', 'легенд'][v]}`;
+  const rw = (k: string, v: number) => k === 'money' ? money(v) : k === 'container' ? `📦 ${cname(v)}` : k === 'xp' ? `+${v} XP` : k === 'skill' ? `навык +${v}` : k === 'model' ? `🚗 ${carName(v)}` : `🚗 ${['', 'редкая', 'эпик', 'легенд'][v]}`;
 
   return (
     <>

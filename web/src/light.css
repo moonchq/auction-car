@@ -1,0 +1,46 @@
+/* =====================================================================================
+   Светлая тема: включается, когда у Telegram светлая тема (или выбрана в настройках) — <html data-theme="light">.
+   Меняет палитру; сцены (гонка, открытие контейнера) остаются тёмными — у них свой фон.
+   ===================================================================================== */
+:root[data-theme="light"] {
+  --bg: #f2f3f7;
+  --bg-2: #e9ebf0;
+  --card: #ffffff;
+  --card-2: #f4f5f8;
+  --card-3: #e7e9ee;
+  --line: rgba(15, 20, 35, .08);
+  --text: #111317;
+  --muted: #5f6470;
+  --faint: #9a9ea8;
+  --blue: #1f7ae6;
+  --green: #17a35e;
+  --red: #e5383f;
+  --gold: #c98a00;
+  --common: #7f8796; --rare: #1f7ae6; --epic: #8f4fe6; --mythic: #d39200; --mystic: #e5383f;
+  color-scheme: light;
+}
+/* тёмные сцены: внутри них — тёмная палитра */
+:root[data-theme="light"] :is(.drive, .pr, .unbox:not(.inline), .rm-map, .stage) {
+  --bg: #0b0b0d; --bg-2: #111114; --card: #151518; --card-2: #1d1d21; --card-3: #28282d; --line: rgba(255, 255, 255, .07);
+  --text: #f5f5f7; --muted: #9a9aa3; --faint: #64646c; --gold: #f4b63f; --green: #35c97f; --red: #ff5257; --blue: #5aa2ff;
+  --common: #a5abb6; --rare: #4ea4ff; --epic: #b37bff; --mythic: #f4b63f; --mystic: #ff4d5e;
+  color: var(--text);
+}
+[data-theme="light"] .appbar { background: rgba(242, 243, 247, .88); border-bottom-color: var(--line); }
+[data-theme="light"] .tabbar .in { background: #ffffff; box-shadow: 0 8px 26px rgba(20, 25, 40, .14), inset 0 0 0 1px rgba(15, 20, 35, .06); }
+[data-theme="light"] .tabbar button.on { background: var(--card-3); }
+[data-theme="light"] .card { box-shadow: 0 1px 2px rgba(20, 25, 40, .05); }
+[data-theme="light"] .sheet-bg { background: rgba(10, 12, 20, .38); }
+[data-theme="light"] .toast { box-shadow: 0 10px 30px rgba(20, 25, 40, .18); }
+[data-theme="light"] .car-pic, [data-theme="light"] .style-item .sw { background: #e9ebf0; }
+[data-theme="light"] .room .unbox.inline, [data-theme="light"] .unbox.inline { background: radial-gradient(90% 80% at 50% 50%, #2a2a31, #111114 75%); }
+[data-theme="light"] .bp2-hero { background: linear-gradient(135deg, #ece3fb, var(--card) 70%); }
+[data-theme="light"] .consent { background: radial-gradient(90% 60% at 50% 30%, #ffe2cf, var(--bg) 70%); }
+[data-theme="light"] .logo-mark svg { filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .18)); }
+[data-theme="light"] .pvp-hint { color: #1a5fb4; }
+[data-theme="light"] .misses.warn { color: #b3261e; }
+[data-theme="light"] .tune-cmp, [data-theme="light"] .ev-ic { background: rgba(15, 20, 35, .04); }
+[data-theme="light"] .lane + .lane { border-top-color: rgba(15, 20, 35, .14); }
+[data-theme="light"] .up2-tick { stroke: rgba(15, 20, 35, .14); }
+[data-theme="light"] .track { background: repeating-linear-gradient(90deg, #e6e8ee 0 38px, #dfe2e9 38px 76px); }
+[data-theme="light"] .bp-car { background: rgba(15, 20, 35, .04); }

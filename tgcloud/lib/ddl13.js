@@ -494,3 +494,28 @@ export const MIGRATION_82 = [
      SELECT RAISE(ABORT, 'BAD_INPUT') WHERE NEW.created_at <> ${NOW} OR NEW.status <> 'new' OR NEW.answer IS NOT NULL;
    END`,
 ];
+
+// 83: Battle Pass — награда «Навык» (старый навык гонок с ботами) заменена опытом гонок 1 на 1 (kind 'xp').
+// Опыт из БП — отдельный столбец xp_bp (не уменьшается), входит в общий опыт. Старые награды: 1 покупка навыка = 200 опыта.
+export const BP_XP_PER_SKILL = 200;
+const XP_OF = `CASE NEW.track WHEN 'free' THEN CASE free_kind WHEN 'xp' THEN free_value END ELSE CASE prem_kind WHEN 'xp' THEN prem_value END END`;
+export const MIGRATION_83 = [
+  'ALTER TABLE pvp_profile ADD COLUMN xp_bp INTEGER NOT NULL DEFAULT 0',
+  `CREATE TRIGGER IF NOT EXISTS pvp_profile_xpbp BEFORE UPDATE OF xp_bp ON pvp_profile WHEN NEW.xp_bp < OLD.xp_bp OR NEW.xp_bp IS NULL BEGIN
+     SELECT RAISE(ABORT, 'PVP_BAD');
+   END`,
+  `UPDATE bp_levels SET free_kind = 'xp', free_value = free_value * ${BP_XP_PER_SKILL} WHERE free_kind = 'skill'`,
+  `UPDATE bp_levels SET prem_kind = 'xp', prem_value = prem_value * ${BP_XP_PER_SKILL} WHERE prem_kind = 'skill'`,
+  `CREATE TRIGGER IF NOT EXISTS bp_claim_xp AFTER INSERT ON bp_claims BEGIN
+     INSERT INTO pvp_profile (user_id, created_at, xp_bp)
+       SELECT NEW.user_id, ${NOW}, ${XP_OF} FROM bp_levels WHERE season = NEW.season AND level = NEW.level AND ${XP_OF} > 0
+       ON CONFLICT (user_id) DO UPDATE SET xp_bp = xp_bp + excluded.xp_bp;
+   END`,
+  'DROP TRIGGER IF EXISTS pvp_xp_bi',
+  `CREATE TRIGGER pvp_xp_bi BEFORE INSERT ON pvp_xp_buys BEGIN
+     SELECT RAISE(ABORT, 'PVP_BAD') WHERE NEW.created_at <> ${NOW};
+     SELECT RAISE(ABORT, 'XP_CHANGED') WHERE NEW.total_before IS NOT (SELECT xp_earned + xp_paid + xp_bought + xp_bp FROM pvp_profile WHERE user_id = NEW.user_id);
+     SELECT RAISE(ABORT, 'XP_LIMIT') WHERE NEW.total_before + NEW.amount > ${xpForLevel(SKILL_MAX)};
+     SELECT RAISE(ABORT, 'XP_PRICE') WHERE NEW.price <> (${CUM('NEW.total_before + NEW.amount')} - ${CUM('NEW.total_before')} + 999) / 1000;
+   END`,
+];

@@ -11,5 +11,9 @@ import '@fontsource/inter/cyrillic-700.css';
 import './styles.css';
 import './theme.css';
 import './cosmetics.css';
+import './light.css';
+import { initTheme } from './theme';
+
+initTheme();
 
 createRoot(document.getElementById('root')!).render(<App />);

@@ -22,8 +22,8 @@ const intOf = (v) => { const n = Math.floor(Number(v)); return Number.isSafeInte
 export async function profile(db, uid) {
   await db.run(`INSERT OR IGNORE INTO pvp_profile (user_id, created_at) VALUES (:u, ${NOW})`, { ':u': uid });
   const p = await db.get('SELECT * FROM pvp_profile WHERE user_id = :u', { ':u': uid });
-  // купленный опыт: xp_paid — до миграции 80 (не больше заработанного), xp_bought — после (до 30 уровня)
-  const xp = p.xp_earned + p.xp_paid + (p.xp_bought ?? 0), level = U.levelOf(xp);
+  // купленный опыт: xp_paid — до миграции 80 (не больше заработанного), xp_bought — после (до 30 уровня); xp_bp — награды Battle Pass
+  const xp = p.xp_earned + p.xp_paid + (p.xp_bought ?? 0) + (p.xp_bp ?? 0), level = U.levelOf(xp);
   return { ...p, xp, bought: p.xp_paid + (p.xp_bought ?? 0), level, next: level < U.SKILL_MAX ? U.xpForLevel(level + 1) : null, from: U.xpForLevel(level), buyable: U.xpBuyable(xp) };
 }
 // лучший ELO за 14 суток — из неизменяемого журнала (значения до и после каждой рейтинговой гонки в окне)
