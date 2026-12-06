@@ -34,7 +34,7 @@ async function mk(a, b, { mode = 'free', stake = 0, status = 'picking' } = {}) {
 // машины подставляются по игрокам матча
 async function go(id, opts = {}) {
   const m = await db.get('SELECT a, b, mode FROM pvp_matches WHERE id = :i', { ':i': id });
-  const ranked = opts.ranked ?? (m.mode === 'friend' ? 0 : 1);
+  const ranked = opts.ranked ?? (m.mode === 'free' ? 1 : 0);
   return db.run(
     `UPDATE pvp_matches SET status = 'started', car_a = :ca, car_b = :cb, snap_a = '{}', snap_b = '{}', pts_a = 500, pts_b = 500, best_a = 600, best_b = 600, level_a = 0, level_b = 0, ranked = :r,
        elo_a = (SELECT elo FROM pvp_profile WHERE user_id = a), elo_b = (SELECT elo FROM pvp_profile WHERE user_id = b), started_at = ${NOW}
@@ -108,7 +108,7 @@ test('один игрок — одна активная гонка; после �
   const id = await mk(2, 3);
   await assert.rejects(mk(2, 4), /PVP_BUSY/);
   await assert.rejects(mk(4, 3), /PVP_BUSY/);
-  await assert.rejects(db.run(`INSERT INTO pvp_queue (user_id, mode, stake, started_at, seen_at) VALUES (2, 'free', 0, ${NOW}, ${NOW})`), /PVP_BUSY/);
+  await assert.rejects(db.run(`INSERT INTO pvp_queue (user_id, mode, stake, cls, started_at, seen_at) VALUES (2, 'free', 0, 3, ${NOW}, ${NOW})`), /PVP_BUSY/);
   await assert.rejects(go(id, { carA: CAR[3] }), /PVP_NO_CAR/, 'чужая машина');
   await go(id);
   await assert.rejects(db.run('UPDATE pvp_matches SET car_a = :c WHERE id = :i', { ':c': await give(2), ':i': id }), /PVP_STARTED/);
@@ -201,11 +201,11 @@ test('вызов друга: без рейтинга, без ставки, бе�
 
 test('заморозка ставок по отметке: только ставки, до решения администратора; решение с комментарием и в журнал полей', async () => {
   await flag(2);
-  await assert.rejects(db.run(`INSERT INTO pvp_queue (user_id, mode, stake, started_at, seen_at) VALUES (2, 'stake', 5000, ${NOW}, ${NOW})`), /STAKE_REVIEW/);
+  await assert.rejects(db.run(`INSERT INTO pvp_queue (user_id, mode, stake, cls, started_at, seen_at) VALUES (2, 'stake', 5000, 3, ${NOW}, ${NOW})`), /STAKE_REVIEW/);
   await assert.rejects(mk(3, 2, { mode: 'stake', stake: 5000 }), /STAKE_REVIEW/);
   // гонки без ставки доступны, ELO/деньги/опыт не трогаются
   const f = await mk(2, 3); await go(f); await finish(f, 0);
-  await db.run(`INSERT INTO pvp_queue (user_id, mode, stake, started_at, seen_at) VALUES (2, 'free', 0, ${NOW}, ${NOW})`);
+  await db.run(`INSERT INTO pvp_queue (user_id, mode, stake, cls, started_at, seen_at) VALUES (2, 'free', 0, 3, ${NOW}, ${NOW})`);
   await db.run('DELETE FROM pvp_queue WHERE user_id = 2');
   // автоснятия нет: через 30 дней всё ещё заморожено
   await tick(30 * 86400);

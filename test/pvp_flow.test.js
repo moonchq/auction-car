@@ -195,22 +195,26 @@ test('ставки: равные ступени, банк минус 5% побе
   await ok();
 });
 
-test('лимит пары: после 2 гонок на ставки за 24 ч пару на ставки не сводят, без ставки — сводят; рейтинг — первые 2 гонки', async () => {
+test('лимит пары: после 2 гонок на ставки за 24 ч пару на ставки не сводят, в ELO — сводят; ставки без ELO; рейтинг — первые 2 гонки ELO', async () => {
   for (let i = 0; i < 2; i++) {
     await P.join(db, 2, { mode: 'stake', stake: 5000 }); await P.join(db, 3, { mode: 'stake', stake: 5000 });
-    assert.equal((await race(2, 3)).status, 'done');
+    const ms = await race(2, 3);
+    assert.equal(ms.status, 'done'); assert.equal(ms.ranked, 0, 'ставка не меняет ELO'); assert.equal(ms.d_elo_a, 0);
   }
+  assert.equal((await P.profile(db, 2)).elo, 1000);
   await P.join(db, 2, { mode: 'stake', stake: 5000 }); await P.join(db, 3, { mode: 'stake', stake: 5000 });
   assert.equal(await busyMatch(2), undefined, 'на ставки пара больше не сводится');
   await P.leave(db, 2); await P.leave(db, 3);
   await P.join(db, 2, { mode: 'free' }); await P.join(db, 3, { mode: 'free' });
   const m = await race(2, 3);
-  assert.equal(m.status, 'done'); assert.equal(m.ranked, 0, 'третья гонка пары за сутки — без изменения ELO');
-  assert.equal(m.d_elo_a, 0);
-  // опыт — за первые 3 гонки пары в сутки
+  assert.equal(m.status, 'done'); assert.equal(m.ranked, 1, 'гонки на ставку слоты ELO не тратят');
+  // опыт — за первые 3 гонки пары в сутки (ставки тоже считаются)
   await P.join(db, 2, { mode: 'free' }); await P.join(db, 3, { mode: 'free' });
   const m4 = await race(2, 3);
-  assert.equal(m4.xp_a + m4.xp_b, 0);
+  assert.equal(m4.ranked, 1); assert.equal(m4.xp_a + m4.xp_b, 0);
+  await P.join(db, 2, { mode: 'free' }); await P.join(db, 3, { mode: 'free' });
+  const m5 = await race(2, 3);
+  assert.equal(m5.ranked, 0, 'третья гонка ELO пары за сутки — без изменения ELO'); assert.equal(m5.d_elo_a, 0);
   await tick(86400);
   await P.join(db, 2, { mode: 'stake', stake: 5000 }); await P.join(db, 3, { mode: 'stake', stake: 5000 });
   assert.ok(await meet(2, 3), 'через сутки снова можно');
@@ -225,7 +229,7 @@ test('сбой после старта: матч досчитывается из
   const cars = async (u) => (await P.carsFor(db, u, m0.track, m0.weather))[0];
   const ca = await cars(2), cb = await cars(3);
   await db.run(`UPDATE pvp_matches SET status = 'started', car_a = :ca, car_b = :cb, snap_a = :sa, snap_b = :sb, pts_a = 1, pts_b = 1, best_a = 1, best_b = 1,
-      level_a = 0, level_b = 0, ranked = 1, elo_a = 1000, elo_b = 1000, started_at = ${NOW} WHERE id = :i`,
+      level_a = 0, level_b = 0, ranked = 0, elo_a = 1000, elo_b = 1000, started_at = ${NOW} WHERE id = :i`,
     { ':i': id, ':ca': ca.user_car_id, ':cb': cb.user_car_id, ':sa': JSON.stringify(ca), ':sb': JSON.stringify(cb) });
   const expect = R.simulate({ track: m0.track, weather: m0.weather, seed: m0.seed, a: { car: ca, level: 0 }, b: { car: cb, level: 0 } });
   await tick(5); await P.pvpTick(db);
@@ -332,6 +336,38 @@ test('вызов друга на ставку: ставки заморожены
   await ok();
 });
 
+test('подбор по классу: обычные / редкие и эпические / легендарные и мистические; машина выше класса матча не едет', async () => {
+  const CMN = (await db.get("SELECT id FROM cars WHERE is_active = 1 AND rarity = 'common' AND max_speed IS NOT NULL ORDER BY price LIMIT 1")).id;
+  const LEG = (await db.get("SELECT id FROM cars WHERE is_active = 1 AND rarity IN ('mythic', 'mystic') ORDER BY price LIMIT 1")).id;
+  for (const u of [20, 21, 22]) await E.ensureUser(db, { id: u, username: 'c' + u });
+  const c20 = await give(20, CMN), c21 = await give(21, CMN); await give(22, CMN); await give(22, LEG);
+  assert.equal(await P.garageClass(db, 20), 1); assert.equal(await P.garageClass(db, 22), 3);
+  // новичок с легендаркой (22) не попадает к игроку с обычными машинами (20)
+  await P.join(db, 20, { mode: 'free' }); await P.join(db, 22, { mode: 'free' });
+  for (let k = 0; k < 12; k++) { await tick(10); await P.state(db, 20); await P.state(db, 22); await P.pvpTick(db); }
+  assert.equal(await busyMatch(20), undefined, 'разные классы не сводятся');
+  assert.equal((await P.state(db, 20)).queue.cls, 1);
+  await P.leave(db, 22);
+  await P.join(db, 21, { mode: 'free' });
+  const id = await meet(20, 21);
+  assert.ok(id, 'один класс — сводятся');
+  assert.equal((await match(id)).cls, 1);
+  if ((await match(id)).status === 'confirm') { await P.confirm(db, 20, id); await P.confirm(db, 21, id); }
+  assert.equal((await match(id)).status, 'picking');
+  // во время выбора у 21 появилась легендарка — в этой гонке её нет в списке и выбрать её нельзя
+  const leg21 = await give(21, LEG);
+  const v = await P.matchView(db, 21, id);
+  assert.ok(v.cars.every((c) => c.rarity === 'common'));
+  await assert.rejects(P.pick(db, 21, id, leg21), { code: 'PVP_CLASS' });
+  // и в базе: старт с машиной выше класса отклоняется
+  await assert.rejects(db.run(`UPDATE pvp_matches SET status = 'started', car_a = :a, car_b = :b, snap_a = '{}', snap_b = '{}', pts_a = 1, pts_b = 1, best_a = 1, best_b = 1,
+      level_a = 0, level_b = 0, ranked = 1, elo_a = 1000, elo_b = 1000, started_at = ${NOW} WHERE id = :i`, { ':i': id, ':a': c20, ':b': leg21 }), /PVP_CLASS/);
+  await P.pick(db, 20, id, c20); await P.pick(db, 21, id, c21);
+  const m = await match(id);
+  assert.equal(m.status, 'done'); assert.equal(JSON.parse(m.snap_b).rarity, 'common');
+  await ok();
+});
+
 test('покупка опыта: $1 за единицу, больше заработанного можно, до 30 уровня, деньги сгорают', async () => {
   await P.join(db, 2, { mode: 'free' }); await P.join(db, 3, { mode: 'free' }); await race(2, 3);
   const p = await P.profile(db, 2);
@@ -414,7 +450,7 @@ test('уведомления бота: найден соперник с кноп
   await deliverOutbox(db, api, null, { limit: 10 });
   const done = sent.filter((m) => m.chat_id === 2).pop();
   assert.match(done.text, /1v1|1 на 1/);
-  assert.match(done.text, /ELO/);
+  assert.doesNotMatch(done.text, /ELO/, "ставка — без ELO"); assert.match(done.text, /XP/);
   // поиск без результата за 15 минут
   await P.join(db, 4, { mode: 'free' }); await setElo(4, 1000);
   await tick(U.BACKGROUND_S + 1); await P.pvpTick(db);

@@ -57,9 +57,16 @@ const SNAP = ['user_car_id', 'id', 'code', 'name', 'rarity', 'color', 'body', 'c
   'tireK', 'brakeK', 'aeroAdd', 'massK', 'power0', 'tune'];
 const snap = (c) => Object.fromEntries(SNAP.filter((k) => c[k] !== undefined).map((k) => [k, c[k]]));
 
-// машины для выбора: сила на трассе и в погоде матча, лучшие сверху
-export async function carsFor(db, uid, track, weather) {
-  return (await garage(db, uid)).map((c) => ({ ...snap(c), pts: pts10(c, track, weather) / 10 })).sort((a, b) => b.pts - a.pts);
+// класс игрока для подбора — по самой редкой машине в гараже (1 — обычные, 2 — редкие и эпические, 3 — легендарные и мистические)
+export async function garageClass(db, uid) {
+  const r = await db.get(`SELECT max(${U.CLASS_SQL('c.rarity')}) AS k FROM user_cars uc JOIN cars c ON c.id = uc.car_id WHERE uc.user_id = :u AND uc.status = 'owned'`, { ':u': uid });
+  return r?.k ?? 1;
+}
+const inClass = (cls) => (c) => cls == null || U.classOf(c.rarity) <= cls;
+
+// машины для выбора: только не выше класса матча; сила на трассе и в погоде матча, лучшие сверху
+export async function carsFor(db, uid, track, weather, cls = null) {
+  return (await garage(db, uid)).filter(inClass(cls)).map((c) => ({ ...snap(c), pts: pts10(c, track, weather) / 10 })).sort((a, b) => b.pts - a.pts);
 }
 
 // ---------- очередь
@@ -74,10 +81,11 @@ export async function join(db, uid, { mode, stake = 0 }) {
   if (!(await db.get("SELECT 1 AS x FROM user_cars WHERE user_id = :u AND status = 'owned' LIMIT 1", { ':u': uid }))) throw new GameError('NO_CARS');
   if (mode === 'stake' && (await getUser(db, uid)).balance < s) throw new GameError('INSUFFICIENT_FUNDS');
   const rating = await ratingFor(db, uid, mode);
+  const cls = await garageClass(db, uid);
   // повторный поиск заменяет старую заявку; лимиты пары и ELO от этого не зависят (они в слотах пары)
   await exec(db, 'DELETE FROM pvp_queue WHERE user_id = :u', { ':u': uid });
-  await exec(db, `INSERT INTO pvp_queue (user_id, mode, stake, rating, started_at, seen_at, background) VALUES (:u, :m, :s, :r, ${NOW}, ${NOW}, 0)`,
-    { ':u': uid, ':m': mode, ':s': s, ':r': rating });
+  await exec(db, `INSERT INTO pvp_queue (user_id, mode, stake, rating, cls, started_at, seen_at, background) VALUES (:u, :m, :s, :r, :c, ${NOW}, ${NOW}, 0)`,
+    { ':u': uid, ':m': mode, ':s': s, ':r': rating, ':c': cls });
   await matchQueue(db);
   return state(db, uid);
 }
@@ -106,7 +114,7 @@ export async function matchQueue(db) {
   for (const q of rows) {
     if (used.has(q.user_id)) continue;
     const wq = U.windowAt(t - q.started_at);
-    const cands = rows.filter((v) => v.user_id !== q.user_id && !used.has(v.user_id) && v.mode === q.mode && v.stake === q.stake
+    const cands = rows.filter((v) => v.user_id !== q.user_id && !used.has(v.user_id) && v.mode === q.mode && v.stake === q.stake && v.cls === q.cls
       && t - v.started_at <= U.BACKGROUND_S && Math.abs(v.rating - q.rating) <= Math.max(wq, U.windowAt(t - v.started_at)))
       .sort((x, y) => Math.abs(x.rating - q.rating) - Math.abs(y.rating - q.rating) || x.started_at - y.started_at);
     for (const v of cands) {
@@ -116,7 +124,7 @@ export async function matchQueue(db) {
         const busy = await db.get(`SELECT count(*) AS n FROM pvp_pair_slots WHERE kind = 'stake' AND lo = :lo AND hi = :hi AND started_at > ${NOW} - 86400`, { ':lo': lo, ':hi': hi });
         if (busy.n >= U.STAKE_PAIR_DAY) continue;
       }
-      const id = await createMatch(db, { a: q, b: v, mode: q.mode, stake: q.stake }).catch(async (e) => {
+      const id = await createMatch(db, { a: q, b: v, mode: q.mode, stake: q.stake, cls: q.cls }).catch(async (e) => {
         const ge = toGameError(e);
         // у кого-то не хватило денег или ставки заморожены — его заявка снимается, остальные ищут дальше
         if (ge && ['INSUFFICIENT_FUNDS', 'STAKE_REVIEW'].includes(ge.code)) {
@@ -143,7 +151,7 @@ const FRIEND_PICK_S = 60;
 // вызов друга: без ставки (mode 'friend') или на ставку (mode 'stake', friend = 1) — без ELO и опыта в обоих случаях
 const isFriend = (m) => m.mode === 'friend' || m.friend === 1;
 // новый матч: трасса и погода случайны и сразу видны обоим; кто искал из фона — подтверждает за 60 с
-async function createMatch(db, { a, b, mode, stake, friend = null }) {
+async function createMatch(db, { a, b, mode, stake, friend = null, cls = null }) {
   const track = R.TRACK_IDS[Math.floor(Math.random() * R.TRACK_IDS.length)];
   const weather = R.pickWeather(Math.random());
   const t = await now(db);
@@ -152,12 +160,12 @@ async function createMatch(db, { a, b, mode, stake, friend = null }) {
   const bgA = friend ? 1 : a.background ? 1 : 0, bgB = friend ? 0 : b.background ? 1 : 0;
   const confirm = !friend && (bgA || bgB);
   const r = await exec(db,
-    `INSERT INTO pvp_matches (op_id, a, b, lo, hi, mode, stake, fee_bps, track, weather, seed, status, ok_a, ok_b, bg_a, bg_b, created_at, deadline, friend)
+    `INSERT INTO pvp_matches (op_id, a, b, lo, hi, mode, stake, fee_bps, track, weather, seed, status, ok_a, ok_b, bg_a, bg_b, created_at, deadline, friend, cls)
      VALUES (:op, :a, :b, min(:a, :b), max(:a, :b), :m, :s, CASE WHEN :m = 'stake' THEN (SELECT v FROM settings WHERE k = 'race_pvp_fee_bps') ELSE 0 END,
-       :tr, :w, :seed, :st, :oka, :okb, :bga, :bgb, ${NOW}, ${NOW} + :dl, :fr)`,
+       :tr, :w, :seed, :st, :oka, :okb, :bga, :bgb, ${NOW}, ${NOW} + :dl, :fr, :cls)`,
     { ':op': `pvp:${Math.min(a.user_id, b.user_id)}:${Math.max(a.user_id, b.user_id)}:${t}:${friend ? 'f' + friend : 'q'}:${rnd32()}`, ':a': a.user_id, ':b': b.user_id, ':m': mode, ':s': stake,
       ':tr': track, ':w': weather, ':seed': rnd32(), ':st': confirm ? 'confirm' : 'picking', ':oka': confirm && bgA ? 0 : 1, ':okb': confirm && bgB ? 0 : 1,
-      ':bga': bgA, ':bgb': bgB, ':dl': confirm ? U.CONFIRM_S : friend ? FRIEND_PICK_S : U.PICK_S, ':fr': friend && mode === 'stake' ? 1 : 0 });
+      ':bga': bgA, ':bgb': bgB, ':dl': confirm ? U.CONFIRM_S : friend ? FRIEND_PICK_S : U.PICK_S, ':fr': friend && mode === 'stake' ? 1 : 0, ':cls': friend ? null : cls });
   const id = r.lastInsertRowid;
   for (const [u, bg] of [[a.user_id, bgA], [b.user_id, bgB]]) {
     if (bg) await db.run(`INSERT INTO outbox (chat_id, kind, ref, created_at) VALUES (:u, 'pvp_found', :m, ${NOW})`, { ':u': u, ':m': id });
@@ -204,8 +212,8 @@ async function cancel(db, m, reason, missed = []) {
     for (const u of [m.a, m.b]) {
       if (missed.includes(u)) continue;
       try {
-        await db.run(`INSERT OR IGNORE INTO pvp_queue (user_id, mode, stake, rating, started_at, seen_at, background) VALUES (:u, :m, :s, :r, ${NOW}, ${NOW} - 3600, 1)`,
-          { ':u': u, ':m': m.mode, ':s': m.stake, ':r': await ratingFor(db, u, m.mode) });
+        await db.run(`INSERT OR IGNORE INTO pvp_queue (user_id, mode, stake, rating, cls, started_at, seen_at, background) VALUES (:u, :m, :s, :r, :c, ${NOW}, ${NOW} - 3600, 1)`,
+          { ':u': u, ':m': m.mode, ':s': m.stake, ':r': await ratingFor(db, u, m.mode), ':c': await garageClass(db, u) });
       } catch { /* ставки заморожены или занят — не возвращаем в поиск */ }
     }
   }
@@ -219,7 +227,9 @@ export async function pick(db, uid, id, userCarId) {
   const m = await myMatch(db, uid, id);
   if (m.status !== 'picking') throw new GameError('PVP_NOT_PICKING');
   const uc = intOf(userCarId);
-  if (!(await db.get("SELECT 1 AS x FROM user_cars WHERE id = :c AND user_id = :u AND status = 'owned'", { ':c': uc, ':u': uid }))) throw new GameError('CAR_NOT_FOUND');
+  const car = await db.get("SELECT c.rarity FROM user_cars u JOIN cars c ON c.id = u.car_id WHERE u.id = :c AND u.user_id = :u AND u.status = 'owned'", { ':c': uc, ':u': uid });
+  if (!car) throw new GameError('CAR_NOT_FOUND');
+  if (m.cls != null && U.classOf(car.rarity) > m.cls) throw new GameError('PVP_CLASS');
   const s = sideOf(m, uid) === 0 ? 'a' : 'b';
   await exec(db, `UPDATE pvp_matches SET car_${s} = :c WHERE id = :i AND status = 'picking'`, { ':c': uc, ':i': m.id });
   const m2 = await getMatch(db, m.id);
@@ -227,11 +237,12 @@ export async function pick(db, uid, id, userCarId) {
   return matchView(db, uid, m.id);
 }
 
-// старт: невыбранная (или уже проданная) машина заменяется лучшей под трассу и погоду; фиксируются машины, сила, навык, ELO
+// старт: невыбранная (или уже проданная) машина заменяется лучшей под трассу и погоду (не выше класса матча);
+// фиксируются машины, сила, навык, ELO
 async function startMatch(db, m) {
   const sides = [];
   for (const [u, chosen] of [[m.a, m.car_a], [m.b, m.car_b]]) {
-    const g = (await garage(db, u)).map((c) => ({ c, p: pts10(c, m.track, m.weather) }));
+    const g = (await garage(db, u)).filter(inClass(m.cls)).map((c) => ({ c, p: pts10(c, m.track, m.weather) }));
     if (!g.length) { await cancel(db, m, 'no_car'); return null; }
     const best = g.reduce((x, y) => (y.p > x.p ? y : x));
     const pick = g.find((x) => x.c.user_car_id === chosen) ?? best;
@@ -246,13 +257,14 @@ async function startMatch(db, m) {
     { ':i': m.id, ':a': m.a, ':b': m.b, ':ca': A.car.user_car_id, ':cb': B.car.user_car_id, ':sa': JSON.stringify(snap(A.car)), ':sb': JSON.stringify(snap(B.car)),
       ':pa': A.pts, ':pb': B.pts, ':ba': A.best, ':bb': B.best, ':bca': A.bestCar, ':bcb': B.bestCar, ':la': A.level, ':lb': B.level, ':r': ranked });
   try {
-    try { await run(isFriend(m) ? 0 : 1); } catch (e) {
+    // ELO меняет только режим ELO (поиск онлайн без ставки); ставки и вызовы друзей — без ELO (миграция 81)
+    try { await run(isFriend(m) || m.mode === 'stake' ? 0 : 1); } catch (e) {
       // рейтинг меняют только первые 2 рейтинговые гонки пары за 24 ч — дальше гонка идёт без изменения ELO
       if (e.code === 'PVP_RANKED_LIMIT') await run(0); else throw e;
     }
   } catch (e) {
     const code = e.code ?? toGameError(e)?.code;
-    if (['PAIR_STAKE_LIMIT', 'STAKE_REVIEW', 'PVP_NO_CAR'].includes(code)) { await cancel(db, m, code.toLowerCase()); return null; }
+    if (['PAIR_STAKE_LIMIT', 'STAKE_REVIEW', 'PVP_NO_CAR', 'PVP_CLASS'].includes(code)) { await cancel(db, m, code.toLowerCase()); return null; }
     throw e;
   }
   return finishMatch(db, await getMatch(db, m.id));
@@ -514,14 +526,14 @@ export async function matchView(db, uid, id) {
   const side = sideOf(m, uid), me = side === 0 ? 'a' : 'b', op = side === 0 ? 'b' : 'a';
   const t = await now(db);
   const out = {
-    id: m.id, mode: m.mode, friend: isFriend(m), stake: m.stake, fee_bps: m.fee_bps, track: m.track, weather: m.weather, status: m.status, side,
+    id: m.id, mode: m.mode, friend: isFriend(m), cls: m.cls, stake: m.stake, fee_bps: m.fee_bps, track: m.track, weather: m.weather, status: m.status, side,
     sectors: R.TRACKS[m.track].sec, // участки трассы [тип, длина м] — для проигрывания гонки на карте
     deadline_in: ['confirm', 'picking'].includes(m.status) ? Math.max(0, m.deadline - t) : null,
     confirmed: { me: !!m[`ok_${me}`], opponent: !!m[`ok_${op}`] },
     opponent: await userBrief(db, m[op]), my_car: m[`car_${me}`], opponent_picked: m.status === 'picking' ? !!m[`car_${op}`] : null,
     cancel_reason: m.cancel_reason,
   };
-  if (m.status === 'picking') out.cars = await carsFor(db, uid, m.track, m.weather);
+  if (m.status === 'picking') out.cars = await carsFor(db, uid, m.track, m.weather, m.cls);
   if (m.status === 'done') {
     const res = raceOf(m);
     const pot = m.stake ? Math.floor((m.stake * 2 * (10000 - m.fee_bps)) / 10000) : 0;
@@ -550,8 +562,9 @@ export async function state(db, uid) {
     profile: { elo: p.elo, ranked: p.ranked, races: p.races, wins: p.wins, level: p.level, xp: p.xp, xp_earned: p.xp_earned, xp_paid: p.bought,
       level_from: p.from, level_next: p.next, buyable: p.buyable, max_level: U.SKILL_MAX },
     stake_rating: U.stakeRating(p.elo, peak),
+    cls: await garageClass(db, uid),
     stakes: U.STAKE_TIERS,
-    queue: q ? { mode: q.mode, stake: q.stake, rating: q.rating, wait_s: t - q.started_at, window: U.windowAt(t - q.started_at), background: !!q.background,
+    queue: q ? { mode: q.mode, stake: q.stake, rating: q.rating, cls: q.cls, wait_s: t - q.started_at, window: U.windowAt(t - q.started_at), background: !!q.background,
       active_left_s: Math.max(0, U.ACTIVE_SEARCH_S - (t - q.started_at)), left_s: Math.max(0, U.BACKGROUND_S - (t - q.started_at)) } : null,
     match: busy ? await matchView(db, uid, busy.match_id) : null,
     last_match_id: last?.id ?? null,

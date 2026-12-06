@@ -42,6 +42,10 @@ export const ACTIVE_SEARCH_S = 120, BACKGROUND_S = 900, CONFIRM_S = 60, PICK_S =
 // рейтинг подбора на ставки: max(ELO, лучший ELO за 14 суток − 50); только режим со ставкой
 export const PEAK_WINDOW_S = 14 * 86400, PEAK_MARGIN = 50;
 export const stakeRating = (elo, peak14) => Math.max(elo, (peak14 ?? elo) - PEAK_MARGIN);
+// класс подбора (миграция 81): соперник онлайн — только из своего класса; класс — по самой редкой машине в гараже,
+// в гонке участвуют машины не выше класса матча. 1 — обычные, 2 — редкие и эпические, 3 — легендарные и мистические
+export const classOf = (rarity) => (rarity === 'common' ? 1 : rarity === 'rare' || rarity === 'epic' ? 2 : 3);
+export const CLASS_SQL = (r) => `CASE ${r} WHEN 'common' THEN 1 WHEN 'rare' THEN 2 WHEN 'epic' THEN 2 ELSE 3 END`;
 export const STAKE_PAIR_DAY = 2; // не больше 2 начавшихся гонок на ставки одной пары за скользящие 24 ч
 // ставки — фиксированные ступени (равные ставки: соперник подбирается с той же ступенью); те же — в вызове друга
 export const STAKE_TIERS = [5000, 20000, 50000, 100000];

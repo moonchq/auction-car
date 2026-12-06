@@ -13,6 +13,9 @@ import { t } from '../i18n';
 
 const api = (action: string, input: Record<string, unknown> = {}) => call('app_pvp', { action, ...input });
 const mmss = (s: number) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
+// класс подбора: по самой редкой машине в гараже; соперник онлайн — только из своего класса
+const CLASS_NAME: Record<number, string> = { 1: 'обычные машины', 2: 'редкие и эпические', 3: 'легендарные и мистические' };
+const className = (k: number) => t(CLASS_NAME[k] ?? CLASS_NAME[1]);
 const sign = (n: number) => (n > 0 ? '+' : n < 0 ? '−' : '±') + Math.abs(n);
 
 // таймер от значения сервера: сколько осталось сейчас
@@ -116,11 +119,12 @@ export function Pvp() {
             {mode === 'stake' && (
               <>
                 <div className="pvp-stakes">{s.stakes.map((v: number) => <button key={v} className={`chip${stake === v ? ' on' : ''}`} disabled={v > me.balance} onClick={() => setStake(v)}>{money(v)}</button>)}</div>
-                <div className="xs muted">{t('Ставки равные. Победитель забирает банк минус {n}%. Сошли оба — ставки возвращаются. Соперник — онлайн или друг.', { n: 5 })}</div>
+                <div className="xs muted">{t('Ставки равные, ELO не меняется. Победитель забирает банк минус {n}%. Сошли оба — ставки возвращаются. Соперник — онлайн или друг.', { n: 5 })}</div>
                 {stakeHint && <div className="xs pvp-hint">{t('Для подбора соперника на ставку используется рейтинг {r} — он может быть выше вашего ELO ({e}) после недавнего снижения.', { r: s.stake_rating, e: p.elo })}</div>}
               </>
             )}
             {mode === 'free' && <div className="xs muted">{t('ELO: соперник онлайн по рейтингу, меняется ELO, начисляется опыт навыка. С друзьями — только на ставку.')}</div>}
+            <div className="xs pvp-hint">{t('Ваш класс: {c}. Соперник онлайн — из того же класса, в гонке участвуют машины не выше класса.', { c: className(s.cls) })}</div>
             {s.locked_s > 0
               ? <div className="sm muted center"><Clock size={14} /> {t('Поиск на паузе ещё {t}: три найденных соперника подряд не были подтверждены', { t: mmss(s.locked_s) })}</div>
               : <button className="btn go xl w" disabled={busy || (mode === 'stake' && (review || stake > me.balance))}
@@ -153,7 +157,7 @@ export function Pvp() {
       )}
 
       <div className="xs faint pvp-rules">
-        {t('Соперник онлайн подбирается по ELO. Трасса и погода объявляются после подбора, на выбор машины 20 секунд — иначе поедет лучшая под эти условия. Гонку считает сервер: решают характеристики, тюнинг и навык, по ходу бывают события. Рейтинг меняют первые 2 гонки с одним соперником за сутки. С другом — только на ставку, без ELO и опыта. История — во вкладке «История».')}
+        {t('Соперник онлайн подбирается по ELO. Трасса и погода объявляются после подбора, на выбор машины 20 секунд — иначе поедет лучшая под эти условия. Гонку считает сервер: решают характеристики, тюнинг и навык, по ходу бывают события. Рейтинг меняют только гонки ELO — первые 2 с одним соперником за сутки. На ставку ELO не меняется; с другом — только на ставку, без опыта. История — во вкладке «История».')}
       </div>
 
       <Sheet open={skill} onClose={() => setSkill(false)} title={t('Навык гонщика')}>{skill && <SkillSheet p={p} reload={load} />}</Sheet>
@@ -168,7 +172,7 @@ export function Pvp() {
 const dur = (s: number) => (s < 3600 ? t('{n} мин', { n: Math.max(1, Math.floor(s / 60)) }) : s < 172800 ? t('{n} ч', { n: Math.floor(s / 3600) }) : t('{n} дн', { n: Math.floor(s / 86400) }));
 const cancelText = (r: string) => ({
   not_confirmed: t('Гонка отменена: соперник не подтвердил'), declined: t('Гонка отменена: соперник отказался'), no_car: t('Гонка отменена: у игрока нет машин'),
-  pair_stake_limit: t('Гонка отменена: с этим соперником сегодня уже было 2 гонки на ставку'), stake_review: t('Гонка отменена: ставки временно недоступны'),
+  pair_stake_limit: t('Гонка отменена: с этим соперником сегодня уже было 2 гонки на ставку'), pvp_class: t('Гонка отменена: нет машины класса гонки'), stake_review: t('Гонка отменена: ставки временно недоступны'),
 } as Record<string, string>)[r] ?? t('Гонка отменена');
 
 function Searching({ q, busy, onCancel }: { q: any; busy: boolean; onCancel: () => void }) {
@@ -179,7 +183,7 @@ function Searching({ q, busy, onCancel }: { q: any; busy: boolean; onCancel: () 
       <div className="pvp-radar"><Search size={26} /></div>
       <b className="h3">{q.background ? t('Ищем соперника в фоне') : t('Ищем соперника…')}</b>
       <div className="num h2">{mmss(wait)}</div>
-      <div className="xs muted">{q.mode === 'stake' ? t('Ставка {m} · рейтинг подбора {r} · окно ±{w}', { m: money(q.stake), r: q.rating, w: q.window }) : t('ELO {r} · окно ±{w}', { r: q.rating, w: q.window })}</div>
+      <div className="xs muted">{q.mode === 'stake' ? t('Ставка {m} · рейтинг подбора {r} · окно ±{w}', { m: money(q.stake), r: q.rating, w: q.window }) : t('ELO {r} · окно ±{w}', { r: q.rating, w: q.window })}{q.cls ? ' · ' + className(q.cls) : ''}</div>
       {q.background && <div className="xs muted">{t('Можно закрыть игру — бот напишет, когда соперник найдётся (ещё {t}).', { t: mmss(left ?? 0) })}</div>}
       <button className="btn ghost w" disabled={busy} onClick={onCancel}><X size={16} /> {t('Отменить поиск')}</button>
     </div>
@@ -230,7 +234,7 @@ function MatchCard({ m, busy, act }: { m: any; busy: boolean; act: (fn: () => Pr
         <div className="row between"><b className="h3">{t('Выберите машину')}</b><span className={`num pvp-timer${(left ?? 0) <= 5 ? ' hot' : ''}`}><Clock size={14} /> {Math.ceil(left ?? 0)}</span></div>
         <Opponent u={m.opponent} />
         <Conditions m={m} />
-        <div className="xs muted">{m.opponent_picked ? t('Соперник уже выбрал машину.') : t('Соперник выбирает машину.')} {t('Не успеете — поедет лучшая под эту трассу и погоду (первая в списке).')}</div>
+        <div className="xs muted">{m.opponent_picked ? t('Соперник уже выбрал машину.') : t('Соперник выбирает машину.')} {t('Не успеете — поедет лучшая под эту трассу и погоду (первая в списке).')}{m.cls ? ' ' + t('Класс гонки: {c}.', { c: className(m.cls) }) : ''}</div>
         <div className="pvp-cars">
           {(m.cars ?? []).slice(0, 40).map((c: any, i: number) => (
             <button key={c.user_car_id} className={`pvp-car press r-${c.rarity}${m.my_car === c.user_car_id ? ' on' : ''}`} disabled={busy}

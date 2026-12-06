@@ -9,7 +9,7 @@
 // слотов два — поэтому начавшихся гонок пары за любые 24 ч не больше двух (kind 'stake' — ставки, kind 'elo' — рейтинг).
 // Отменённые до старта матчи слот не занимают.
 import { NOW, S, post } from './sql.js';
-import { xpForLevel, xpUnitMilli, xpCumMilli, SKILL_MAX, STAKE_TIERS, XP_UNIT_MILLI } from './pvp_rules.js';
+import { xpForLevel, xpUnitMilli, xpCumMilli, SKILL_MAX, STAKE_TIERS, XP_UNIT_MILLI, CLASS_SQL } from './pvp_rules.js';
 import { starPay10 } from './ddl6.js';
 
 const IMMUTABLE = (t) => [
@@ -451,4 +451,33 @@ export const MIGRATION_80 = [
     .replace("SELECT 'bpdx:' || NEW.season || ':' || NEW.user_id,",
       "SELECT 'bpdx:' || NEW.season || ':' || NEW.user_id || COALESCE((SELECT CASE WHEN deluxe > 0 THEN ':' || (deluxe + 1) END FROM bp_progress WHERE user_id = NEW.user_id AND season = NEW.season), ''),")
     .replace('UPDATE bp_progress SET deluxe = 1,', 'UPDATE bp_progress SET deluxe = deluxe + 1,'),
+];
+
+// 81: подбор по классу машин (обычные / редкие и эпические / легендарные и мистические) — заявка и матч помнят класс,
+// машина выше класса матча на старт не допускается (триггер). Гонки на ставку больше не меняют ELO — только режим ELO.
+const CAR_CLS = (car) => `(SELECT ${CLASS_SQL('c.rarity')} FROM user_cars uc JOIN cars c ON c.id = uc.car_id WHERE uc.id = ${car})`;
+export const MIGRATION_81 = [
+  'ALTER TABLE pvp_queue ADD COLUMN cls INTEGER NOT NULL DEFAULT 0',
+  'ALTER TABLE pvp_matches ADD COLUMN cls INTEGER',
+  // заявки в поиске: класс — по самой редкой машине в гараже
+  `UPDATE pvp_queue SET cls = COALESCE((SELECT max(${CLASS_SQL('c.rarity')}) FROM user_cars uc JOIN cars c ON c.id = uc.car_id
+     WHERE uc.user_id = pvp_queue.user_id AND uc.status = 'owned'), 1)`,
+  `CREATE TRIGGER IF NOT EXISTS pvp_queue_cls_bi BEFORE INSERT ON pvp_queue BEGIN
+     SELECT RAISE(ABORT, 'BAD_INPUT') WHERE NEW.cls NOT IN (1, 2, 3);
+   END`,
+  `CREATE TRIGGER IF NOT EXISTS pvp_m_cls_bi BEFORE INSERT ON pvp_matches BEGIN
+     SELECT RAISE(ABORT, 'PVP_BAD') WHERE NEW.cls IS NOT NULL AND NEW.cls NOT IN (1, 2, 3);
+   END`,
+  `CREATE TRIGGER IF NOT EXISTS pvp_m_cls_bu BEFORE UPDATE OF cls ON pvp_matches WHEN NEW.cls IS NOT OLD.cls BEGIN
+     SELECT RAISE(ABORT, 'PVP_FIXED');
+   END`,
+  `CREATE TRIGGER IF NOT EXISTS pvp_m_cls_start BEFORE UPDATE OF status ON pvp_matches
+     WHEN OLD.status = 'picking' AND NEW.status = 'started' AND NEW.cls IS NOT NULL BEGIN
+     SELECT RAISE(ABORT, 'PVP_CLASS') WHERE ${CAR_CLS('NEW.car_a')} > NEW.cls OR ${CAR_CLS('NEW.car_b')} > NEW.cls;
+   END`,
+  // ставки — без ELO
+  `CREATE TRIGGER IF NOT EXISTS pvp_m_stake_unranked BEFORE UPDATE OF status ON pvp_matches
+     WHEN OLD.status = 'picking' AND NEW.status = 'started' AND NEW.mode = 'stake' AND NEW.ranked <> 0 BEGIN
+     SELECT RAISE(ABORT, 'PVP_BAD');
+   END`,
 ];
