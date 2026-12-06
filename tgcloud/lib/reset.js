@@ -17,7 +17,7 @@ export const PLAYER_TABLES = [
   'market_listings', 'outbox', 'promo_uses', 'racer_skill', 'races', 'referrals', 'room_members', 'room_msgs', 'rooms',
   'sale_offers', 'shop_purchases', 'skill_buys', 'transfers', 'tuning_buys', 'upgrades', 'user_containers', 'user_cosmetics',
   'vip_grants', 'task_claims', 'task_opens', 'ledger',
-  'pvp_profile', 'pvp_queue', 'pvp_matches', 'pvp_busy', 'pvp_pair_slots', 'pvp_elo_log', 'pvp_challenges', 'pvp_flags', 'pvp_flag_races', 'pvp_xp_buys',
+  'pvp_profile', 'pvp_queue', 'pvp_matches', 'pvp_busy', 'pvp_pair_slots10', 'pvp_elo_log', 'pvp_challenges', 'pvp_flags', 'pvp_flag_races', 'pvp_xp_buys',
 ];
 // таблицы, где остаётся часть строк (машины из keep) или строки сбрасываются (users)
 const PARTIAL = ['user_cars', 'car_tuning', 'users'];

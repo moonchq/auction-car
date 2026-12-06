@@ -6,6 +6,7 @@
 // платформе нет, поэтому всё это происходит при каждом обращении к боту или Mini App:
 // sync() «догоняет» время, обновляет устаревшие сообщения и отправляет уведомления.
 import { pvpTick } from './pvp.js';
+import { potFor } from './pvp_rules.js';
 import { COPIES, NOW } from './sql.js';
 import { pumpBroadcasts } from './broadcast.js';
 import { tick, sellRate } from './engine.js';
@@ -321,7 +322,7 @@ async function sendPvp(db, o, L, send) {
     const me = side ? 'b' : 'a';
     const res = m.winner === -1 ? L('n_pvp_draw') : m.winner === side ? L('n_pvp_won') : L('n_pvp_lost');
     const d = m[`d_elo_${me}`], xp = m[`xp_${me}`];
-    const pot = m.stake ? Math.floor((m.stake * 2 * (10000 - m.fee_bps)) / 10000) : 0;
+    const pot = potFor(m, side);
     return send(L('n_pvp_done', { nick: who, track, res,
       elo: m.ranked ? L('n_pvp_elo', { d: (d > 0 ? '+' : '') + d }) : '', xp: xp ? L('n_pvp_xp', { n: xp }) : '',
       money: m.stake && m.winner === side ? L('n_pvp_money', { m: money(pot) }) : '' }), { reply_markup: { inline_keyboard: [[app]] } });

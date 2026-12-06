@@ -121,8 +121,12 @@ export async function matchQueue(db) {
       const lo = Math.min(q.user_id, v.user_id), hi = Math.max(q.user_id, v.user_id);
       // лимит пары на ставки исчерпан — эту пару не сводим (старт всё равно не прошёл бы)
       if (q.mode === 'stake') {
-        const busy = await db.get(`SELECT count(*) AS n FROM pvp_pair_slots WHERE kind = 'stake' AND lo = :lo AND hi = :hi AND started_at > ${NOW} - 86400`, { ':lo': lo, ':hi': hi });
+        const busy = await db.get(`SELECT count(*) AS n FROM pvp_pair_slots10 WHERE kind = 'stake' AND lo = :lo AND hi = :hi AND started_at > ${NOW} - 86400`, { ':lo': lo, ':hi': hi });
         if (busy.n >= U.STAKE_PAIR_DAY) continue;
+      } else {
+        // ELO: с одним соперником — до 10 гонок за сутки
+        const n = await db.get(`SELECT count(*) AS n FROM pvp_matches WHERE lo = :lo AND hi = :hi AND mode = 'free' AND started_at > ${NOW} - 86400`, { ':lo': lo, ':hi': hi });
+        if (n.n >= U.ELO_PAIR_DAY) continue;
       }
       const id = await createMatch(db, { a: q, b: v, mode: q.mode, stake: q.stake, cls: q.cls }).catch(async (e) => {
         const ge = toGameError(e);
@@ -160,8 +164,9 @@ async function createMatch(db, { a, b, mode, stake, friend = null, cls = null })
   const bgA = friend ? 1 : a.background ? 1 : 0, bgB = friend ? 0 : b.background ? 1 : 0;
   const confirm = !friend && (bgA || bgB);
   const r = await exec(db,
-    `INSERT INTO pvp_matches (op_id, a, b, lo, hi, mode, stake, fee_bps, track, weather, seed, status, ok_a, ok_b, bg_a, bg_b, created_at, deadline, friend, cls)
+    `INSERT INTO pvp_matches (op_id, a, b, lo, hi, mode, stake, fee_bps, fee_a, fee_b, track, weather, seed, status, ok_a, ok_b, bg_a, bg_b, created_at, deadline, friend, cls)
      VALUES (:op, :a, :b, min(:a, :b), max(:a, :b), :m, :s, CASE WHEN :m = 'stake' THEN (SELECT v FROM settings WHERE k = 'race_pvp_fee_bps') ELSE 0 END,
+       CASE WHEN :m = 'stake' THEN (SELECT v FROM settings WHERE k = CASE WHEN (SELECT is_vip FROM users WHERE id = :a) = 1 THEN 'pvp_fee_vip_bps' ELSE 'pvp_fee_bps' END) END, CASE WHEN :m = 'stake' THEN (SELECT v FROM settings WHERE k = CASE WHEN (SELECT is_vip FROM users WHERE id = :b) = 1 THEN 'pvp_fee_vip_bps' ELSE 'pvp_fee_bps' END) END,
        :tr, :w, :seed, :st, :oka, :okb, :bga, :bgb, ${NOW}, ${NOW} + :dl, :fr, :cls)`,
     { ':op': `pvp:${Math.min(a.user_id, b.user_id)}:${Math.max(a.user_id, b.user_id)}:${t}:${friend ? 'f' + friend : 'q'}:${rnd32()}`, ':a': a.user_id, ':b': b.user_id, ':m': mode, ':s': stake,
       ':tr': track, ':w': weather, ':seed': rnd32(), ':st': confirm ? 'confirm' : 'picking', ':oka': confirm && bgA ? 0 : 1, ':okb': confirm && bgB ? 0 : 1,
@@ -259,7 +264,7 @@ async function startMatch(db, m) {
   try {
     // ELO меняет только режим ELO (поиск онлайн без ставки); ставки и вызовы друзей — без ELO (миграция 81)
     try { await run(isFriend(m) || m.mode === 'stake' ? 0 : 1); } catch (e) {
-      // рейтинг меняют только первые 2 рейтинговые гонки пары за 24 ч — дальше гонка идёт без изменения ELO
+      // рейтинг меняют только первые 10 рейтинговых гонок пары за 24 ч — дальше гонка идёт без изменения ELO
       if (e.code === 'PVP_RANKED_LIMIT') await run(0); else throw e;
     }
   } catch (e) {
@@ -280,7 +285,7 @@ async function finishMatch(db, m) {
   const dB = m.ranked ? U.eloDelta(m.elo_b, m.elo_a, 1 - s, pb.ranked) : 0;
   const xpOf = async (u, side) => {
     if (isFriend(m)) return 0;
-    // опыт — за первые 40 гонок в сутки и первые 3 гонки с одним соперником за сутки
+    // опыт — за первые 40 гонок в сутки и первые 10 гонок с одним соперником за сутки
     const day = await db.get(`SELECT count(*) AS n FROM pvp_matches WHERE (a = :u OR b = :u) AND status = 'done' AND mode <> 'friend' AND friend = 0 AND finished_at > ${NOW} - 86400`, { ':u': u });
     const pair = await db.get(`SELECT count(*) AS n FROM pvp_matches WHERE lo = :lo AND hi = :hi AND status = 'done' AND mode <> 'friend' AND friend = 0 AND finished_at > ${NOW} - 86400`, { ':lo': m.lo, ':hi': m.hi });
     if (day.n >= U.XP.dailyRaces || pair.n >= U.XP.pairRaces) return 0;
@@ -321,7 +326,7 @@ export async function pvpTick(db, { limit = 10 } = {}) {
 
 // лимит пары на ставки (2 начавшиеся гонки за 24 ч) — проверка заранее, чтобы не создавать матч, который отменится на старте
 async function pairStakeFull(db, x, y) {
-  const r = await db.get(`SELECT count(*) AS n FROM pvp_pair_slots WHERE kind = 'stake' AND lo = :lo AND hi = :hi AND started_at > ${NOW} - 86400`,
+  const r = await db.get(`SELECT count(*) AS n FROM pvp_pair_slots10 WHERE kind = 'stake' AND lo = :lo AND hi = :hi AND started_at > ${NOW} - 86400`,
     { ':lo': Math.min(x, y), ':hi': Math.max(x, y) });
   return r.n >= U.STAKE_PAIR_DAY;
 }
@@ -461,8 +466,7 @@ async function checkPair(db, m) {
   const wl = winsOf(m.lo), wh = winsOf(m.hi);
   const [winner, loser, w] = wl >= wh ? [m.lo, m.hi, wl] : [m.hi, m.lo, wh];
   if (w / rows.length < F.share) return null;
-  const fee = (x) => x.stake * 2 * (10000 - x.fee_bps) / 10000 - x.stake;
-  const flow = rows.filter((x) => x.mode === 'stake' && x.winner >= 0).reduce((s, x) => s + ((x.winner === 0 ? x.a : x.b) === winner ? Math.floor(fee(x)) : -x.stake), 0);
+  const flow = rows.filter((x) => x.mode === 'stake' && x.winner >= 0).reduce((s, x) => s + ((x.winner === 0 ? x.a : x.b) === winner ? U.potFor(x, x.winner) - x.stake : -x.stake), 0);
   if (await db.get(`SELECT 1 AS x FROM pvp_flags WHERE rule = 'pair_meetings' AND user_id = :u AND created_at > ${NOW} - :d AND signal LIKE :o`,
     { ':u': loser, ':d': F.days * 86400, ':o': `%"opponent":${winner},%` })) return null;
   await db.run(
@@ -526,7 +530,7 @@ export async function matchView(db, uid, id) {
   const side = sideOf(m, uid), me = side === 0 ? 'a' : 'b', op = side === 0 ? 'b' : 'a';
   const t = await now(db);
   const out = {
-    id: m.id, mode: m.mode, friend: isFriend(m), cls: m.cls, stake: m.stake, fee_bps: m.fee_bps, track: m.track, weather: m.weather, status: m.status, side,
+    id: m.id, mode: m.mode, friend: isFriend(m), cls: m.cls, stake: m.stake, fee_bps: m[`fee_${me}`] ?? m.fee_bps, track: m.track, weather: m.weather, status: m.status, side,
     sectors: R.TRACKS[m.track].sec, // участки трассы [тип, длина м] — для проигрывания гонки на карте
     deadline_in: ['confirm', 'picking'].includes(m.status) ? Math.max(0, m.deadline - t) : null,
     confirmed: { me: !!m[`ok_${me}`], opponent: !!m[`ok_${op}`] },
@@ -536,7 +540,7 @@ export async function matchView(db, uid, id) {
   if (m.status === 'picking') out.cars = await carsFor(db, uid, m.track, m.weather, m.cls);
   if (m.status === 'done') {
     const res = raceOf(m);
-    const pot = m.stake ? Math.floor((m.stake * 2 * (10000 - m.fee_bps)) / 10000) : 0;
+    const pot = U.potFor(m, side);
     Object.assign(out, {
       race: R.viewFor(res, side), ranked: !!m.ranked, winner: m.winner, won: m.winner === side, draw: m.winner === -1,
       cars: [JSON.parse(m.snap_a), JSON.parse(m.snap_b)], levels: [m.level_a, m.level_b], elo: [m.elo_a, m.elo_b], d_elo: [m.d_elo_a, m.d_elo_b],

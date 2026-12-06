@@ -16,7 +16,7 @@ const LABELS: Record<string, string> = {
   daily_bonus: 'Бонус (раз в период)', daily_bonus_vip: 'Бонус VIP', bonus_period_s: 'Период бонуса, с (43200 = дважды в сутки)', bonus_tz_s: 'Часовой пояс бонуса, с от UTC (10800 → 09:00 / 21:00 GMT)', bonus_cap: 'Бонус только при балансе меньше', bonus_cap_vip: '…для VIP', vip_price: 'Цена VIP', garage_start: 'Гараж на старте', garage_max: 'Максимум гаража без VIP',
   garage_vip_bonus: 'Мест за VIP', ref_inviter: 'Бонус пригласившему', ref_invited: 'Бонус приглашённому', ref_first_purchase: 'За первую покупку друга',
   ref_epic_every: 'Эпик за каждые N друзей',
-  race_min_stake: 'Гонка: мин. ставка', race_max_stake: 'Гонка: макс. ставка', race_bot_win_bps: 'Гонка с ботом: выигрыш, б.п.', race_pvp_fee_bps: 'Гонка PvP: комиссия, б.п.',
+  pvp_fee_bps: '1 на 1: комиссия ставки, б.п. (1000 = 10%)', pvp_fee_vip_bps: '1 на 1: комиссия ставки VIP, б.п. (500 = 5%)', race_min_stake: 'Гонка: мин. ставка', race_max_stake: 'Гонка: макс. ставка', race_bot_win_bps: 'Гонка с ботом: выигрыш, б.п.', race_pvp_fee_bps: 'Гонка PvP: комиссия, б.п.',
   bp_price: 'Battle Pass: цена премиума', bp_xp_level: 'Battle Pass: опыта на уровень', bp_levels: 'Battle Pass: уровней', bp_season: 'Battle Pass: сезон',
   price_floor_pct: 'Цена контейнера: минимум, % базы', price_cap_pct: 'Цена контейнера: максимум, % базы', price_step_pct: 'Цена контейнера: шаг за раз, %', sale_offer_ttl_s: 'Срок предложения игроку, с', min_transfer: 'Минимальный перевод', shop_enabled: 'Магазин включён (1/0)',
 };

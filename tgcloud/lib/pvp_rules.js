@@ -5,7 +5,7 @@
 export const SKILL_MAX = 30;
 export const xpForLevel = (L) => 50 * L * L;                 // 30 уровень — 45 000 опыта
 export const levelOf = (xp) => Math.min(SKILL_MAX, Math.floor(Math.sqrt(Math.max(0, xp) / 50)));
-export const XP = { win: 40, loss: 15, close: 5, dnf: 5, dailyRaces: 40, pairRaces: 3 };
+export const XP = { win: 40, loss: 15, close: 5, dnf: 5, dailyRaces: 40, pairRaces: 10 };
 // опыт за гонку: победа 40, поражение 15, близкий финиш (< 0,5 с) +5, сход 5
 export const raceXp = ({ won, dnf, close }) => (dnf ? XP.dnf : (won ? XP.win : XP.loss) + (close ? XP.close : 0));
 // цена опыта (миграция 80): 1 единица опыта = $1 на любом уровне — уровень стоит столько $, сколько опыта в нём
@@ -33,7 +33,7 @@ export const expected = (ra, rb) => 1 / (1 + 10 ** ((rb - ra) / 400));
 export const kFactor = (games) => 40 - (16 * Math.min(Math.max(0, games), 15)) / 15;
 // s: 1 победа, 0 поражение, 0,5 ничья (сошли оба)
 export const eloDelta = (ra, rb, s, games) => Math.round(kFactor(games) * (s - expected(ra, rb)));
-export const ELO_PAIR_DAY = 2; // рейтинг меняют первые 2 рейтинговые гонки пары за 24 ч
+export const ELO_PAIR_DAY = 10; // с одним соперником — до 10 гонок ELO за 24 ч (миграция 84)
 
 // ---------- подбор: окно по времени ожидания (с), не больше ±300; после 120 с — фоновый поиск до 15 мин
 export const WINDOW = [[0, 50], [10, 100], [20, 150], [40, 200], [60, 250], [90, 300]];
@@ -46,7 +46,7 @@ export const stakeRating = (elo, peak14) => Math.max(elo, (peak14 ?? elo) - PEAK
 // в гонке участвуют машины не выше класса матча. 1 — обычные, 2 — редкие и эпические, 3 — легендарные и мистические
 export const classOf = (rarity) => (rarity === 'common' ? 1 : rarity === 'rare' || rarity === 'epic' ? 2 : 3);
 export const CLASS_SQL = (r) => `CASE ${r} WHEN 'common' THEN 1 WHEN 'rare' THEN 2 WHEN 'epic' THEN 2 ELSE 3 END`;
-export const STAKE_PAIR_DAY = 2; // не больше 2 начавшихся гонок на ставки одной пары за скользящие 24 ч
+export const STAKE_PAIR_DAY = 10; // не больше 10 начавшихся гонок на ставки одной пары за скользящие 24 ч (миграция 84)
 // ставки — фиксированные ступени (равные ставки: соперник подбирается с той же ступенью); те же — в вызове друга
 export const STAKE_TIERS = [5000, 20000, 50000, 100000];
 export const MISS_LIMIT = 3, MISS_LOCK_S = 600; // 3 неподтверждённых матча подряд — поиск на паузе 10 мин
@@ -57,3 +57,6 @@ export const CHALLENGE_S = 3600;                // ссылка-вызов др�
 export const FLAG_LOSS = { version: 1, last: 10, losses: 7, weak: 5, gap: 8, drop: 150, eloWindow: 30 };
 // сигналы только для отчёта: частые встречи пары (4+ за 7 дней, 80%+ побед одной стороны) и односторонний поток денег
 export const FLAG_PAIR = { version: 1, days: 7, meets: 4, share: 0.8 };
+
+// выигрыш по ставке для стороны side (0 — a, 1 — b): банк минус комиссия этого игрока (VIP 5%, без VIP 10%; до миграции 84 — fee_bps)
+export const potFor = (m, side) => (m.stake ? Math.floor((m.stake * 2 * (10000 - (m[side ? 'fee_b' : 'fee_a'] ?? m.fee_bps))) / 10000) : 0);

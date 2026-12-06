@@ -547,7 +547,7 @@ async function auditPvp(db) {
     `SELECT m.id, m.status, m.stake, m.winner, ${net('m.a')} AS net_a, ${net('m.b')} AS net_b FROM pvp_matches m
      WHERE CASE WHEN m.status IN ('confirm', 'picking', 'started') THEN ${net('m.a')} <> -m.stake OR ${net('m.b')} <> -m.stake
                 WHEN m.status = 'cancelled' OR m.winner = -1 THEN ${net('m.a')} <> 0 OR ${net('m.b')} <> 0
-                ELSE ${net('m.a')} + ${net('m.b')} <> -(2 * m.stake - m.stake * 2 * (10000 - m.fee_bps) / 10000) END
+                ELSE ${net('m.a')} + ${net('m.b')} <> -(2 * m.stake - m.stake * 2 * (10000 - COALESCE(CASE m.winner WHEN 0 THEN m.fee_a ELSE m.fee_b END, m.fee_bps)) / 10000) END
      LIMIT 10`);
   for (const e of esc) out.push({ kind: 'pvp_escrow_mismatch', ...e });
   const busy = await db.all(

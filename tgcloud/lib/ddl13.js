@@ -519,3 +519,49 @@ export const MIGRATION_83 = [
      SELECT RAISE(ABORT, 'XP_PRICE') WHERE NEW.price <> (${CUM('NEW.total_before + NEW.amount')} - ${CUM('NEW.total_before')} + 999) / 1000;
    END`,
 ];
+
+// 84: с одним соперником — до 10 гонок за сутки (ставки и ELO: 10 слотов пары вместо 2); комиссия ставки —
+// по победителю: VIP 5%, без VIP 10% (fee_a / fee_b — ставка комиссии каждого игрока на момент создания матча).
+export const PAIR_SLOTS = 10;
+const CLAIM_N = (kind, err, when) => `
+     INSERT OR IGNORE INTO pvp_pair_slots10 (kind, lo, hi, slot, match_id, started_at)
+       ${Array.from({ length: PAIR_SLOTS }, (_, i) => `SELECT '${kind}', NEW.lo, NEW.hi, ${i + 1}, NULL, -1000000000 WHERE ${when}`).join('\n       UNION ALL ')};
+     UPDATE pvp_pair_slots10 SET match_id = NEW.id, started_at = ${NOW}
+       WHERE ${when} AND kind = '${kind}' AND lo = NEW.lo AND hi = NEW.hi AND started_at <= ${NOW} - 86400
+         AND slot = (SELECT min(slot) FROM pvp_pair_slots10 WHERE kind = '${kind}' AND lo = NEW.lo AND hi = NEW.hi AND started_at <= ${NOW} - 86400);
+     SELECT RAISE(ABORT, '${err}') WHERE ${when}
+       AND NOT EXISTS (SELECT 1 FROM pvp_pair_slots10 WHERE kind = '${kind}' AND lo = NEW.lo AND hi = NEW.hi AND match_id = NEW.id);`;
+const swap = (s, a, b) => { if (!s.includes(a)) throw new Error('migration 84: fragment not found'); return s.split(a).join(b); };
+const startOld = MIGRATION_71.find((x) => x.startsWith('CREATE TRIGGER IF NOT EXISTS pvp_m_start BEFORE'));
+const startNew = swap(swap(startOld, CLAIM('stake', 'PAIR_STAKE_LIMIT', "NEW.mode = 'stake'"), CLAIM_N('stake', 'PAIR_STAKE_LIMIT', "NEW.mode = 'stake'")),
+  CLAIM('elo', 'PVP_RANKED_LIMIT', 'NEW.ranked = 1'), CLAIM_N('elo', 'PVP_RANKED_LIMIT', 'NEW.ranked = 1'));
+const FEE_OF = (u) => `CASE WHEN (SELECT is_vip FROM users WHERE id = ${u}) = 1 THEN ${S('pvp_fee_vip_bps')} ELSE ${S('pvp_fee_bps')} END`;
+const doneOld = MIGRATION_71.find((x) => x.startsWith('CREATE TRIGGER IF NOT EXISTS pvp_m_done AFTER'));
+const potOf = (f) => `(NEW.stake * 2 * (10000 - COALESCE(${f}, NEW.fee_bps)) / 10000)`;
+const winPost = (u, w, pot) => post("'pvpwin:' || NEW.id", u, 'pvp_win', `CASE WHEN NEW.stake > 0 AND NEW.winner = ${w} THEN ${pot} ELSE 0 END`, 'NEW.id');
+const doneNew = swap(swap(doneOld, winPost('NEW.a', 0, POT), winPost('NEW.a', 0, potOf('NEW.fee_a'))), winPost('NEW.b', 1, POT), winPost('NEW.b', 1, potOf('NEW.fee_b')));
+export const MIGRATION_84 = [
+  `CREATE TABLE IF NOT EXISTS pvp_pair_slots10 (
+     kind TEXT NOT NULL CHECK (kind IN ('stake', 'elo')), lo INTEGER NOT NULL, hi INTEGER NOT NULL,
+     slot INTEGER NOT NULL CHECK (slot BETWEEN 1 AND ${PAIR_SLOTS}), match_id INTEGER, started_at INTEGER NOT NULL,
+     PRIMARY KEY (kind, lo, hi, slot)
+   )`,
+  'INSERT OR IGNORE INTO pvp_pair_slots10 (kind, lo, hi, slot, match_id, started_at) SELECT kind, lo, hi, slot, match_id, started_at FROM pvp_pair_slots',
+  'DROP TRIGGER IF EXISTS pvp_m_start',
+  startNew,
+  'DROP TABLE IF EXISTS pvp_pair_slots',
+  // комиссия 1 на 1: без VIP 10%, VIP 5% (race_pvp_fee_bps остаётся у старых вызовов и как запасное значение fee_bps)
+  "INSERT INTO settings (k, v) VALUES ('pvp_fee_bps', 1000) ON CONFLICT (k) DO UPDATE SET v = 1000",
+  "INSERT INTO settings (k, v) VALUES ('pvp_fee_vip_bps', 500) ON CONFLICT (k) DO UPDATE SET v = 500",
+  'ALTER TABLE pvp_matches ADD COLUMN fee_a INTEGER',
+  'ALTER TABLE pvp_matches ADD COLUMN fee_b INTEGER',
+  `CREATE TRIGGER IF NOT EXISTS pvp_m_fee_bi BEFORE INSERT ON pvp_matches BEGIN
+     SELECT RAISE(ABORT, 'PVP_BAD_FEE') WHERE (NEW.mode = 'stake' AND (NEW.fee_a IS NOT ${FEE_OF('NEW.a')} OR NEW.fee_b IS NOT ${FEE_OF('NEW.b')}))
+       OR (NEW.mode <> 'stake' AND (NEW.fee_a IS NOT NULL OR NEW.fee_b IS NOT NULL));
+   END`,
+  `CREATE TRIGGER IF NOT EXISTS pvp_m_fee_bu BEFORE UPDATE OF fee_a, fee_b ON pvp_matches WHEN NEW.fee_a IS NOT OLD.fee_a OR NEW.fee_b IS NOT OLD.fee_b BEGIN
+     SELECT RAISE(ABORT, 'PVP_FIXED');
+   END`,
+  'DROP TRIGGER IF EXISTS pvp_m_done',
+  doneNew,
+];

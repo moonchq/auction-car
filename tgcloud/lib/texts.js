@@ -84,7 +84,7 @@ export const ERRORS = {
   XP_PRICE: "Цена изменилась — попробуйте ещё раз",
   XP_CHANGED: "Опыт изменился — попробуйте ещё раз",
   PVP_LEGACY_CLOSED: "Старые вызовы закрыты — играйте в гонки 1 на 1",
-  PAIR_STAKE_LIMIT: "С этим соперником сегодня уже было 2 гонки на ставку",
+  PAIR_STAKE_LIMIT: "С этим соперником сегодня уже было 10 гонок на ставку",
   PVP_FLAG_CHANGED: "Отметку уже решил другой админ",
   FLAG_NOTE: "Чтобы оставить ограничение, напишите комментарий",
 };
@@ -190,7 +190,7 @@ export const ERRORS_EN = {
  "XP_PRICE": "The price changed — please try again",
  "XP_CHANGED": "Your XP changed — please try again",
  "PVP_LEGACY_CLOSED": "Old challenges are closed — play 1v1 races",
- "PAIR_STAKE_LIMIT": "You already had 2 stake races with this opponent today",
+ "PAIR_STAKE_LIMIT": "You already had 10 stake races with this opponent today",
  "PVP_FLAG_CHANGED": "Another admin already decided this flag",
  "FLAG_NOTE": "Write a comment to keep the restriction"
 };

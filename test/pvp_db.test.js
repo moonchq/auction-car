@@ -22,13 +22,15 @@ const give = async (u, car = 8) => {
   return (await db.get('SELECT id FROM user_cars WHERE user_id = :u ORDER BY id DESC LIMIT 1', { ':u': u })).id;
 };
 const CAR = {};
-const fee = async () => (await db.get("SELECT v FROM settings WHERE k = 'race_pvp_fee_bps'")).v;
+// комиссия победителя: VIP — pvp_fee_vip_bps (5%), без VIP — pvp_fee_bps (10%)
+const fee = async (u) => (await db.get("SELECT v FROM settings WHERE k = CASE WHEN (SELECT is_vip FROM users WHERE id = :u) = 1 THEN 'pvp_fee_vip_bps' ELSE 'pvp_fee_bps' END", { ':u': u ?? 0 })).v;
+const FEE_SQL = (p) => `CASE WHEN :m = 'stake' THEN (SELECT v FROM settings WHERE k = CASE WHEN (SELECT is_vip FROM users WHERE id = ${p}) = 1 THEN 'pvp_fee_vip_bps' ELSE 'pvp_fee_bps' END) END`;
 
 async function mk(a, b, { mode = 'free', stake = 0, status = 'picking' } = {}) {
   const r = await db.run(
-    `INSERT INTO pvp_matches (op_id, a, b, lo, hi, mode, stake, fee_bps, track, weather, seed, status, created_at, deadline)
-     VALUES (:o, :a, :b, min(:a, :b), max(:a, :b), :m, :s, :f, 'city', 'rain', 4242, :st, ${NOW}, ${NOW} + 60)`,
-    { ':o': 'm' + ++seq, ':a': a, ':b': b, ':m': mode, ':s': stake, ':f': mode === 'stake' ? await fee() : 0, ':st': status });
+    `INSERT INTO pvp_matches (op_id, a, b, lo, hi, mode, stake, fee_bps, fee_a, fee_b, track, weather, seed, status, created_at, deadline)
+     VALUES (:o, :a, :b, min(:a, :b), max(:a, :b), :m, :s, :f, ${FEE_SQL(':a')}, ${FEE_SQL(':b')}, 'city', 'rain', 4242, :st, ${NOW}, ${NOW} + 60)`,
+    { ':o': 'm' + ++seq, ':a': a, ':b': b, ':m': mode, ':s': stake, ':f': mode === 'stake' ? (await db.get("SELECT v FROM settings WHERE k = 'race_pvp_fee_bps'")).v : 0, ':st': status });
   return r.lastInsertRowid;
 }
 // машины подставляются по игрокам матча
@@ -65,7 +67,7 @@ beforeEach(async () => {
 });
 
 test('ставка: замораживается при создании, банк минус комиссия — победителю один раз, повтор итога невозможен', async () => {
-  const b2 = await bal(2), b3 = await bal(3), f = await fee();
+  const b2 = await bal(2), b3 = await bal(3), f = await fee(2);
   const id = await mk(2, 3, { mode: 'stake', stake: 20_000 });
   assert.equal(await bal(2), b2 - 20_000); assert.equal(await bal(3), b3 - 20_000);
   await ok();
@@ -127,47 +129,77 @@ test('проданную машину выставить нельзя; ELO на 
       elo_a = 1500, elo_b = 1000, started_at = ${NOW} WHERE id = :i`, { ':a': CAR[2], ':b': CAR[3], ':i': id }), /PVP_BAD/);
 });
 
-test('лимит пары на ставки: 2 начавшиеся гонки за скользящие 24 ч, обе стороны; отмена до старта слот не тратит', async () => {
+test('лимит пары на ставки: 10 начавшихся гонок за скользящие 24 ч, обе стороны; отмена до старта слот не тратит', async () => {
+  const N = U.STAKE_PAIR_DAY;
+  assert.equal(N, 10);
   const play = async (a, b) => { const id = await mk(a, b, { mode: 'stake', stake: 5000 }); await go(id); await finish(id, 0); return id; };
   // отменённые до старта не считаются
   for (let i = 0; i < 5; i++) await cancel(await mk(2, 3, { mode: 'stake', stake: 5000 }), 'left');
-  await play(2, 3); await tick(3600); await play(3, 2);
+  await play(2, 3);
+  for (let i = 1; i < N; i++) { await tick(60); await play(i % 2 ? 3 : 2, i % 2 ? 2 : 3); }
   const b2 = await bal(2), b3 = await bal(3);
-  const third = await mk(2, 3, { mode: 'stake', stake: 5000 });
-  await assert.rejects(go(third), /PAIR_STAKE_LIMIT/);
-  assert.equal((await db.get('SELECT status FROM pvp_matches WHERE id = :i', { ':i': third })).status, 'picking', 'старт откатился целиком');
-  await cancel(third, 'pair_limit');
+  const over = await mk(2, 3, { mode: 'stake', stake: 5000 });
+  await assert.rejects(go(over), /PAIR_STAKE_LIMIT/);
+  assert.equal((await db.get('SELECT status FROM pvp_matches WHERE id = :i', { ':i': over })).status, 'picking', 'старт откатился целиком');
+  await cancel(over, 'pair_limit');
   assert.equal(await bal(2), b2); assert.equal(await bal(3), b3);
-  // гонки без ставки лимит ставок не трогает (рейтинг они не меняют — свой лимит ELO)
+  // гонки без ставки лимит ставок не трогают
   const free = await mk(3, 2); await go(free, { ranked: 0 }); await finish(free, 1);
   // ровно через 24 ч после первой — освобождается один слот; за секунду до — нет
-  await tick(86400 - 3600 - 1);
+  await tick(86400 - 60 * (N - 1) - 1);
   const x = await mk(2, 3, { mode: 'stake', stake: 5000 });
   await assert.rejects(go(x), /PAIR_STAKE_LIMIT/);
   await tick(1); await go(x); await finish(x, 1);
   const y = await mk(3, 2, { mode: 'stake', stake: 5000 });
   await assert.rejects(go(y), /PAIR_STAKE_LIMIT/, 'вторая ещё в окне');
-  await tick(3600); await go(y, { ranked: 0 }); await finish(y, 0);
+  await tick(60); await go(y, { ranked: 0 }); await finish(y, 0);
   // другая пара не затронута
   await play(2, 4); await play(4, 2);
-  // в любом окне 24 ч у пары не больше 2 начавшихся гонок на ставки
+  // в любом окне 24 ч у пары не больше N начавшихся гонок на ставки
   const st = (await db.all("SELECT started_at FROM pvp_matches WHERE mode = 'stake' AND lo = 2 AND hi = 3 AND started_at IS NOT NULL ORDER BY started_at")).map((r) => r.started_at);
-  for (let i = 2; i < st.length; i++) assert.ok(st[i] - st[i - 2] >= 86400);
+  assert.equal(st.length, N + 2);
+  for (let i = N; i < st.length; i++) assert.ok(st[i] - st[i - N] >= 86400);
   await ok();
 });
 
-test('ELO: первые 2 рейтинговые гонки пары за 24 ч меняют рейтинг, дальше гонка идёт без рейтинга; журнал и профиль сходятся', async () => {
-  const ids = [];
-  for (let i = 0; i < 2; i++) { const id = await mk(2, 3); await go(id); await finish(id, 0); ids.push(id); }
+test('комиссия ставки — по победителю: VIP 5%, без VIP 10%; ставка фиксируется при создании матча', async () => {
+  await db.run('UPDATE users SET is_vip = 1 WHERE id = 2');
+  assert.equal(await fee(2), 500); assert.equal(await fee(3), 1000);
+  const b2 = await bal(2), b3 = await bal(3);
+  const v = await mk(2, 3, { mode: 'stake', stake: 20_000 }); await go(v); await finish(v, 0);
+  assert.equal(await bal(2), b2 - 20_000 + 38_000, 'VIP получает банк минус 5%');
+  const n = await mk(2, 3, { mode: 'stake', stake: 20_000 }); await go(n); await finish(n, 1);
+  assert.equal(await bal(3), b3 - 40_000 + 36_000, 'без VIP — банк минус 10%');
+  const m = await db.get('SELECT * FROM pvp_matches WHERE id = :i', { ':i': v });
+  assert.equal(U.potFor(m, 0), 38_000); assert.equal(U.potFor(m, 1), 36_000);
+  // подделать комиссию нельзя ни при создании, ни потом
+  await assert.rejects(db.run(`INSERT INTO pvp_matches (op_id, a, b, lo, hi, mode, stake, fee_bps, fee_a, fee_b, track, weather, seed, status, created_at, deadline)
+    VALUES ('fake', 3, 4, 3, 4, 'stake', 5000, 500, 500, 500, 'city', 'rain', 1, 'picking', ${NOW}, ${NOW} + 60)`), /PVP_BAD_FEE/);
+  await assert.rejects(db.run(`INSERT INTO pvp_matches (op_id, a, b, lo, hi, mode, stake, fee_bps, fee_a, fee_b, track, weather, seed, status, created_at, deadline)
+    VALUES ('fake2', 3, 4, 3, 4, 'free', 0, 0, 1000, NULL, 'city', 'rain', 1, 'picking', ${NOW}, ${NOW} + 60)`), /PVP_BAD_FEE/);
+  const p = await mk(3, 4, { mode: 'stake', stake: 5000 });
+  await assert.rejects(db.run('UPDATE pvp_matches SET fee_a = 0 WHERE id = :i', { ':i': p }), /PVP_FIXED/);
+  // VIP, купленный после создания матча, комиссию этого матча не меняет
+  await db.run('UPDATE users SET is_vip = 1 WHERE id = 3');
+  const b3x = await bal(3); await go(p); await finish(p, 0);
+  assert.equal(await bal(3), b3x + 9000);
+  await ok();
+});
+
+test('ELO: первые 10 рейтинговых гонок пары за 24 ч меняют рейтинг, дальше гонка идёт без рейтинга; журнал и профиль сходятся', async () => {
+  const N = U.ELO_PAIR_DAY;
+  assert.equal(N, 10);
+  for (let i = 0; i < N; i++) { const id = await mk(2, 3); await go(id); await finish(id, 0); }
   const p2 = await db.get('SELECT * FROM pvp_profile WHERE user_id = 2'), p3 = await db.get('SELECT * FROM pvp_profile WHERE user_id = 3');
-  assert.equal(p2.elo, 1000 + 20 + U.eloDelta(1020, 980, 1, 1)); assert.equal(p2.ranked, 2); assert.equal(p2.wins, 2); assert.equal(p2.xp_earned, 80);
-  assert.equal(p3.elo, 1000 - 20 + U.eloDelta(980, 1020, 0, 1)); assert.equal(p3.xp_earned, 30);
+  assert.equal(p2.ranked, N); assert.equal(p2.wins, N); assert.ok(p2.elo > 1000 && p3.elo < 1000);
+  const last = await db.get('SELECT elo_after FROM pvp_elo_log WHERE user_id = 2 ORDER BY match_id DESC LIMIT 1');
+  assert.equal(p2.elo, last.elo_after);
   const third = await mk(3, 2);
   await assert.rejects(go(third), /PVP_RANKED_LIMIT/);
   await go(third, { ranked: 0 }); await finish(third, 0);
-  assert.equal((await db.get('SELECT elo FROM pvp_profile WHERE user_id = 2')).elo, p2.elo, 'третья гонка рейтинг не меняет');
-  assert.equal((await db.get('SELECT races FROM pvp_profile WHERE user_id = 2')).races, 3);
-  assert.equal((await db.get('SELECT count(*) AS n FROM pvp_elo_log')).n, 4);
+  assert.equal((await db.get('SELECT elo FROM pvp_profile WHERE user_id = 2')).elo, p2.elo, 'гонка сверх лимита рейтинг не меняет');
+  assert.equal((await db.get('SELECT races FROM pvp_profile WHERE user_id = 2')).races, N + 1);
+  assert.equal((await db.get('SELECT count(*) AS n FROM pvp_elo_log')).n, 2 * N);
   await assert.rejects(db.run('UPDATE pvp_elo_log SET elo_after = 5000'), /IMMUTABLE/);
   await assert.rejects(db.run('DELETE FROM pvp_elo_log'), /IMMUTABLE/);
   // нерейтинговая гонка с ненулевым изменением отклоняется; изменение больше K — тоже
@@ -296,8 +328,8 @@ test('параллельные процессы: лимит пары и выпл
     for (let i = 0; i < 40; i++) {
       try {
         const [a, b] = (i + id) % 2 ? [2, 3] : [3, 2];
-        const r = db.prepare(\`INSERT INTO pvp_matches (op_id, a, b, lo, hi, mode, stake, fee_bps, track, weather, seed, status, created_at, deadline)
-          VALUES (?, ?, ?, 2, 3, 'stake', 5000, (SELECT v FROM settings WHERE k = 'race_pvp_fee_bps'), 'drag', 'sun', 1, 'picking', \${NOW}, \${NOW} + 60)\`).run('w' + id + ':' + i, a, b);
+        const r = db.prepare(\`INSERT INTO pvp_matches (op_id, a, b, lo, hi, mode, stake, fee_bps, fee_a, fee_b, track, weather, seed, status, created_at, deadline)
+          VALUES (?, ?, ?, 2, 3, 'stake', 5000, (SELECT v FROM settings WHERE k = 'race_pvp_fee_bps'), (SELECT v FROM settings WHERE k = 'pvp_fee_bps'), (SELECT v FROM settings WHERE k = 'pvp_fee_bps'), 'drag', 'sun', 1, 'picking', \${NOW}, \${NOW} + 60)\`).run('w' + id + ':' + i, a, b);
         const m = Number(r.lastInsertRowid);
         try {
           db.prepare(\`UPDATE pvp_matches SET status = 'started', car_a = (SELECT id FROM user_cars WHERE user_id = a), car_b = (SELECT id FROM user_cars WHERE user_id = b),
@@ -319,10 +351,10 @@ test('параллельные процессы: лимит пары и выпл
   });
   const res = await Promise.all([0, 1, 2, 3, 4, 5].map(runOne));
   const started = res.reduce((s, r) => s + r.started, 0);
-  assert.equal(started, 2, JSON.stringify(res));
+  assert.equal(started, 10, JSON.stringify(res));
   const raw2 = new DatabaseSync(file);
   const fdb2 = { ...fdb, async all(q, p) { return raw2.prepare(q).all(p ?? {}).map((r) => ({ ...r })); }, async get(q, p) { const r = raw2.prepare(q).get(p ?? {}); return r ? { ...r } : null; } };
-  assert.equal(raw2.prepare("SELECT count(*) AS n FROM pvp_matches WHERE started_at IS NOT NULL").get().n, 2);
+  assert.equal(raw2.prepare("SELECT count(*) AS n FROM pvp_matches WHERE started_at IS NOT NULL").get().n, 10);
   assert.equal(raw2.prepare("SELECT count(*) AS n FROM pvp_matches WHERE status IN ('confirm', 'picking', 'started')").get().n, 0);
   assert.deepEqual(await E.audit(fdb2), []);
   raw2.close(); fs.rmSync(dir, { recursive: true, force: true });
