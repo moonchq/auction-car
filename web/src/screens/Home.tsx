@@ -80,7 +80,7 @@ export function Home() {
         <div className="tiles2">
           <button className="tile2 press" onClick={() => push({ name: 'market' })}><Ic icon={Store} tone="green" size={36} /><div><b>{t('Рынок')}</b><br /><span>{t('Машины других игроков')}</span></div></button>
           <button className="tile2 press" onClick={() => push({ name: 'upgrader' })}><Ic icon={Sparkles} tone="gold" size={36} /><div><b>{t('Апгрейдер')}</b><br /><span>{t('Обменяй на машину дороже')}</span></div></button>
-          <button className="tile2 press" onClick={() => push({ name: 'leaders' })}><Ic icon={Crown} tone="blue" size={36} /><div><b>{t('Лидеры')}</b><br /><span>{t('Самые богатые игроки')}</span></div></button>
+          <button className="tile2 press" onClick={() => push({ name: 'leaders' })}><Ic icon={Crown} tone="blue" size={36} /><div><b>{t('Лидеры')}</b><br /><span>{t('Состояние, ELO, аукцион')}</span></div></button>
           <button className="tile2 press" onClick={() => push({ name: 'shop' })}><Ic icon={ShoppingBag} size={36} /><div><b>{t('Магазин')}</b><br /><span>{t('Деньги, VIP, оформление')}</span></div></button>
         </div>
       </div>

@@ -145,19 +145,21 @@ export async function profileScreen(db, uid, lang) {
   }, rows);
 }
 
-export async function topScreen(db, lang, kind = 'balance') {
-  const k = ['balance', 'garage', 'wins'].includes(kind) ? kind : 'balance';
+export async function topScreen(db, lang, kind = 'worth') {
+  // старые кнопки balance/garage из прежних сообщений открывают «Состояние»
+  const k = ['worth', 'elo', 'wins'].includes(kind) ? kind : 'worth';
+  const val = (u) => (k === 'worth' ? money(u.value) : u.value);
   const list = await topView(db, k);
   const medal = (i) => ['🥇', '🥈', '🥉'][i] ?? `${i + 1}.`;
-  const lines = list.slice(0, 10).map((u, i) => `${medal(i)} ${nick(u)}${u.is_vip ? ' 👑' : ''} · <b>${k === 'wins' ? u.value : money(u.value)}</b>`);
+  const lines = list.slice(0, 10).map((u, i) => `${medal(i)} ${nick(u)}${u.is_vip ? ' 👑' : ''} · <b>${val(u)}</b>`);
   const tab = (t) => ({ text: tr(lang, 'b_t_' + t), callback_data: 'top:' + t, ...(t === k ? { style: 'primary' } : {}) });
   // в rich-карточке — таблица: место, игрок (имя ссылкой), значение
-  const rows = list.slice(0, 10).map((u, i) => [medal(i), `${nick(u)}${u.is_vip ? ' 👑' : ''}`, `<b>${k === 'wins' ? u.value : money(u.value)}</b>`]);
+  const rows = list.slice(0, 10).map((u, i) => [medal(i), `${nick(u)}${u.is_vip ? ' 👑' : ''}`, `<b>${val(u)}</b>`]);
   const richHtml = `<h3>${tr(lang, 'top_' + k).replace(/<\/?b>/g, '')}</h3>` + (rows.length ? table([['#', tr(lang, 'rr_top_player'), tr(lang, 'rr_top_value')], ...rows], ['center', 'left', 'right']) : `<p>${tr(lang, 'top_empty')}</p>`);
   return {
     banner: 'top', richHtml,
     text: tr(lang, 'top_' + k) + '\n<blockquote>' + (lines.join('\n') || tr(lang, 'top_empty')) + '</blockquote>',
-    reply_markup: { inline_keyboard: [[tab('balance'), tab('garage'), tab('wins')], [app(lang, 'top')]] },
+    reply_markup: { inline_keyboard: [[tab('worth'), tab('elo'), tab('wins')], [app(lang, 'top')]] },
   };
 }
 

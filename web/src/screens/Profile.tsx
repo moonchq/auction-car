@@ -47,7 +47,7 @@ function StatsBody({ id }: { id: number }) {
         <Kv k={t('Рынок: продано / куплено')} v={`${M.sales} / ${M.buys}`} />
       </Group>
       <Group title={t('Прочее')}>
-        <Kv k={t('Место по балансу')} v={'#' + X.place} />
+        <Kv k={t('Место по состоянию')} v={'#' + X.place} />
         <Kv k={t('Пригласил друзей')} v={X.referrals} />
         <Kv k={t('В игре с')} v={X.since ? new Date(X.since * 1000).toLocaleDateString(getLang() === 'ru' ? 'ru-RU' : 'en-GB') : '—'} />
       </Group>
@@ -155,18 +155,19 @@ export function Player({ id, root = false }: { id: number; root?: boolean }) {
 
 export function LeadersPage() {
   const { pop } = useApp();
-  const [kind, setKind] = useState<'balance' | 'garage' | 'wins' | 'racers'>('balance');
+  const [kind, setKind] = useState<'worth' | 'elo' | 'wins'>('worth');
   const [list, setList] = useState<any[] | null>(null);
   useEffect(() => { setList(null); call('app_shop', { action: 'top', kind }).then((r) => setList(r.list), () => setList([])); }, [kind]);
   return (
     <>
       <AppBar title={t('Лидеры')} back={pop} />
       <div className="page">
-        <Seg value={kind} onChange={setKind} options={[['balance', t('Деньги')], ['garage', t('Гараж')], ['wins', t('Аукцион')], ['racers', t('Гонки')]]} />
+        <Seg value={kind} onChange={setKind} options={[['worth', t('Состояние')], ['elo', 'ELO'], ['wins', t('Аукцион')]]} />
+        <div className="xs muted" style={{ margin: '-4px 4px 8px' }}>{t({ worth: 'Деньги + стоимость машин в гараже', elo: 'Рейтинг гонок 1 на 1 — только кто уже гонялся', wins: 'Выигранные контейнеры на аукционе' }[kind])}</div>
         <div className="card list">
           {list?.map((u, i) => (
             <div key={u.id} className="li"><span className="b num" style={{ width: 26, textAlign: 'center' }}>{['🥇', '🥈', '🥉'][i] ?? i + 1}</span><span className="grow"><Nick u={u} /></span>
-              <b className="num">{kind === 'balance' || kind === 'garage' ? money(u.value) : u.value}</b></div>
+              <b className="num">{kind === 'worth' ? money(u.value) : u.value}</b></div>
           ))}
         </div>
       </div>

@@ -1,4 +1,5 @@
 // lib/views.js — общие представления данных для бота и Mini App. И бот, и Mini App
+import { OPERATOR_ID } from './config.js';
 import { COPIES } from './sql.js';
 import { applyTune, tuneTotal } from './tune.js';
 import { tuneOf } from './tuning.js';
@@ -101,6 +102,9 @@ export async function carView(db, uid, userCarId) {
   return { ...tuned, base: { power: r.power, max_speed: r.max_speed, accel_x100: r.accel_x100, handling: r.handling, reliability: r.reliability }, tune_level: tuneTotal(tuned.tune), sale };
 }
 
+// цена машин в гараже игрока u (для «Состояния» и места в рейтинге)
+const GARAGE_SUM = `(SELECT COALESCE(sum(c.price), 0) FROM user_cars uc JOIN cars c ON c.id = uc.car_id WHERE uc.user_id = u.id AND uc.status = 'owned')`;
+
 export async function profileView(db, uid) {
   const u = await getUser(db, uid);
   const st = await settings(db);
@@ -108,7 +112,8 @@ export async function profileView(db, uid) {
     `SELECT count(*) AS n, COALESCE(sum(c.price), 0) AS v FROM user_cars uc JOIN cars c ON c.id = uc.car_id WHERE uc.user_id = :u AND uc.status = 'owned'`, { ':u': uid });
   const best = await db.get(
     `SELECT c.name, c.rarity, c.price FROM user_cars uc JOIN cars c ON c.id = uc.car_id WHERE uc.user_id = :u AND uc.status = 'owned' ORDER BY c.price DESC LIMIT 1`, { ':u': uid });
-  const place = (await db.get('SELECT count(*) + 1 AS p FROM users WHERE id > 0 AND balance > :b', { ':b': u.balance })).p;
+  // место — как во вкладке «Состояние» у лидеров: деньги + машины в гараже
+  const place = (await db.get(`SELECT count(*) + 1 AS p FROM users u WHERE u.id > 0 AND u.id <> ${OPERATOR_ID} AND u.is_banned = 0 AND u.balance + ${GARAGE_SUM} > :w`, { ':w': u.balance + g.v })).p;
   return {
     user: { id: u.id, username: u.username, first_name: u.first_name, photo_url: u.photo_url, is_vip: u.is_vip, is_admin: u.is_admin, created_at: u.created_at, profile_bg: u.profile_bg ?? null, profile_frame: u.profile_frame ?? null },
     balance: u.balance, garage: { owned: g.n, value: g.v, capacity: u.garage_capacity }, best,
@@ -150,15 +155,20 @@ export async function statsView(db, uid, { full = true } = {}) {
   };
 }
 
-export async function topView(db, kind = 'balance') {
+// Лидеры: «Состояние» (деньги + цена машин в гараже), ELO гонок 1 на 1 (только кто ездил), победы на аукционе.
+// balance/garage/racers — для старых кнопок в чатах. Служебный OPERATOR_ID (консоль) в топ не попадает.
+export async function topView(db, kind = 'worth') {
   const order = {
+    worth: `u.balance + ${GARAGE_SUM}`,
+    elo: 'p.elo',
     balance: 'u.balance',
-    garage: `(SELECT COALESCE(sum(c.price), 0) FROM user_cars uc JOIN cars c ON c.id = uc.car_id WHERE uc.user_id = u.id AND uc.status = 'owned')`,
+    garage: GARAGE_SUM,
     wins: 'u.wins',
     racers: `(SELECT count(*) FROM races WHERE status = 'done' AND winner_id = u.id)`,
-  }[kind] ?? 'u.balance';
-  return db.all(`SELECT u.id, u.username, u.first_name, u.photo_url, u.is_vip, u.profile_frame, ${order} AS value FROM users u
-    WHERE u.id > 0 AND u.is_banned = 0 ORDER BY value DESC, u.id LIMIT 30`);
+  }[kind] ?? `u.balance + ${GARAGE_SUM}`;
+  const pvp = kind === 'elo' ? 'JOIN pvp_profile p ON p.user_id = u.id AND p.races > 0' : '';
+  return db.all(`SELECT u.id, u.username, u.first_name, u.photo_url, u.is_vip, u.profile_frame, ${order} AS value FROM users u ${pvp}
+    WHERE u.id > 0 AND u.id <> ${OPERATOR_ID} AND u.is_banned = 0 ORDER BY value DESC, u.id LIMIT 30`);
 }
 
 export async function catalogView(db) {

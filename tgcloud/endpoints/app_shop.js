@@ -7,7 +7,7 @@ import { starProducts, invoiceParams } from '../lib/stars.js';
 export default endpoint(async (db, uid, input, { api }) => {
   const a = input.action ?? 'list';
   if (a === 'catalog') return catalogView(db);
-  if (a === 'top') return { kind: input.kind ?? 'balance', list: await topView(db, input.kind) };
+  if (a === 'top') return { kind: input.kind ?? 'worth', list: await topView(db, input.kind) };
   if (a === 'buy') return { bought: await buyLot(db, uid, idOf(input.id), String(input.clientId ?? '')) };
   if (a === 'invoice') return { link: await api.createInvoiceLink(await invoiceParams(db, uid, input.product)) };
   if (a === 'list') {
