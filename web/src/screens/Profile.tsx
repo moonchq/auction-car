@@ -163,7 +163,6 @@ export function LeadersPage() {
       <AppBar title={t('Лидеры')} back={pop} />
       <div className="page">
         <Seg value={kind} onChange={setKind} options={[['worth', t('Состояние')], ['elo', 'ELO'], ['wins', t('Аукцион')]]} />
-        <div className="xs muted" style={{ margin: '-4px 4px 8px' }}>{t({ worth: 'Деньги + стоимость машин в гараже', elo: 'Рейтинг гонок 1 на 1 — только кто уже гонялся', wins: 'Выигранные контейнеры на аукционе' }[kind])}</div>
         <div className="card list">
           {list?.map((u, i) => (
             <div key={u.id} className="li"><span className="b num" style={{ width: 26, textAlign: 'center' }}>{['🥇', '🥈', '🥉'][i] ?? i + 1}</span><span className="grow"><Nick u={u} /></span>

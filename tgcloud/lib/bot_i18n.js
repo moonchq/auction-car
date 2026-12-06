@@ -41,7 +41,7 @@ const T = {
     // ---------- профиль, топ, рефералы ----------
     profile: '👤 <b>{nick}</b>{vip}\n💰 balance <b>{balance}</b>\n🚗 garage <b>{owned}/{cap}</b> · {value}\n🏆 ELO <b>{elo}</b>',
     profile_best: '\n⭐️ {icon} {name} · {price}',
-    top_worth: '💎 <b>Net worth: money + garage</b>', top_elo: '🏁 <b>Best racers · ELO</b>', top_balance: '💰 <b>Richest players</b>', top_garage: '🚗 <b>Most expensive garages</b>', top_wins: '🏆 <b>Most auction wins</b>',
+    top_worth: '💎 <b>Net worth</b>', top_elo: '🏁 <b>ELO</b>', top_balance: '💰 <b>Richest players</b>', top_garage: '🚗 <b>Most expensive garages</b>', top_wins: '🏆 <b>Most auction wins</b>',
     top_empty: 'Nobody here yet', b_t_worth: '💎 Net worth', b_t_elo: '🏁 ELO', b_t_balance: '💰 Balance', b_t_garage: '🚗 Garage', b_t_wins: '🏆 Auction',
     ref: '🤝 <b>Invite friends</b>\n<blockquote>🎁 You get <b>{inviter}</b>, your friend gets <b>{invited}</b>\n💰 Friend\'s first purchase — <b>+{first}</b> to you\n💜 Every {every} friends — an epic car</blockquote>Invited: <b>{count}</b>\n<code>{link}</code>',
     b_tasks: '🎯 Tasks', tasks: '🎯 <b>Tasks</b>\nComplete tasks — get money. Each reward is given once.\n<blockquote>{list}</blockquote>{earned}',
@@ -230,7 +230,7 @@ const T = {
     promo_money: '{m}', promo_container: '🎁 контейнер ×{n}', promo_vip: '👑 VIP', promo_car: '🚗 машина', promo_done: 'готово',
     profile: '👤 <b>{nick}</b>{vip}\n💰 баланс <b>{balance}</b>\n🚗 гараж <b>{owned}/{cap}</b> · {value}\n🏆 ELO <b>{elo}</b>',
     profile_best: '\n⭐️ {icon} {name} · {price}',
-    top_worth: '💎 <b>Состояние: деньги + гараж</b>', top_elo: '🏁 <b>Лучшие гонщики · ELO</b>', top_balance: '💰 <b>Самые богатые</b>', top_garage: '🚗 <b>Самые дорогие гаражи</b>', top_wins: '🏆 <b>Больше всех побед</b>',
+    top_worth: '💎 <b>Состояние</b>', top_elo: '🏁 <b>ELO</b>', top_balance: '💰 <b>Самые богатые</b>', top_garage: '🚗 <b>Самые дорогие гаражи</b>', top_wins: '🏆 <b>Больше всех побед</b>',
     top_empty: 'Пока пусто', b_t_worth: '💎 Состояние', b_t_elo: '🏁 ELO', b_t_balance: '💰 Баланс', b_t_garage: '🚗 Гараж', b_t_wins: '🏆 Аукцион',
     ref: '🤝 <b>Приглашайте друзей</b>\n<blockquote>🎁 Вам <b>{inviter}</b>, другу <b>{invited}</b>\n💰 Первая покупка друга — ещё <b>+{first}</b> вам\n💜 Каждые {every} друзей — эпическая машина</blockquote>Приглашено: <b>{count}</b>\n<code>{link}</code>',
     b_tasks: '🎯 Задания', tasks: '🎯 <b>Задания</b>\nВыполняйте задания — получайте деньги. Каждая награда — один раз.\n<blockquote>{list}</blockquote>{earned}',
