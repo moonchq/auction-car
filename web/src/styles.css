@@ -352,6 +352,8 @@ h3 { font-weight: 800; font-size: 14px; margin: 10px 0 4px; }
 .style-item .nm { padding: 0 10px; font-weight: 800; font-size: 14px; }
 .style-item .ft { padding: 0 10px; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
 .style-item .eq { position: absolute; top: 8px; right: 8px; z-index: 2; }
+.style-item > .rtag { margin: -4px 10px 0; align-self: flex-start; }
+.style-item::after { content: ""; position: absolute; left: 0; right: 0; top: 84px; height: 2px; background: var(--rc); opacity: .85; }
 
 /* ---------- открытие контейнера ---------- */
 .unbox { position: fixed; inset: 0; z-index: 200; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;

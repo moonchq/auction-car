@@ -15,7 +15,6 @@ import { friendsView } from './engine3.js';
 
 async function exec(db, q, p) { try { return await db.run(q, p); } catch (e) { throw toGameError(e) ?? e; } }
 const now = async (db) => (await db.get('SELECT now FROM v_now')).now;
-const ACTIVE = "('confirm', 'picking', 'started')";
 const rnd32 = () => Math.floor(Math.random() * 0x7fffffff);
 const intOf = (v) => { const n = Math.floor(Number(v)); return Number.isSafeInteger(n) ? n : null; };
 

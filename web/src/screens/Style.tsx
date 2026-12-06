@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Check } from 'lucide-react';
 import { call, errorText, haptic, toast } from '../tg';
 import { t } from '../i18n';
-import { Avatar, Money, ProfileBg } from '../components';
+import { Avatar, Money, ProfileBg, RarityTag } from '../components';
 import { AppBar, Seg } from '../ui';
 import { useStarsBuy } from './Shop';
 import { useApp } from '../App';
@@ -62,12 +62,13 @@ export function StyleBody() {
 
         <div className="style-grid">
           {items.map((c: any) => (
-            <button key={c.id} className={`style-item press${pick?.id === c.id ? ' on' : ''}`} onClick={() => setPick(c)}>
+            <button key={c.id} className={`style-item press r-${c.rarity ?? 'common'}${pick?.id === c.id ? ' on' : ''}`} onClick={() => setPick(c)}>
               {c.equipped && <span className="eq rtag r-epic"><Check size={11} /> {t('надето')}</span>}
               <div className="sw">
                 {c.kind === 'bg' ? <ProfileBg id={c.id} /> : <Avatar u={{ ...me.user, profile_frame: c.id }} size={50} />}
               </div>
               <div className="nm ell">{t(c.name)}</div>
+              <RarityTag r={c.rarity ?? 'common'} />
               <div className="ft">
                 {c.owned ? <span className="xs c-green b">{t('куплено')}</span> : <span className="sm b num">⭐ {c.stars}</span>}
               </div>
@@ -77,7 +78,7 @@ export function StyleBody() {
 
         {pick && (
           <div className="card" style={{ position: 'sticky', bottom: 86, zIndex: 5 }}>
-            <div className="row between"><b>{t(pick.name)}</b>{!pick.owned && <span className="num b">⭐ {pick.stars}</span>}</div>
+            <div className="row between"><span className="row g6"><b>{t(pick.name)}</b><RarityTag r={pick.rarity ?? 'common'} /></span>{!pick.owned && <span className="num b">⭐ {pick.stars}</span>}</div>
             {!pick.owned ? (
               <button className="btn go xl w" disabled={stars.busy || !pick.product} onClick={() => stars.buy(pick.product)}>
                 {t('Купить за ⭐ {n}', { n: pick.stars })}

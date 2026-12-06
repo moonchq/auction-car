@@ -59,3 +59,22 @@ test('эпическая машина за каждых 5 друзей', async (
   const car = await db.get(`SELECT c.rarity FROM car_grants g JOIN cars c ON c.id = g.car_id WHERE g.user_id = 2 AND g.source = 'referral'`);
   assert.equal(car.rarity, 'epic');
 });
+
+test('ценовая сетка оформления: цены на 4 или 9, потолки по редкости, редкость в витрине', async () => {
+  const { COSMETIC_GRID } = await import('../tgcloud/lib/ddl13.js');
+  const v = await C.cosmeticsView(db, 2);
+  assert.equal(v.items.length, Object.keys(COSMETIC_GRID).length, 'все 24 оформления в продаже');
+  // фоны: редкие до 34 (Гиперскорость — по утверждённой таблице), эпические до 66, легендарные до 100; рамки: до 50 / 100 / 150
+  const cap = { bg: { common: 19, rare: 34, epic: 66, mythic: 100 }, frame: { common: 29, rare: 50, epic: 100, mythic: 150 } };
+  for (const c of v.items) {
+    const [stars, rarity] = COSMETIC_GRID[c.id];
+    assert.equal(c.stars, stars, c.id); assert.equal(c.rarity, rarity, c.id);
+    assert.ok([4, 9].includes(c.stars % 10), `${c.id}: ${c.stars} оканчивается на 4 или 9`);
+    assert.ok(c.stars <= cap[c.kind][rarity], `${c.id}: ${c.stars} в пределах редкости`);
+  }
+  // витрина по цене
+  for (const kind of ['bg', 'frame']) {
+    const s = v.items.filter((c) => c.kind === kind).map((c) => c.stars);
+    assert.deepEqual(s, [...s].sort((a, b) => a - b));
+  }
+});

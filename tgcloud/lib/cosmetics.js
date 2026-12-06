@@ -1,7 +1,7 @@
 // cosmetics.js — фоны и рамки профиля: каталог с ценами в звёздах, надеть / снять.
 // Покупка — только за Telegram Stars (lib/stars.js, товар cos_<id>; выдаёт триггер star_pay_cos, миграция 49).
-import { NOW } from './sql.js';
 import { GameError, getUser, toGameError } from './engine.js';
+import { COSMETIC_GRID } from './ddl13.js';
 
 async function exec(db, q, p) { try { return await db.run(q, p); } catch (e) { throw toGameError(e) ?? e; } }
 
@@ -14,7 +14,7 @@ export async function cosmeticsView(db, uid) {
     WHERE (c.is_active = 1 AND sp.id IS NOT NULL) OR uc.user_id IS NOT NULL ORDER BY c.kind, c.sort`, { ':u': uid });
   return {
     balance: u.balance, bg: u.profile_bg ?? null, frame: u.profile_frame ?? null,
-    items: list.map((c) => ({ ...c, owned: !!c.owned, equipped: c.id === u.profile_bg || c.id === u.profile_frame })),
+    items: list.map((c) => ({ ...c, rarity: COSMETIC_GRID[c.id]?.[1] ?? 'common', owned: !!c.owned, equipped: c.id === u.profile_bg || c.id === u.profile_frame })),
   };
 }
 

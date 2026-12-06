@@ -13,7 +13,7 @@
 import { COPIES } from '../lib/sql.js';
 import { confirm as pvpConfirm } from '../lib/pvp.js';
 import { api as rawApi, db, InputFile } from 'sdk';
-import { ensureUser, joinRoom, leaveRoom, bid, sellCar, openContainer, upgradeGarage, answerOffer, claimBonus, buyVip, buyLot, toGameError, getUser, settings } from '../lib/engine.js';
+import { ensureUser, joinRoom, leaveRoom, bid, sellCar, openContainer, answerOffer, claimBonus, buyVip, buyLot, toGameError, getUser, settings } from '../lib/engine.js';
 import { saveUserSettings } from '../lib/engine3.js';
 import { sync, sendCar, postRoom } from '../lib/live.js';
 import { money, carCardText, RARITY } from '../lib/views.js';

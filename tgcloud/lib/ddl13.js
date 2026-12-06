@@ -366,3 +366,22 @@ export const MIGRATION_78 = Object.entries(COSMETIC_RESTARS).flatMap(([id, stars
   `UPDATE star_products SET stars = ${stars} WHERE id = 'cos_${id}'`,
   `UPDATE cosmetics SET sort = ${stars} WHERE id = '${id}'`,
 ]);
+
+// 79: утверждённая ценовая сетка оформления (звёзды; все цены оканчиваются на 4 или 9) и редкость каждого.
+// Редкость показывается в магазине (lib/cosmetics.js); витрина — по цене.
+export const COSMETIC_GRID = {
+  // рамки
+  chrome: [19, 'common'], finish: [24, 'common'], tire: [29, 'common'],
+  bolt: [39, 'rare'], tacho: [44, 'rare'], pulse: [49, 'rare'],
+  holo: [69, 'epic'], fire: [74, 'epic'], nitro: [79, 'epic'], rainbow: [94, 'epic'],
+  gold: [124, 'mythic'], legend: [149, 'mythic'],
+  // фоны
+  drift: [9, 'common'], carbon: [14, 'common'], checker: [19, 'common'],
+  storm: [24, 'rare'], galaxy: [29, 'rare'], warp: [34, 'rare'],
+  flames: [49, 'epic'], nightcity: [54, 'epic'], hologram: [59, 'epic'], neon: [64, 'epic'],
+  aurora: [84, 'mythic'], goldrush: [99, 'mythic'],
+};
+export const MIGRATION_79 = Object.entries(COSMETIC_GRID).flatMap(([id, [stars]]) => [
+  `UPDATE star_products SET stars = ${stars}, was_stars = NULL WHERE id = 'cos_${id}'`,
+  `UPDATE cosmetics SET sort = ${stars} WHERE id = '${id}'`,
+]);
