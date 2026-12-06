@@ -22,8 +22,9 @@ const intOf = (v) => { const n = Math.floor(Number(v)); return Number.isSafeInte
 export async function profile(db, uid) {
   await db.run(`INSERT OR IGNORE INTO pvp_profile (user_id, created_at) VALUES (:u, ${NOW})`, { ':u': uid });
   const p = await db.get('SELECT * FROM pvp_profile WHERE user_id = :u', { ':u': uid });
-  const xp = p.xp_earned + p.xp_paid, level = U.levelOf(xp);
-  return { ...p, xp, level, next: level < U.SKILL_MAX ? U.xpForLevel(level + 1) : null, from: U.xpForLevel(level), buyable: U.xpBuyable(p.xp_earned, p.xp_paid) };
+  // купленный опыт: xp_paid — до миграции 80 (не больше заработанного), xp_bought — после (до 30 уровня)
+  const xp = p.xp_earned + p.xp_paid + (p.xp_bought ?? 0), level = U.levelOf(xp);
+  return { ...p, xp, bought: p.xp_paid + (p.xp_bought ?? 0), level, next: level < U.SKILL_MAX ? U.xpForLevel(level + 1) : null, from: U.xpForLevel(level), buyable: U.xpBuyable(xp) };
 }
 // лучший ELO за 14 суток — из неизменяемого журнала (значения до и после каждой рейтинговой гонки в окне)
 export async function peak14(db, uid) {
@@ -139,6 +140,8 @@ export async function matchQueue(db) {
 }
 
 const FRIEND_PICK_S = 60;
+// вызов друга: без ставки (mode 'friend') или на ставку (mode 'stake', friend = 1) — без ELO и опыта в обоих случаях
+const isFriend = (m) => m.mode === 'friend' || m.friend === 1;
 // новый матч: трасса и погода случайны и сразу видны обоим; кто искал из фона — подтверждает за 60 с
 async function createMatch(db, { a, b, mode, stake, friend = null }) {
   const track = R.TRACK_IDS[Math.floor(Math.random() * R.TRACK_IDS.length)];
@@ -149,12 +152,12 @@ async function createMatch(db, { a, b, mode, stake, friend = null }) {
   const bgA = friend ? 1 : a.background ? 1 : 0, bgB = friend ? 0 : b.background ? 1 : 0;
   const confirm = !friend && (bgA || bgB);
   const r = await exec(db,
-    `INSERT INTO pvp_matches (op_id, a, b, lo, hi, mode, stake, fee_bps, track, weather, seed, status, ok_a, ok_b, bg_a, bg_b, created_at, deadline)
+    `INSERT INTO pvp_matches (op_id, a, b, lo, hi, mode, stake, fee_bps, track, weather, seed, status, ok_a, ok_b, bg_a, bg_b, created_at, deadline, friend)
      VALUES (:op, :a, :b, min(:a, :b), max(:a, :b), :m, :s, CASE WHEN :m = 'stake' THEN (SELECT v FROM settings WHERE k = 'race_pvp_fee_bps') ELSE 0 END,
-       :tr, :w, :seed, :st, :oka, :okb, :bga, :bgb, ${NOW}, ${NOW} + :dl)`,
+       :tr, :w, :seed, :st, :oka, :okb, :bga, :bgb, ${NOW}, ${NOW} + :dl, :fr)`,
     { ':op': `pvp:${Math.min(a.user_id, b.user_id)}:${Math.max(a.user_id, b.user_id)}:${t}:${friend ? 'f' + friend : 'q'}:${rnd32()}`, ':a': a.user_id, ':b': b.user_id, ':m': mode, ':s': stake,
       ':tr': track, ':w': weather, ':seed': rnd32(), ':st': confirm ? 'confirm' : 'picking', ':oka': confirm && bgA ? 0 : 1, ':okb': confirm && bgB ? 0 : 1,
-      ':bga': bgA, ':bgb': bgB, ':dl': confirm ? U.CONFIRM_S : friend ? FRIEND_PICK_S : U.PICK_S });
+      ':bga': bgA, ':bgb': bgB, ':dl': confirm ? U.CONFIRM_S : friend ? FRIEND_PICK_S : U.PICK_S, ':fr': friend && mode === 'stake' ? 1 : 0 });
   const id = r.lastInsertRowid;
   for (const [u, bg] of [[a.user_id, bgA], [b.user_id, bgB]]) {
     if (bg) await db.run(`INSERT INTO outbox (chat_id, kind, ref, created_at) VALUES (:u, 'pvp_found', :m, ${NOW})`, { ':u': u, ':m': id });
@@ -193,11 +196,11 @@ async function cancel(db, m, reason, missed = []) {
     { ':i': m.id, ':r': reason });
   if (!r.rowsAffected) return false;
   // вызов друга: отказ или молчание друга в счёт пропусков не идёт
-  for (const u of m.mode === 'friend' ? [] : missed) {
+  for (const u of isFriend(m) ? [] : missed) {
     await db.run(`UPDATE pvp_profile SET lock_until = CASE WHEN miss_streak + 1 >= ${U.MISS_LIMIT} THEN ${NOW} + ${U.MISS_LOCK_S} ELSE lock_until END,
         miss_streak = CASE WHEN miss_streak + 1 >= ${U.MISS_LIMIT} THEN 0 ELSE miss_streak + 1 END WHERE user_id = :u`, { ':u': u });
   }
-  if (m.mode !== 'friend' && ['not_confirmed', 'declined'].includes(reason)) {
+  if (!isFriend(m) && ['not_confirmed', 'declined'].includes(reason)) {
     for (const u of [m.a, m.b]) {
       if (missed.includes(u)) continue;
       try {
@@ -243,7 +246,7 @@ async function startMatch(db, m) {
     { ':i': m.id, ':a': m.a, ':b': m.b, ':ca': A.car.user_car_id, ':cb': B.car.user_car_id, ':sa': JSON.stringify(snap(A.car)), ':sb': JSON.stringify(snap(B.car)),
       ':pa': A.pts, ':pb': B.pts, ':ba': A.best, ':bb': B.best, ':bca': A.bestCar, ':bcb': B.bestCar, ':la': A.level, ':lb': B.level, ':r': ranked });
   try {
-    try { await run(m.mode === 'friend' ? 0 : 1); } catch (e) {
+    try { await run(isFriend(m) ? 0 : 1); } catch (e) {
       // рейтинг меняют только первые 2 рейтинговые гонки пары за 24 ч — дальше гонка идёт без изменения ELO
       if (e.code === 'PVP_RANKED_LIMIT') await run(0); else throw e;
     }
@@ -264,10 +267,10 @@ async function finishMatch(db, m) {
   const dA = m.ranked ? U.eloDelta(m.elo_a, m.elo_b, s, pa.ranked) : 0;
   const dB = m.ranked ? U.eloDelta(m.elo_b, m.elo_a, 1 - s, pb.ranked) : 0;
   const xpOf = async (u, side) => {
-    if (m.mode === 'friend') return 0;
+    if (isFriend(m)) return 0;
     // опыт — за первые 40 гонок в сутки и первые 3 гонки с одним соперником за сутки
-    const day = await db.get(`SELECT count(*) AS n FROM pvp_matches WHERE (a = :u OR b = :u) AND status = 'done' AND mode <> 'friend' AND finished_at > ${NOW} - 86400`, { ':u': u });
-    const pair = await db.get(`SELECT count(*) AS n FROM pvp_matches WHERE lo = :lo AND hi = :hi AND status = 'done' AND mode <> 'friend' AND finished_at > ${NOW} - 86400`, { ':lo': m.lo, ':hi': m.hi });
+    const day = await db.get(`SELECT count(*) AS n FROM pvp_matches WHERE (a = :u OR b = :u) AND status = 'done' AND mode <> 'friend' AND friend = 0 AND finished_at > ${NOW} - 86400`, { ':u': u });
+    const pair = await db.get(`SELECT count(*) AS n FROM pvp_matches WHERE lo = :lo AND hi = :hi AND status = 'done' AND mode <> 'friend' AND friend = 0 AND finished_at > ${NOW} - 86400`, { ':lo': m.lo, ':hi': m.hi });
     if (day.n >= U.XP.dailyRaces || pair.n >= U.XP.pairRaces) return 0;
     return U.raceXp({ won: res.winner === side, dnf: res.dnf[side], close: res.close });
   };
@@ -280,7 +283,7 @@ async function finishMatch(db, m) {
     for (const [u, bg] of [[m.a, m.bg_a], [m.b, m.bg_b]]) {
       if (bg) await db.run(`INSERT INTO outbox (chat_id, kind, ref, created_at) VALUES (:u, 'pvp_done', :m, ${NOW})`, { ':u': u, ':m': m.id });
     }
-    if (m.mode !== 'friend') {
+    if (!isFriend(m)) {
       for (const u of [m.a, m.b]) { try { await checkLossSeries(db, u); } catch (e) { console.warn('pvp flag', String(e?.message ?? e)); } }
       try { await checkPair(db, m); } catch (e) { console.warn('pvp pair', String(e?.message ?? e)); }
     }
@@ -304,28 +307,48 @@ export async function pvpTick(db, { limit = 10 } = {}) {
   await remindFlags(db);
 }
 
-// ---------- вызов друга по ссылке: без ELO, без ставок, без опыта
-export async function challengeCreate(db, uid, to = null) {
+// лимит пары на ставки (2 начавшиеся гонки за 24 ч) — проверка заранее, чтобы не создавать матч, который отменится на старте
+async function pairStakeFull(db, x, y) {
+  const r = await db.get(`SELECT count(*) AS n FROM pvp_pair_slots WHERE kind = 'stake' AND lo = :lo AND hi = :hi AND started_at > ${NOW} - 86400`,
+    { ':lo': Math.min(x, y), ':hi': Math.max(x, y) });
+  return r.n >= U.STAKE_PAIR_DAY;
+}
+// ставка вызова: 0 (просто покататься) или ступень из STAKE_TIERS; деньги и заморозка ставок проверяются заранее,
+// списываются — только при начале матча (триггеры pvp_matches), как у ставок из поиска
+async function stakeFor(db, uid, stake) {
+  const s = intOf(stake ?? 0) ?? -1;
+  if (s === 0) return 0;
+  if (!U.STAKE_TIERS.includes(s)) throw new GameError('BAD_STAKE');
+  if (await review(db, uid)) throw new GameError('STAKE_REVIEW');
+  if ((await getUser(db, uid)).balance < s) throw new GameError('INSUFFICIENT_FUNDS');
+  return s;
+}
+
+// ---------- вызов друга по ссылке: без ELO и опыта; без ставки или на ставку из ступеней
+export async function challengeCreate(db, uid, to = null, stake = 0) {
   if (await db.get('SELECT 1 AS x FROM pvp_busy WHERE user_id = :u', { ':u': uid })) throw new GameError('PVP_BUSY');
+  const s = await stakeFor(db, uid, stake);
+  if (s && to && await pairStakeFull(db, uid, to)) throw new GameError('PAIR_STAKE_LIMIT');
   await db.run(`UPDATE pvp_challenges SET status = 'cancelled' WHERE from_id = :u AND status = 'open'`, { ':u': uid });
   const code = Array.from({ length: 10 }, () => 'abcdefghijkmnpqrstuvwxyz23456789'[Math.floor(Math.random() * 32)]).join('');
-  const r = await exec(db, `INSERT INTO pvp_challenges (code, from_id, to_id, created_at, expires_at) VALUES (:c, :u, :to, ${NOW}, ${NOW} + ${U.CHALLENGE_S})`, { ':c': code, ':u': uid, ':to': to });
-  return { code, expires_in: U.CHALLENGE_S, id: r.lastInsertRowid };
+  const r = await exec(db, `INSERT INTO pvp_challenges (code, from_id, to_id, stake, created_at, expires_at) VALUES (:c, :u, :to, :s, ${NOW}, ${NOW} + ${U.CHALLENGE_S})`,
+    { ':c': code, ':u': uid, ':to': to, ':s': s });
+  return { code, stake: s, expires_in: U.CHALLENGE_S, id: r.lastInsertRowid };
 }
-// вызов друга из списка в Mini App: тот же вызов (без ELO, ставок и опыта), но принять может только он;
+// вызов друга из списка в Mini App: тот же вызов (без ELO и опыта, ставка по желанию), но принять может только он;
 // звать можно тех, кто в списке быстрого выбора (друзья, рефералы, недавние сделки и гонки) — не случайных игроков
-export async function challengeFriend(db, uid, toId) {
+export async function challengeFriend(db, uid, toId, stake = 0) {
   const to = intOf(toId);
   if (!to) throw new GameError('BAD_INPUT');
   if (to === uid) throw new GameError('SELF_RACE');
   if (!(await friendsView(db, uid)).pick.some((f) => f.id === to)) throw new GameError('PVP_NOT_FRIEND');
-  const c = await challengeCreate(db, uid, to);
+  const c = await challengeCreate(db, uid, to, stake);
   await db.run(`INSERT INTO outbox (chat_id, kind, ref, created_at) VALUES (:u, 'pvp_invite', :c, ${NOW})`, { ':u': to, ':c': c.id });
   return c;
 }
 // входящие вызовы игроку (из списка друзей) — показываются в разделе «Гонки»
 async function invitesFor(db, uid) {
-  return db.all(`SELECT c.code, c.expires_at - ${NOW} AS expires_in, u.id, u.username, u.first_name, u.photo_url, u.is_vip, u.profile_frame
+  return db.all(`SELECT c.code, c.stake, c.expires_at - ${NOW} AS expires_in, u.id, u.username, u.first_name, u.photo_url, u.is_vip, u.profile_frame
     FROM pvp_challenges c JOIN users u ON u.id = c.from_id WHERE c.to_id = :u AND c.status = 'open' AND c.expires_at > ${NOW} ORDER BY c.id DESC LIMIT 5`, { ':u': uid });
 }
 export async function challengeCancel(db, uid) {
@@ -345,11 +368,17 @@ export async function challengeAccept(db, uid, code) {
   if (ch.status !== 'open' || ch.expires_at <= t) throw new GameError('PVP_CHALLENGE_CLOSED');
   if (ch.to_id != null && ch.to_id !== uid) throw new GameError('PVP_CHALLENGE_NOT_FOUND'); // открытый вызов другому игроку
   for (const u of [uid, ch.from_id]) if (!(await db.get("SELECT 1 AS x FROM user_cars WHERE user_id = :u AND status = 'owned' LIMIT 1", { ':u': u }))) throw new GameError('NO_CARS');
+  // на ставку: у принявшего хватает денег и ставки не заморожены; у вызвавшего — тоже (иначе понятная ошибка, а не отмена)
+  if (ch.stake > 0) {
+    await stakeFor(db, uid, ch.stake);
+    if (await review(db, ch.from_id) || (await getUser(db, ch.from_id)).balance < ch.stake) throw new GameError('PVP_CHALLENGER_STAKE');
+    if (await pairStakeFull(db, uid, ch.from_id)) throw new GameError('PAIR_STAKE_LIMIT');
+  }
   const r = await db.run(`UPDATE pvp_challenges SET status = 'accepted', to_id = :u WHERE id = :i AND status = 'open'`, { ':u': uid, ':i': ch.id });
   if (!r.rowsAffected) throw new GameError('PVP_CHALLENGE_CLOSED');
   let id;
   try {
-    id = await createMatch(db, { a: { user_id: ch.from_id }, b: { user_id: uid }, mode: 'friend', stake: 0, friend: ch.id });
+    id = await createMatch(db, { a: { user_id: ch.from_id }, b: { user_id: uid }, mode: ch.stake > 0 ? 'stake' : 'friend', stake: ch.stake, friend: ch.id });
   } catch (e) {
     await db.run(`UPDATE pvp_challenges SET status = 'open', to_id = :to WHERE id = :i AND status = 'accepted' AND match_id IS NULL`, { ':i': ch.id, ':to': ch.to_id });
     throw toGameError(e) ?? e;
@@ -358,7 +387,7 @@ export async function challengeAccept(db, uid, code) {
   return matchView(db, uid, id);
 }
 
-// ---------- покупка опыта за $: купленного не больше заработанного, цена по уровню каждой единицы (деньги сгорают)
+// ---------- покупка опыта за $: $1 за единицу, до 30 уровня (деньги сгорают)
 export async function buyXp(db, uid, amount) {
   const n = intOf(amount);
   if (!n || n <= 0) throw new GameError('BAD_AMOUNT');
@@ -485,7 +514,7 @@ export async function matchView(db, uid, id) {
   const side = sideOf(m, uid), me = side === 0 ? 'a' : 'b', op = side === 0 ? 'b' : 'a';
   const t = await now(db);
   const out = {
-    id: m.id, mode: m.mode, stake: m.stake, fee_bps: m.fee_bps, track: m.track, weather: m.weather, status: m.status, side,
+    id: m.id, mode: m.mode, friend: isFriend(m), stake: m.stake, fee_bps: m.fee_bps, track: m.track, weather: m.weather, status: m.status, side,
     sectors: R.TRACKS[m.track].sec, // участки трассы [тип, длина м] — для проигрывания гонки на карте
     deadline_in: ['confirm', 'picking'].includes(m.status) ? Math.max(0, m.deadline - t) : null,
     confirmed: { me: !!m[`ok_${me}`], opponent: !!m[`ok_${op}`] },
@@ -513,12 +542,12 @@ export async function state(db, uid) {
   const busy = await db.get('SELECT match_id FROM pvp_busy WHERE user_id = :u', { ':u': uid });
   const rv = await review(db, uid);
   const peak = await peak14(db, uid);
-  const ch = await db.get(`SELECT c.code, c.expires_at, c.to_id, u.username AS to_username, u.first_name AS to_first_name FROM pvp_challenges c LEFT JOIN users u ON u.id = c.to_id
+  const ch = await db.get(`SELECT c.code, c.stake, c.expires_at, c.to_id, u.username AS to_username, u.first_name AS to_first_name FROM pvp_challenges c LEFT JOIN users u ON u.id = c.to_id
     WHERE c.from_id = :u AND c.status = 'open' AND c.expires_at > ${NOW} ORDER BY c.id DESC LIMIT 1`, { ':u': uid });
   // последний завершённый матч — чтобы показать итог тому, кто ждал на экране поиска
   const last = await db.get(`SELECT id FROM pvp_matches WHERE (a = :u OR b = :u) AND status IN ('done', 'cancelled') ORDER BY id DESC LIMIT 1`, { ':u': uid });
   return {
-    profile: { elo: p.elo, ranked: p.ranked, races: p.races, wins: p.wins, level: p.level, xp: p.xp, xp_earned: p.xp_earned, xp_paid: p.xp_paid,
+    profile: { elo: p.elo, ranked: p.ranked, races: p.races, wins: p.wins, level: p.level, xp: p.xp, xp_earned: p.xp_earned, xp_paid: p.bought,
       level_from: p.from, level_next: p.next, buyable: p.buyable, max_level: U.SKILL_MAX },
     stake_rating: U.stakeRating(p.elo, peak),
     stakes: U.STAKE_TIERS,
@@ -528,7 +557,7 @@ export async function state(db, uid) {
     last_match_id: last?.id ?? null,
     review: rv ? { since: rv.created_at, waiting_s: t - rv.created_at } : null,
     locked_s: Math.max(0, p.lock_until - t),
-    challenge: ch ? { code: ch.code, expires_in: ch.expires_at - t, to: ch.to_id ? { id: ch.to_id, username: ch.to_username, first_name: ch.to_first_name } : null } : null,
+    challenge: ch ? { code: ch.code, stake: ch.stake, expires_in: ch.expires_at - t, to: ch.to_id ? { id: ch.to_id, username: ch.to_username, first_name: ch.to_first_name } : null } : null,
     invites: await invitesFor(db, uid),
   };
 }
@@ -539,7 +568,7 @@ export async function history(db, uid, { limit = 20 } = {}) {
      WHERE (m.a = :u OR m.b = :u) AND m.status = 'done' ORDER BY m.id DESC LIMIT :n`, { ':u': uid, ':n': Math.min(50, limit) });
   return rows.map((m) => {
     const s = sideOf(m, uid), me = s ? 'b' : 'a';
-    return { id: m.id, mode: m.mode, stake: m.stake, track: m.track, weather: m.weather, finished_at: m.finished_at,
+    return { id: m.id, mode: m.mode, friend: isFriend(m), stake: m.stake, track: m.track, weather: m.weather, finished_at: m.finished_at,
       opponent: { id: s ? m.a : m.b, username: m.username, first_name: m.first_name },
       result: m.winner === -1 ? 'draw' : m.winner === s ? 'win' : 'loss', d_elo: m[`d_elo_${me}`], xp: m[`xp_${me}`],
       car: JSON.parse(m[`snap_${me}`] || '{}').name ?? null };

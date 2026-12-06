@@ -7,6 +7,8 @@ import { currentSeason } from './engine3.js';
 import { money, esc } from './views.js';
 import { tr, nameL } from './bot_i18n.js';
 import { DELUXE_LEVELS } from './ddl6.js';
+// премиум Battle Pass — один раз за сезон, делюкс — до 3 раз за сезон (миграция 80)
+export const DELUXE_MAX = 3;
 import { APP_NAME } from './config.js';
 
 async function bpState(db, uid) {
@@ -14,7 +16,8 @@ async function bpState(db, uid) {
   if (!se) return { se: null };
   const pr = (await db.get('SELECT xp, premium, deluxe FROM bp_progress WHERE user_id = :u AND season = :s', { ':u': uid, ':s': se.id })) ?? { xp: 0, premium: 0, deluxe: 0 };
   const level = Math.min(se.levels, Math.floor(pr.xp / se.xp_level));
-  return { se, premium: pr.premium === 1, deluxe: pr.deluxe === 1, level, max: se.levels };
+  // deluxe — сколько раз куплен делюкс в этом сезоне (до DELUXE_MAX)
+  return { se, premium: pr.premium === 1, deluxe: pr.deluxe, level, max: se.levels };
 }
 
 const SEASONAL = ['bp', 'bpdx', 'bplvl'];
@@ -30,7 +33,7 @@ function blocker(p, u, b, own = new Set()) {
   if (['bp', 'bpdx', 'bplvl'].includes(p.kind) && !b.se) return 'BP_NO_SEASON';
   if (p.kind === 'bp' && b.premium) return 'BP_ALREADY';
   if (p.kind === 'bpdx' && !b.premium) return 'BP_NEED_PREMIUM';
-  if (p.kind === 'bpdx' && b.deluxe) return 'BP_DELUXE_ALREADY';
+  if (p.kind === 'bpdx' && b.deluxe >= DELUXE_MAX) return 'BP_DELUXE_ALREADY';
   if ((p.kind === 'bpdx' || p.kind === 'bplvl') && b.level >= b.max) return 'BP_MAX_LEVEL';
   return null;
 }
@@ -49,10 +52,10 @@ export async function starProducts(db, uid) {
     ...p,
     // выгода относительно самого маленького пакета, в процентах
     bonus_pct: p.kind === 'money' && Number.isFinite(base) ? Math.round(((p.money / p.stars) / base - 1) * 100) : 0,
-    owned: p.kind === 'vip' ? u.is_vip === 1 : p.kind === 'bp' ? b.premium : p.kind === 'bpdx' ? b.deluxe : false,
+    owned: p.kind === 'vip' ? u.is_vip === 1 : p.kind === 'bp' ? b.premium : p.kind === 'bpdx' ? b.deluxe >= DELUXE_MAX : false,
     blocked: blocker(p, u, b),
     ...(p.kind === 'bp' ? { season: b.se?.name ?? null, car } : {}),
-    ...(p.kind === 'bpdx' ? { car: dxCar, levels: DELUXE_LEVELS } : {}),
+    ...(p.kind === 'bpdx' ? { car: dxCar, levels: DELUXE_LEVELS, bought: b.deluxe ?? 0, max: DELUXE_MAX } : {}),
     ...(p.kind === 'vip' ? { perks: vipPerks(st, vipCar), car: vipCar } : {}),
   }));
 }
@@ -85,7 +88,7 @@ function productDescription(p, st, car, cos = null) {
   if (p.kind === 'cosmetic') return `${cos?.kind === 'frame' ? 'Анимированная рамка аватара' : 'Анимированный фон профиля'} «${cos?.name ?? ''}» навсегда. Сразу надевается, видно всем игрокам.`;
   if (p.kind === 'money') return `Игровая валюта ${APP_NAME}: ${money(p.money)} сразу на баланс.`;
   if (p.kind === 'vip') return `${car ? `${car.name} в подарок. ` : ''}Навсегда: +${st.garage_vip_bonus} мест в гараже, бонус ${money(st.daily_bonus_vip)} в 00:00 и 12:00, комиссии ниже (переводы ${st.comm_transfer_vip_bps / 100}%, рынок ${st.comm_player_vip_bps / 100}%, быстрая продажа ${st.comm_quick_vip_bps / 100}% в течение ${(st.quick_sell_window_vip_s ?? 7200) / 3600} ч).`;
-  if (p.kind === 'bpdx') return `${car ? `Легендарная ${car.name} сразу в гараж + ` : ''}${DELUXE_LEVELS} уровней Battle Pass. Только для владельцев премиума.`;
+  if (p.kind === 'bpdx') return `${car ? `Легендарная ${car.name} сразу в гараж + ` : ''}${DELUXE_LEVELS} уровней Battle Pass. Только для владельцев премиума, до ${DELUXE_MAX} раз за сезон.`;
   if (p.kind === 'bplvl') return 'Сразу открывает следующий уровень Battle Pass.';
   return `${car ? `Машина ${car.name} сразу в гараж + ` : ''}премиум-награды всех уровней сезона.`;
 }
@@ -116,7 +119,7 @@ function parsePayload(s) {
 
 const WHY = {
   ALREADY_VIP: 'VIP у вас уже есть.', BP_ALREADY: 'Премиум этого сезона у вас уже есть.', BP_NO_SEASON: 'Сезон Battle Pass сейчас не идёт.',
-  ALREADY_OWNED: 'Это оформление у вас уже есть.', BP_NEED_PREMIUM: 'Делюкс доступен только после покупки премиума.', BP_DELUXE_ALREADY: 'Делюкс уже куплен.', BP_MAX_LEVEL: 'Все уровни уже открыты.',
+  ALREADY_OWNED: 'Это оформление у вас уже есть.', BP_NEED_PREMIUM: 'Делюкс доступен только после покупки премиума.', BP_DELUXE_ALREADY: 'Делюкс в этом сезоне уже куплен 3 раза.', BP_MAX_LEVEL: 'Все уровни уже открыты.',
 };
 
 // pre_checkout_query: последний шанс отказать до списания звёзд.

@@ -9,7 +9,7 @@ import { t } from '../i18n';
 import { RaceMap, WICON, type Side } from '../RaceMap';
 import * as D from '../drive.js';
 import { fx } from '../sound';
-import { Pvp } from './Pvp';
+import { Pvp, PvpHistory } from './Pvp';
 
 const DNF = 999_999;
 const sec = (ms: number | null | undefined) => (ms == null || ms >= DNF ? t('сход') : (ms / 1000).toFixed(2).replace('.', ',') + t(' с'));
@@ -78,7 +78,7 @@ export function Race() {
   return (
     <>
       <AppBar title={t('Гонки')} help={<>
-        <p>{t('1 на 1: соперник подбирается по ELO, трасса и погода объявляются после подбора. Без ставки — меняются ELO и опыт навыка; на ставку — победитель забирает банк минус 5%; вызов друга — просто на интерес.')}</p>
+        <p>{t('1 на 1: режим ELO — соперник онлайн по рейтингу, меняются ELO и опыт навыка. На ставку (5 000, 20 000, 50 000 или 100 000) — соперник онлайн или друг, победитель забирает банк минус 5%; с другом ELO и опыт не меняются.')}</p>
         {d?.legacy_open && <p>{t('Вызов: ваше время увидят все, кто его обгонит — заберёт банк, не обгонят — банк ваш. Комиссия {n}%.', { n: lim.fee_bps / 100 })}</p>}
       </>} />
       <div className="page">
@@ -104,8 +104,9 @@ export function Race() {
 
         {tab === 'history' && (
           <>
-            {d && <div className="grid2"><div className="card"><div className="h2 num">{d.stats.n}</div><div className="sm muted">{t('заездов')}</div></div><div className="card"><div className="h2 num c-green">{d.stats.wins}</div><div className="sm muted">{t('побед')}</div></div></div>}
-            {d?.mine?.length ? (
+            <PvpHistory />
+            {d?.mine?.length ? (<>
+              <div className="sect"><span className="t">{t('Прежние заезды ({n}, побед {w})', { n: d.stats.n, w: d.stats.wins })}</span></div>
               <div className="card list">
                 {d.mine.map((r: any) => {
                   const won = r.winner_id === me.user.id;
@@ -117,7 +118,7 @@ export function Race() {
                     onClick={r.status === 'done' ? () => (r.held ? openReplay(r) : setOld(r)) : undefined} />;
                 })}
               </div>
-            ) : <Empty icon={Flag} title={t('Заездов ещё не было')} />}
+            </>) : null}
           </>
         )}
       </div>

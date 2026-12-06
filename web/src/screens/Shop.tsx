@@ -105,7 +105,8 @@ export function ShopPage() {
               <div className="dx-box">
                 <div className="row g6"><span className="rtag r-mythic">{t('Делюкс')}</span><span className="sm muted">{t('+{n} уровней и легендарная машина', { n: dx.levels ?? 5 })}</span></div>
                 {dx.car && <SeasonCar car={dx.car} label={t('Сразу в гараж с делюксом')} />}
-                {bp.owned ? (!dx.blocked && <button className="btn go w" disabled={stars.busy} onClick={() => stars.buy('bpdx')}>💎 {t('Делюкс за ⭐ {s}', { s: dx.stars })}</button>)
+                {bp.owned ? (!dx.blocked && <><button className="btn go w" disabled={stars.busy} onClick={() => stars.buy('bpdx')}>💎 {t('Делюкс за ⭐ {s}', { s: dx.stars })}</button>
+                  <div className="xs muted">{t('Делюкс можно купить до {m} раз за сезон · куплено {n}', { m: dx.max ?? 3, n: dx.bought ?? 0 })}</div></>)
                   : <div className="xs faint">{t('Откроется после покупки премиума · ⭐ {s}', { s: dx.stars })}</div>}
               </div>
             )}

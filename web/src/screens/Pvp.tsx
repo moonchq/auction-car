@@ -30,11 +30,10 @@ export function Pvp() {
   const { me, reload } = useApp();
   const [s, setS] = useState<any>(null);
   const [mode, setMode] = useState<'free' | 'stake'>('free');
-  const [stake, setStake] = useState(1000);
+  const [stake, setStake] = useState(5000);
   const [busy, setBusy] = useState(false);
   const [view, setView] = useState<any>(null);       // завершённая гонка — проигрывание и итог
   const [skill, setSkill] = useState(false);
-  const [hist, setHist] = useState<any[] | null>(null);
   const [friend, setFriend] = useState<any>(null);
   const active = useRef<number | null>(null);
 
@@ -105,7 +104,7 @@ export function Pvp() {
 
       {review && (
         <div className="card pvp-note"><ShieldAlert size={18} />
-          <span className="sm">{t('Гонки на ставку временно недоступны: идёт проверка ({h}). Гонки без ставки доступны.', { h: dur(s.review.waiting_s) })}</span>
+          <span className="sm">{t('Гонки на ставку временно недоступны: идёт проверка ({h}). Гонки в режиме ELO доступны.', { h: dur(s.review.waiting_s) })}</span>
         </div>
       )}
 
@@ -113,27 +112,27 @@ export function Pvp() {
         : s.queue ? <Searching q={s.queue} busy={busy} onCancel={() => act(() => api('leave'))} />
         : (
           <div className="card col g12">
-            <Seg value={mode} onChange={setMode} options={[['free', t('Без ставки')], ['stake', t('На ставку')]]} />
+            <Seg value={mode} onChange={setMode} options={[['free', 'ELO'], ['stake', t('На ставку')]]} />
             {mode === 'stake' && (
               <>
-                <div className="chips">{s.stakes.map((v: number) => <button key={v} className={`chip${stake === v ? ' on' : ''}`} disabled={v > me.balance} onClick={() => setStake(v)}>{money(v)}</button>)}</div>
-                <div className="xs muted">{t('Ставки равные. Победитель забирает банк минус {n}%. Сошли оба — ставки возвращаются.', { n: 5 })}</div>
+                <div className="pvp-stakes">{s.stakes.map((v: number) => <button key={v} className={`chip${stake === v ? ' on' : ''}`} disabled={v > me.balance} onClick={() => setStake(v)}>{money(v)}</button>)}</div>
+                <div className="xs muted">{t('Ставки равные. Победитель забирает банк минус {n}%. Сошли оба — ставки возвращаются. Соперник — онлайн или друг.', { n: 5 })}</div>
                 {stakeHint && <div className="xs pvp-hint">{t('Для подбора соперника на ставку используется рейтинг {r} — он может быть выше вашего ELO ({e}) после недавнего снижения.', { r: s.stake_rating, e: p.elo })}</div>}
               </>
             )}
-            {mode === 'free' && <div className="xs muted">{t('Без ставки: меняется ELO, начисляется опыт навыка.')}</div>}
+            {mode === 'free' && <div className="xs muted">{t('ELO: соперник онлайн по рейтингу, меняется ELO, начисляется опыт навыка. С друзьями — только на ставку.')}</div>}
             {s.locked_s > 0
               ? <div className="sm muted center"><Clock size={14} /> {t('Поиск на паузе ещё {t}: три найденных соперника подряд не были подтверждены', { t: mmss(s.locked_s) })}</div>
               : <button className="btn go xl w" disabled={busy || (mode === 'stake' && (review || stake > me.balance))}
                   onClick={() => act(() => api('join', { mode, stake: mode === 'stake' ? stake : 0 }), () => haptic('light'))}>
                   <Search size={19} /> {t('Найти соперника')}
                 </button>}
-            <button className="btn w" disabled={busy} onClick={() => setFriend({})}><Users size={18} /> {t('Вызвать друга')}</button>
+            {mode === 'stake' && <button className="btn w" disabled={busy || review || stake > me.balance} onClick={() => setFriend({ stake })}><Users size={18} /> {t('Вызвать друга на {m}', { m: money(stake) })}</button>}
             {s.challenge && (
               <div className="row between sm">
                 <span className="muted">{s.challenge.to
                   ? t('Вызов отправлен: {n} · ещё {t}', { n: who(s.challenge.to), t: mmss(s.challenge.expires_in) })
-                  : t('Ссылка-вызов действует ещё {t}', { t: mmss(s.challenge.expires_in) })}</span>
+                  : t('Ссылка-вызов действует ещё {t}', { t: mmss(s.challenge.expires_in) })}{s.challenge.stake ? ' · ' + money(s.challenge.stake) : ''}</span>
                 <button className="btn ghost s" onClick={() => act(() => api('challenge_cancel'))}><X size={14} /> {t('Отменить')}</button>
               </div>
             )}
@@ -145,26 +144,22 @@ export function Pvp() {
           {s.invites.map((v: any) => (
             <div key={v.code} className="li">
               <Avatar u={v} size={32} />
-              <span className="grow"><b>{who(v)}</b><br /><span className="xs muted">{t('вызывает на гонку 1 на 1 · ещё {t}', { t: mmss(v.expires_in) })}</span></span>
+              <span className="grow"><b>{who(v)}</b><br /><span className="xs muted">{v.stake ? t('ставка {m} · ещё {t}', { m: money(v.stake), t: mmss(v.expires_in) }) : t('вызывает на гонку 1 на 1 · ещё {t}', { t: mmss(v.expires_in) })}</span></span>
               <button className="btn ghost s" disabled={busy} onClick={() => act(() => api('challenge_decline', { code: v.code }))}><X size={14} /></button>
-              <button className="btn go s" disabled={busy} onClick={() => act(() => api('challenge_accept', { code: v.code }), () => haptic('success'))}><Check size={14} /> {t('Принять')}</button>
+              <button className="btn go s" disabled={busy || (v.stake > 0 && v.stake > me.balance)} onClick={() => act(() => api('challenge_accept', { code: v.code }), () => haptic('success'))}><Check size={14} /> {t('Принять')}</button>
             </div>
           ))}
         </div>
       )}
 
-      <div className="card list">
-        <Li icon={Trophy} title={t('История гонок 1 на 1')} sub={t('Итоги, ELO и опыт')} onClick={async () => { try { setHist((await api('history')).history); } catch (e) { toast(errorText(e)); } }} />
-      </div>
       <div className="xs faint pvp-rules">
-        {t('Соперник подбирается по ELO. Трасса и погода объявляются после подбора, на выбор машины 20 секунд — иначе поедет лучшая под эти условия. Гонку считает сервер: решают характеристики, тюнинг и навык, по ходу бывают события. Рейтинг меняют первые 2 гонки с одним соперником за сутки.')}
+        {t('Соперник онлайн подбирается по ELO. Трасса и погода объявляются после подбора, на выбор машины 20 секунд — иначе поедет лучшая под эти условия. Гонку считает сервер: решают характеристики, тюнинг и навык, по ходу бывают события. Рейтинг меняют первые 2 гонки с одним соперником за сутки. С другом — только на ставку, без ELO и опыта. История — во вкладке «История».')}
       </div>
 
       <Sheet open={skill} onClose={() => setSkill(false)} title={t('Навык гонщика')}>{skill && <SkillSheet p={p} reload={load} />}</Sheet>
-      <Sheet open={!!hist} onClose={() => setHist(null)} title={t('История гонок 1 на 1')}>{hist && <History list={hist} />}</Sheet>
       <Sheet open={!!friend} onClose={() => setFriend(null)} title={t('Вызов другу')}>{friend && (friend.link ? <FriendLink f={friend} />
-        : <FriendChooser busy={busy} onLink={() => act(() => api('challenge'), (r) => setFriend(r))}
-            onPick={(u) => act(() => api('challenge_friend', { to: u.id }), () => { haptic('success'); toast(t('Вызов отправлен: {n}', { n: who(u) })); setFriend(null); })} />)}</Sheet>
+        : <FriendChooser busy={busy} stake={friend.stake} onLink={() => act(() => api('challenge', { stake: friend.stake }), (r) => setFriend(r))}
+            onPick={(u) => act(() => api('challenge_friend', { to: u.id, stake: friend.stake }), () => { haptic('success'); toast(t('Вызов отправлен: {n}', { n: who(u) })); setFriend(null); })} />)}</Sheet>
       {view && <PvpRace v={view} onClose={() => { setView(null); load(); }} />}
     </>
   );
@@ -184,7 +179,7 @@ function Searching({ q, busy, onCancel }: { q: any; busy: boolean; onCancel: () 
       <div className="pvp-radar"><Search size={26} /></div>
       <b className="h3">{q.background ? t('Ищем соперника в фоне') : t('Ищем соперника…')}</b>
       <div className="num h2">{mmss(wait)}</div>
-      <div className="xs muted">{q.mode === 'stake' ? t('Ставка {m} · рейтинг подбора {r} · окно ±{w}', { m: money(q.stake), r: q.rating, w: q.window }) : t('Рейтинг {r} · окно ±{w}', { r: q.rating, w: q.window })}</div>
+      <div className="xs muted">{q.mode === 'stake' ? t('Ставка {m} · рейтинг подбора {r} · окно ±{w}', { m: money(q.stake), r: q.rating, w: q.window }) : t('ELO {r} · окно ±{w}', { r: q.rating, w: q.window })}</div>
       {q.background && <div className="xs muted">{t('Можно закрыть игру — бот напишет, когда соперник найдётся (ещё {t}).', { t: mmss(left ?? 0) })}</div>}
       <button className="btn ghost w" disabled={busy} onClick={onCancel}><X size={16} /> {t('Отменить поиск')}</button>
     </div>
@@ -203,7 +198,7 @@ function Conditions({ m }: { m: any }) {
           <span className="xs muted">{t('решают: {s}', { s: t(TRACK[m.track]?.stats ?? '') })}</span>
         </div>
       </div>
-      <div><span className="xs muted">{t('Погода')}</span><b>{w?.icon} {t(w?.name ?? m.weather)}</b><span className="xs muted">{m.mode === 'stake' ? t('ставка {m}', { m: money(m.stake) }) : m.mode === 'friend' ? t('вызов друга') : t('без ставки')}</span></div>
+      <div><span className="xs muted">{t('Погода')}</span><b>{w?.icon} {t(w?.name ?? m.weather)}</b><span className="xs muted">{m.mode === 'stake' ? t('ставка {m}', { m: money(m.stake) }) + (m.friend ? ' · ' + t('вызов друга') : '') : m.mode === 'friend' ? t('вызов друга') : t('режим ELO')}</span></div>
     </div>
   );
 }
@@ -256,7 +251,8 @@ function MatchCard({ m, busy, act }: { m: any; busy: boolean; act: (fn: () => Pr
 }
 
 function SkillSheet({ p, reload }: { p: any; reload: () => Promise<void> }) {
-  const [n, setN] = useState(Math.min(p.buyable, 100));
+  const toNext = p.level_next ? p.level_next - p.xp : 0;
+  const [n, setN] = useState(Math.min(p.buyable, toNext || 100));
   const [q, setQ] = useState<any>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -277,38 +273,49 @@ function SkillSheet({ p, reload }: { p: any; reload: () => Promise<void> }) {
       <div className="sm muted">{t('Навык немного ускоряет в поворотах и на прямых, снижает потери от ошибок и помогает обгонять. Максимальный навык против новичка на равных машинах побеждает примерно в 6 гонках из 10 — машина и трасса важнее.')}</div>
       <div className="kv"><span>{t('Заработано в гонках')}</span><b className="num">{p.xp_earned} XP</b></div>
       <div className="kv"><span>{t('Куплено')}</span><b className="num">{p.xp_paid} XP</b></div>
-      <div className="xs muted">{t('Опыт: победа 40, поражение 15, близкий финиш +5, сход 5 (первые 40 гонок в сутки, первые 3 с одним соперником). Купить можно не больше, чем заработано в гонках; деньги за опыт сгорают.')}</div>
+      <div className="xs muted">{t('Опыт в гонках: победа 40, поражение 15, близкий финиш +5, сход 5 (первые 40 гонок в сутки, первые 3 с одним соперником). Опыт можно купить: {p} за 1 XP — уровень стоит столько, сколько в нём опыта. Деньги за опыт сгорают.', { p: money(1) })}</div>
       {p.buyable > 0 ? (
         <>
-          <div className="chips">{[50, 100, 500, 1000, p.buyable].filter((v, i, a) => v <= p.buyable && a.indexOf(v) === i).map((v) => <button key={v} className={`chip${n === v ? ' on' : ''}`} onClick={() => setN(v)}>{v === p.buyable ? t('всё · {n}', { n: v }) : v}</button>)}</div>
+          <div className="chips">
+            {toNext > 0 && <button className={`chip${n === toNext ? ' on' : ''}`} onClick={() => setN(toNext)}>{t('до {l} уровня · {n}', { l: p.level + 1, n: toNext })}</button>}
+            {[100, 1000, 5000, p.buyable].filter((v, i, a) => v <= p.buyable && v !== toNext && a.indexOf(v) === i).map((v) => <button key={v} className={`chip${n === v ? ' on' : ''}`} onClick={() => setN(v)}>{v === p.buyable ? t('до {l} · {n}', { l: p.max_level, n: v }) : v}</button>)}
+          </div>
           <button className="btn go xl w" disabled={busy || !n || !q} onClick={buy}><Zap size={18} /> {q ? t('Купить {n} XP за {m}', { n: q.amount, m: money(q.price) }) : t('Считаем цену…')}</button>
         </>
-      ) : <div className="sm muted center">{p.level >= p.max_level ? t('Навык максимальный') : t('Покупка откроется, когда заработаете опыт в гонках')}</div>}
+      ) : <div className="sm muted center">{t('Навык максимальный')}</div>}
     </div>
   );
 }
 
-function History({ list }: { list: any[] }) {
+// история гонок 1 на 1 — во вкладке «История» раздела «Гонки»
+export function PvpHistory() {
+  const [list, setList] = useState<any[] | null>(null);
+  useEffect(() => { api('history').then((r) => setList(r.history), (e) => { toast(errorText(e)); setList([]); }); }, []);
+  if (!list) return <div className="card center muted">{t('Загрузка…')}</div>;
   if (!list.length) return <Empty icon={Swords} title={t('Гонок 1 на 1 ещё не было')} />;
+  const wins = list.filter((h) => h.result === 'win').length;
   return (
-    <div className="list">
+    <>
+    <div className="grid2"><div className="card"><div className="h2 num">{list.length}</div><div className="sm muted">{t('последних гонок')}</div></div><div className="card"><div className="h2 num c-green">{wins}</div><div className="sm muted">{t('побед')}</div></div></div>
+    <div className="card list">
       {list.map((h) => (
         <Li key={h.id} icon={h.result === 'win' ? Trophy : Flag} tone={h.result === 'win' ? 'green' : h.result === 'draw' ? 'gray' : 'red'}
           title={<span>{t(TRACK[h.track]?.name ?? h.track)} {WEATHER[h.weather]?.icon} · {h.result === 'win' ? t('победа') : h.result === 'draw' ? t('ничья') : t('поражение')}</span>}
           sub={<span className="row g6"><Nick u={h.opponent} size={16} noAva /> · {h.car ?? ''}</span>}
-          right={<span className="col" style={{ alignItems: 'flex-end', gap: 0 }}><b className={`num ${h.d_elo > 0 ? 'c-green' : h.d_elo < 0 ? 'c-red' : 'muted'}`}>{h.mode === 'friend' ? t('друг') : sign(h.d_elo ?? 0)}</b>{h.stake ? <span className="xs muted">{money(h.stake)}</span> : null}</span>} />
+          right={<span className="col" style={{ alignItems: 'flex-end', gap: 0 }}><b className={`num ${h.d_elo > 0 ? 'c-green' : h.d_elo < 0 ? 'c-red' : 'muted'}`}>{h.friend ? t('друг') : sign(h.d_elo ?? 0)}</b>{h.stake ? <span className="xs muted">{money(h.stake)}</span> : null}</span>} />
       ))}
     </div>
+    </>
   );
 }
 
 // кого позвать: друзья, рефералы и с кем были сделки или гонки (тот же список, что при переводе) — или ссылкой
-function FriendChooser({ busy, onPick, onLink }: { busy: boolean; onPick: (u: any) => void; onLink: () => void }) {
+function FriendChooser({ busy, stake, onPick, onLink }: { busy: boolean; stake: number; onPick: (u: any) => void; onLink: () => void }) {
   const [list, setList] = useState<any[] | null>(null);
   useEffect(() => { call('app_player', { action: 'friends' }).then((r) => setList(r.pick), () => setList([])); }, []);
   return (
     <div className="col g12">
-      <div className="sm muted">{t('Другу придёт сообщение в боте. Как только он примет — сразу выбор машин, подтверждать не нужно. Без ставки, без ELO и опыта.')}</div>
+      <div className="sm muted">{t('Ставка {m} у обоих, победитель забирает банк минус {n}%. Другу придёт сообщение в боте. Как только он примет — сразу выбор машин, подтверждать не нужно. Без ELO и опыта.', { m: money(stake), n: 5 })}</div>
       {list && !list.length && <div className="xs faint">{t('Добавьте друзей в их профилях — они появятся здесь для быстрого выбора.')}</div>}
       {!!list?.length && (
         <div className="card list">
@@ -335,7 +342,7 @@ function FriendLink({ f }: { f: any }) {
   const copy = async () => { try { await navigator.clipboard.writeText(f.link); toast(t('Ссылка скопирована')); } catch { toast(f.link); } };
   return (
     <div className="col g12">
-      <div className="sm muted">{t('Отправьте ссылку другу. Когда он её откроет, вам придёт сообщение и сразу начнётся выбор машин. Без ставки, без ELO и опыта. Ссылка действует 1 час.')}</div>
+      <div className="sm muted">{t('Отправьте ссылку другу. Когда он её примет, сразу начнётся выбор машин. Ставка {m} у обоих, без ELO и опыта. Ссылка действует 1 час.', { m: money(f.stake ?? 0) })}</div>
       <div className="pvp-link num">{f.link}</div>
       <div className="grid2">
         <button className="btn" onClick={copy}><Copy size={16} /> {t('Скопировать')}</button>

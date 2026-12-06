@@ -66,17 +66,17 @@ beforeEach(async () => {
 
 test('ставка: замораживается при создании, банк минус комиссия — победителю один раз, повтор итога невозможен', async () => {
   const b2 = await bal(2), b3 = await bal(3), f = await fee();
-  const id = await mk(2, 3, { mode: 'stake', stake: 10_000 });
-  assert.equal(await bal(2), b2 - 10_000); assert.equal(await bal(3), b3 - 10_000);
+  const id = await mk(2, 3, { mode: 'stake', stake: 20_000 });
+  assert.equal(await bal(2), b2 - 20_000); assert.equal(await bal(3), b3 - 20_000);
   await ok();
   await go(id); await finish(id, 0);
-  const pot = Math.floor(20_000 * (10000 - f) / 10000);
-  assert.equal(await bal(2), b2 - 10_000 + pot); assert.equal(await bal(3), b3 - 10_000);
+  const pot = Math.floor(40_000 * (10000 - f) / 10000);
+  assert.equal(await bal(2), b2 - 20_000 + pot); assert.equal(await bal(3), b3 - 20_000);
   assert.equal((await finish(id, 1)).rowsAffected, 0, 'повтор итога ничего не меняет');
   await assert.rejects(db.run(`UPDATE pvp_matches SET status = 'done' WHERE id = :i`, { ':i': id }), /PVP_CLOSED/);
   await assert.rejects(db.run("UPDATE pvp_matches SET winner = 1 WHERE id = :i", { ':i': id }), /PVP_CLOSED/);
   await assert.rejects(db.run('DELETE FROM pvp_matches WHERE id = :i', { ':i': id }), /IMMUTABLE/);
-  assert.equal(await bal(2), b2 - 10_000 + pot, 'выплата одна');
+  assert.equal(await bal(2), b2 - 20_000 + pot, 'выплата одна');
   assert.equal((await db.get("SELECT count(*) AS n FROM ledger WHERE kind = 'pvp_win'")).n, 1);
   assert.equal((await db.get('SELECT count(*) AS n FROM pvp_busy')).n, 0, 'оба свободны');
   await ok();
@@ -95,7 +95,7 @@ test('ставка: ничья (сошли оба) и отмена до стар
   // у игрока 4 не хватает денег — ничего не меняется
   await db.run(`INSERT INTO admin_adjusts (op_id, admin_id, user_id, delta, reason, created_at) VALUES ('adj1', 5, 4, :d, 't', ${NOW})`, { ':d': -(await bal(4)) + 100 });
   const b4 = await bal(4);
-  await assert.rejects(mk(2, 4, { mode: 'stake', stake: 500 }));
+  await assert.rejects(mk(2, 4, { mode: 'stake', stake: 5000 }));
   assert.equal(await bal(2), b2); assert.equal(await bal(4), b4);
   assert.equal((await db.get('SELECT count(*) AS n FROM pvp_busy')).n, 0);
   // ставка вне пределов
@@ -128,12 +128,12 @@ test('проданную машину выставить нельзя; ELO на 
 });
 
 test('лимит пары на ставки: 2 начавшиеся гонки за скользящие 24 ч, обе стороны; отмена до старта слот не тратит', async () => {
-  const play = async (a, b) => { const id = await mk(a, b, { mode: 'stake', stake: 1000 }); await go(id); await finish(id, 0); return id; };
+  const play = async (a, b) => { const id = await mk(a, b, { mode: 'stake', stake: 5000 }); await go(id); await finish(id, 0); return id; };
   // отменённые до старта не считаются
-  for (let i = 0; i < 5; i++) await cancel(await mk(2, 3, { mode: 'stake', stake: 1000 }), 'left');
+  for (let i = 0; i < 5; i++) await cancel(await mk(2, 3, { mode: 'stake', stake: 5000 }), 'left');
   await play(2, 3); await tick(3600); await play(3, 2);
   const b2 = await bal(2), b3 = await bal(3);
-  const third = await mk(2, 3, { mode: 'stake', stake: 1000 });
+  const third = await mk(2, 3, { mode: 'stake', stake: 5000 });
   await assert.rejects(go(third), /PAIR_STAKE_LIMIT/);
   assert.equal((await db.get('SELECT status FROM pvp_matches WHERE id = :i', { ':i': third })).status, 'picking', 'старт откатился целиком');
   await cancel(third, 'pair_limit');
@@ -142,10 +142,10 @@ test('лимит пары на ставки: 2 начавшиеся гонки �
   const free = await mk(3, 2); await go(free, { ranked: 0 }); await finish(free, 1);
   // ровно через 24 ч после первой — освобождается один слот; за секунду до — нет
   await tick(86400 - 3600 - 1);
-  const x = await mk(2, 3, { mode: 'stake', stake: 1000 });
+  const x = await mk(2, 3, { mode: 'stake', stake: 5000 });
   await assert.rejects(go(x), /PAIR_STAKE_LIMIT/);
   await tick(1); await go(x); await finish(x, 1);
-  const y = await mk(3, 2, { mode: 'stake', stake: 1000 });
+  const y = await mk(3, 2, { mode: 'stake', stake: 5000 });
   await assert.rejects(go(y), /PAIR_STAKE_LIMIT/, 'вторая ещё в окне');
   await tick(3600); await go(y, { ranked: 0 }); await finish(y, 0);
   // другая пара не затронута
@@ -201,15 +201,15 @@ test('вызов друга: без рейтинга, без ставки, бе�
 
 test('заморозка ставок по отметке: только ставки, до решения администратора; решение с комментарием и в журнал полей', async () => {
   await flag(2);
-  await assert.rejects(db.run(`INSERT INTO pvp_queue (user_id, mode, stake, started_at, seen_at) VALUES (2, 'stake', 1000, ${NOW}, ${NOW})`), /STAKE_REVIEW/);
-  await assert.rejects(mk(3, 2, { mode: 'stake', stake: 1000 }), /STAKE_REVIEW/);
+  await assert.rejects(db.run(`INSERT INTO pvp_queue (user_id, mode, stake, started_at, seen_at) VALUES (2, 'stake', 5000, ${NOW}, ${NOW})`), /STAKE_REVIEW/);
+  await assert.rejects(mk(3, 2, { mode: 'stake', stake: 5000 }), /STAKE_REVIEW/);
   // гонки без ставки доступны, ELO/деньги/опыт не трогаются
   const f = await mk(2, 3); await go(f); await finish(f, 0);
   await db.run(`INSERT INTO pvp_queue (user_id, mode, stake, started_at, seen_at) VALUES (2, 'free', 0, ${NOW}, ${NOW})`);
   await db.run('DELETE FROM pvp_queue WHERE user_id = 2');
   // автоснятия нет: через 30 дней всё ещё заморожено
   await tick(30 * 86400);
-  await assert.rejects(mk(2, 3, { mode: 'stake', stake: 1000 }), /STAKE_REVIEW/);
+  await assert.rejects(mk(2, 3, { mode: 'stake', stake: 5000 }), /STAKE_REVIEW/);
   const fl = await db.get('SELECT id FROM pvp_flags WHERE user_id = 2');
   // решает только администратор; «оставить» — с комментарием; поля отметки не переписать; удалить нельзя
   await assert.rejects(db.run(`UPDATE pvp_flags SET status = 'cleared', decided_by = 3, decided_at = ${NOW} WHERE id = :i`, { ':i': fl.id }), /NOT_ADMIN/);
@@ -217,33 +217,35 @@ test('заморозка ставок по отметке: только став
   await assert.rejects(db.run(`UPDATE pvp_flags SET signal = '{"x":1}' WHERE id = :i`, { ':i': fl.id }), /PVP_FIXED/);
   await assert.rejects(db.run('DELETE FROM pvp_flags'), /IMMUTABLE/);
   await db.run(`UPDATE pvp_flags SET status = 'upheld', decided_by = 5, decided_at = ${NOW}, note = 'проверено, серия намеренная' WHERE id = :i`, { ':i': fl.id });
-  await assert.rejects(mk(2, 3, { mode: 'stake', stake: 1000 }), /STAKE_REVIEW/, '«оставить» — ставки закрыты');
+  await assert.rejects(mk(2, 3, { mode: 'stake', stake: 5000 }), /STAKE_REVIEW/, '«оставить» — ставки закрыты');
   await assert.rejects(db.run(`UPDATE pvp_flags SET status = 'open' WHERE id = :i`, { ':i': fl.id }), /FLAG_BAD_STATUS/);
   await db.run(`UPDATE pvp_flags SET status = 'cleared', decided_by = 5, decided_at = ${NOW}, note = 'снято' WHERE id = :i`, { ':i': fl.id });
-  const s = await mk(2, 3, { mode: 'stake', stake: 1000 }); await go(s); await finish(s, 1);
+  const s = await mk(2, 3, { mode: 'stake', stake: 5000 }); await go(s); await finish(s, 1);
   // повторная отметка на тех же гонках невозможна (та же последняя гонка)
   await assert.rejects(flag(2, 1), /UNIQUE/);
   // сигналы «только для отчёта» ставки не блокируют
   await flag(3, 7, 0);
-  const t = await mk(2, 3, { mode: 'stake', stake: 1000 }); await go(t); await finish(t, 1);
+  const t = await mk(2, 3, { mode: 'stake', stake: 5000 }); await go(t); await finish(t, 1);
   // отметку, поставленную во время гонки на ставку, проверяет и старт
-  const u = await mk(2, 4, { mode: 'stake', stake: 1000 }); await flag(4, 9);
+  const u = await mk(2, 4, { mode: 'stake', stake: 5000 }); await flag(4, 9);
   await assert.rejects(go(u), /STAKE_REVIEW/); await cancel(u, 'stake_review');
   await ok();
 });
 
-test('покупка опыта: цена по таблице уровней, купленного не больше заработанного, не выше 30 уровня', async () => {
+test('покупка опыта: $1 за единицу, без условия «не больше заработанного», не выше 30 уровня', async () => {
   const id = await mk(2, 3); await go(id); await finish(id, 0, { xa: 45, xb: 15 });
   await db.run('UPDATE pvp_profile SET xp_earned = 1000 WHERE user_id = 2');
   const buy = (n, total, price) => db.run(`INSERT INTO pvp_xp_buys (user_id, total_before, amount, price, created_at) VALUES (2, :t, :n, :p, ${NOW})`, { ':t': total, ':n': n, ':p': price });
   const b = await bal(2);
+  assert.equal(U.xpCost(1000, 100).cost, 100, '$1 за единицу опыта');
   await assert.rejects(buy(100, 1000, U.xpCost(1000, 100).cost - 1), /XP_PRICE/);
   await assert.rejects(buy(100, 999, U.xpCost(999, 100).cost), /XP_CHANGED/, 'опыт изменился — повторный запрос не пройдёт');
-  await assert.rejects(buy(1001, 1000, U.xpCost(1000, 1001).cost), /XP_LIMIT/);
-  await buy(400, 1000, U.xpCost(1000, 400).cost);
-  await buy(600, 1400, U.xpCost(1400, 600).cost);
-  assert.equal(await bal(2), b - U.xpCost(1000, 400).cost - U.xpCost(1400, 600).cost);
-  await assert.rejects(buy(1, 2000, U.xpCost(2000, 1).cost), /XP_LIMIT/, 'купленного уже столько же, сколько заработанного');
+  await buy(1001, 1000, U.xpCost(1000, 1001).cost);
+  await buy(600, 2001, U.xpCost(2001, 600).cost);
+  assert.equal(await bal(2), b - 1001 - 600);
+  const pr = await db.get('SELECT xp_earned, xp_paid, xp_bought FROM pvp_profile WHERE user_id = 2');
+  assert.deepEqual({ ...pr }, { xp_earned: 1000, xp_paid: 0, xp_bought: 1601 }, 'купить больше заработанного можно');
+  await assert.rejects(db.run('UPDATE pvp_profile SET xp_bought = 0 WHERE user_id = 2'), /PVP_BAD/, 'купленный опыт не уменьшается');
   // потолок 30 уровня
   await db.run('UPDATE pvp_profile SET xp_earned = 30000 WHERE user_id = 3');
   const big = U.xpCost(30000, 15000);
@@ -264,7 +266,7 @@ test('покупка опыта: цена по таблице уровней, к
 });
 
 test('удаление аккаунта во время гонки на ставку отклоняется', async () => {
-  const id = await mk(2, 3, { mode: 'stake', stake: 1000 });
+  const id = await mk(2, 3, { mode: 'stake', stake: 5000 });
   await assert.rejects(deleteAccount(db, 3, 5, 'del1'), /PVP_BUSY/);
   await cancel(id, 'left');
   await deleteAccount(db, 3, 5, 'del2');
@@ -295,7 +297,7 @@ test('параллельные процессы: лимит пары и выпл
       try {
         const [a, b] = (i + id) % 2 ? [2, 3] : [3, 2];
         const r = db.prepare(\`INSERT INTO pvp_matches (op_id, a, b, lo, hi, mode, stake, fee_bps, track, weather, seed, status, created_at, deadline)
-          VALUES (?, ?, ?, 2, 3, 'stake', 1000, (SELECT v FROM settings WHERE k = 'race_pvp_fee_bps'), 'drag', 'sun', 1, 'picking', \${NOW}, \${NOW} + 60)\`).run('w' + id + ':' + i, a, b);
+          VALUES (?, ?, ?, 2, 3, 'stake', 5000, (SELECT v FROM settings WHERE k = 'race_pvp_fee_bps'), 'drag', 'sun', 1, 'picking', \${NOW}, \${NOW} + 60)\`).run('w' + id + ':' + i, a, b);
         const m = Number(r.lastInsertRowid);
         try {
           db.prepare(\`UPDATE pvp_matches SET status = 'started', car_a = (SELECT id FROM user_cars WHERE user_id = a), car_b = (SELECT id FROM user_cars WHERE user_id = b),

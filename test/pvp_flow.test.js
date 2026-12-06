@@ -170,17 +170,17 @@ test('3 неподтверждённых матча подряд — поиск 
 
 test('ставки: равные ступени, банк минус 5% победителю, без денег — нельзя; рейтинг подбора на ставки учитывает пик за 14 суток', async () => {
   await assert.rejects(P.join(db, 2, { mode: 'stake', stake: 777 }), { code: 'BAD_STAKE' });
-  await P.join(db, 2, { mode: 'stake', stake: 1000 });
-  await P.join(db, 3, { mode: 'stake', stake: 5000 });
+  await P.join(db, 2, { mode: 'stake', stake: 5000 });
+  await P.join(db, 3, { mode: 'stake', stake: 20000 });
   assert.equal(await busyMatch(2), undefined, 'разные ставки не сводятся');
   await P.leave(db, 3);
   const b2 = await bal(2), b3 = await bal(3);
-  await P.join(db, 3, { mode: 'stake', stake: 1000 });
+  await P.join(db, 3, { mode: 'stake', stake: 5000 });
   const m = await race(2, 3, { carA: UC[2].strong, carB: UC[3].weak });
   assert.equal(m.status, 'done');
-  const pot = Math.floor(2000 * (10000 - m.fee_bps) / 10000);
+  const pot = Math.floor(10000 * (10000 - m.fee_bps) / 10000);
   const w = m.winner === 0 ? 2 : m.winner === 1 ? 3 : null;
-  if (w) { assert.equal(await bal(w), (w === 2 ? b2 : b3) - 1000 + pot); assert.equal(await bal(w === 2 ? 3 : 2), (w === 2 ? b3 : b2) - 1000); }
+  if (w) { assert.equal(await bal(w), (w === 2 ? b2 : b3) - 5000 + pot); assert.equal(await bal(w === 2 ? 3 : 2), (w === 2 ? b3 : b2) - 5000); }
   // пик за 14 суток: ELO упал — на ставки ищем по max(ELO, пик − 50), обычный поиск — по текущему ELO
   await setElo(4, 1300);
   await db.run(`INSERT INTO pvp_elo_log (match_id, user_id, elo_before, elo_after, created_at) VALUES (800001, 4, 1300, 1150, ${NOW})`);
@@ -191,16 +191,16 @@ test('ставки: равные ступени, банк минус 5% побе
   assert.equal((await P.state(db, 4)).stake_rating, 1150, 'пик вышел из окна 14 суток');
   // денег нет
   await db.run(`INSERT INTO admin_adjusts (op_id, admin_id, user_id, delta, reason, created_at) VALUES ('a5', 9, 5, :d, 't', ${NOW})`, { ':d': -(await bal(5)) + 100 });
-  await assert.rejects(P.join(db, 5, { mode: 'stake', stake: 500 }), { code: 'INSUFFICIENT_FUNDS' });
+  await assert.rejects(P.join(db, 5, { mode: 'stake', stake: 5000 }), { code: 'INSUFFICIENT_FUNDS' });
   await ok();
 });
 
 test('лимит пары: после 2 гонок на ставки за 24 ч пару на ставки не сводят, без ставки — сводят; рейтинг — первые 2 гонки', async () => {
   for (let i = 0; i < 2; i++) {
-    await P.join(db, 2, { mode: 'stake', stake: 500 }); await P.join(db, 3, { mode: 'stake', stake: 500 });
+    await P.join(db, 2, { mode: 'stake', stake: 5000 }); await P.join(db, 3, { mode: 'stake', stake: 5000 });
     assert.equal((await race(2, 3)).status, 'done');
   }
-  await P.join(db, 2, { mode: 'stake', stake: 500 }); await P.join(db, 3, { mode: 'stake', stake: 500 });
+  await P.join(db, 2, { mode: 'stake', stake: 5000 }); await P.join(db, 3, { mode: 'stake', stake: 5000 });
   assert.equal(await busyMatch(2), undefined, 'на ставки пара больше не сводится');
   await P.leave(db, 2); await P.leave(db, 3);
   await P.join(db, 2, { mode: 'free' }); await P.join(db, 3, { mode: 'free' });
@@ -212,13 +212,13 @@ test('лимит пары: после 2 гонок на ставки за 24 ч 
   const m4 = await race(2, 3);
   assert.equal(m4.xp_a + m4.xp_b, 0);
   await tick(86400);
-  await P.join(db, 2, { mode: 'stake', stake: 500 }); await P.join(db, 3, { mode: 'stake', stake: 500 });
+  await P.join(db, 2, { mode: 'stake', stake: 5000 }); await P.join(db, 3, { mode: 'stake', stake: 5000 });
   assert.ok(await meet(2, 3), 'через сутки снова можно');
   await ok();
 });
 
 test('сбой после старта: матч досчитывается из сохранённого, итог тот же, выплата одна', async () => {
-  await P.join(db, 2, { mode: 'stake', stake: 1000 }); await P.join(db, 3, { mode: 'stake', stake: 1000 });
+  await P.join(db, 2, { mode: 'stake', stake: 5000 }); await P.join(db, 3, { mode: 'stake', stake: 5000 });
   const id = await busyMatch(2);
   const m0 = await match(id);
   // «сбой»: старт записан, итог — нет
@@ -281,18 +281,70 @@ test('вызов друга из списка: только знакомым, п
   await ok();
 });
 
-test('покупка опыта: не больше заработанного, цена по формуле, деньги сгорают', async () => {
+test('вызов друга на ставку: только ступени, деньги замораживаются при принятии, банк минус 5%, без ELO и опыта, лимит пары', async () => {
+  await G.addFriend(db, 2, 3);
+  await assert.rejects(P.challengeFriend(db, 2, 3, 777), { code: 'BAD_STAKE' });
+  await assert.rejects(P.challengeFriend(db, 2, 3, 500), { code: 'BAD_STAKE' }, 'старых ступеней больше нет');
+  await assert.rejects(db.run(`INSERT INTO pvp_challenges (code, from_id, stake, created_at, expires_at) VALUES ('x1', 2, 1234, ${NOW}, ${NOW} + 60)`), /BAD_STAKE/, 'и в базе');
+  const b2 = await bal(2), b3 = await bal(3);
+  const c = await P.challengeFriend(db, 2, 3, 20000);
+  assert.equal(c.stake, 20000);
+  assert.equal(await bal(2), b2, 'при вызове деньги не списываются');
+  assert.equal((await P.state(db, 3)).invites[0].stake, 20000, 'друг видит ставку');
+  await assert.rejects(db.run("UPDATE pvp_challenges SET stake = 5000 WHERE code = :c", { ':c': c.code }), /PVP_FIXED/, 'ставку вызова не поменять');
+  // у вызвавшего кончились деньги — понятная ошибка, вызов остаётся открытым
+  await db.run(`INSERT INTO admin_adjusts (op_id, admin_id, user_id, delta, reason, created_at) VALUES ('fs1', 9, 2, :d, 't', ${NOW})`, { ':d': -(b2 - 100) });
+  await assert.rejects(P.challengeAccept(db, 3, c.code), { code: 'PVP_CHALLENGER_STAKE' });
+  await db.run(`INSERT INTO admin_adjusts (op_id, admin_id, user_id, delta, reason, created_at) VALUES ('fs2', 9, 2, :d, 't', ${NOW})`, { ':d': b2 - 100 });
+  const v = await P.challengeAccept(db, 3, c.code);
+  assert.equal(v.status, 'picking'); assert.equal(v.mode, 'stake'); assert.equal(v.friend, true); assert.equal(v.stake, 20000);
+  assert.equal(await bal(2), b2 - 20000); assert.equal(await bal(3), b3 - 20000);
+  await P.pick(db, 2, v.id, UC[2].strong); await P.pick(db, 3, v.id, UC[3].weak);
+  const m = await match(v.id);
+  assert.equal(m.status, 'done'); assert.equal(m.friend, 1); assert.equal(m.ranked, 0); assert.equal(m.xp_a + m.xp_b, 0);
+  assert.equal((await P.profile(db, 2)).elo, 1000); assert.equal((await P.profile(db, 3)).elo, 1000);
+  const pot = Math.floor(40000 * (10000 - m.fee_bps) / 10000);
+  assert.ok(m.fee_bps > 0, 'комиссия как у ставок из поиска');
+  if (m.winner >= 0) { const w = m.winner === 0 ? 2 : 3; assert.equal(await bal(w), (w === 2 ? b2 : b3) - 20000 + pot); }
+  else { assert.equal(await bal(2), b2); assert.equal(await bal(3), b3); }
+  const h = await P.history(db, 2);
+  assert.equal(h[0].friend, true); assert.equal(h[0].stake, 20000);
+  // в базе: вызов друга не может быть рейтинговым и не даёт опыта
+  await assert.rejects(db.run('UPDATE pvp_matches SET friend = 0 WHERE id = :i', { ':i': v.id }), /PVP_CLOSED|PVP_FIXED/);
+  // лимит пары: 2 гонки на ставку за 24 ч — третий вызов на ставку этой паре не создать
+  const c2 = await P.challengeFriend(db, 2, 3, 5000);
+  const v2 = await P.challengeAccept(db, 3, c2.code);
+  await P.pick(db, 2, v2.id, UC[2].weak); await P.pick(db, 3, v2.id, UC[3].weak);
+  await assert.rejects(P.challengeFriend(db, 2, 3, 5000), { code: 'PAIR_STAKE_LIMIT' });
+  const c3 = await P.challengeFriend(db, 2, 3);
+  assert.equal(c3.stake, 0, 'без ставки — можно');
+  await ok();
+});
+
+test('вызов друга на ставку: ставки заморожены отметкой — нельзя ни вызвать, ни принять', async () => {
+  await G.addFriend(db, 2, 3);
+  await G.addFriend(db, 3, 2);
+  await db.run(`INSERT INTO pvp_flags (user_id, rule, rule_version, blocks_stakes, params, signal, last_match_id, status, created_at) VALUES (3, 'loss_series', 1, 1, '{}', '{}', 1, 'open', ${NOW})`);
+  await assert.rejects(P.challengeFriend(db, 3, 2, 5000), { code: 'STAKE_REVIEW' });
+  const c = await P.challengeFriend(db, 2, 3, 5000);
+  await assert.rejects(P.challengeAccept(db, 3, c.code), { code: 'STAKE_REVIEW' });
+  assert.equal((await db.get('SELECT count(*) AS n FROM pvp_busy')).n, 0);
+  await ok();
+});
+
+test('покупка опыта: $1 за единицу, больше заработанного можно, до 30 уровня, деньги сгорают', async () => {
   await P.join(db, 2, { mode: 'free' }); await P.join(db, 3, { mode: 'free' }); await race(2, 3);
   const p = await P.profile(db, 2);
   assert.ok(p.xp_earned > 0);
-  await assert.rejects(P.buyXp(db, 2, p.xp_earned + 1), { code: 'XP_LIMIT' });
   const b = await bal(2);
-  const q = await P.xpQuote(db, 2, p.xp_earned);
-  const r = await P.buyXp(db, 2, p.xp_earned);
-  assert.equal(r.price, q.price); assert.equal(r.price, U.xpCost(p.xp_earned, p.xp_earned).cost);
+  const n = p.xp_earned * 3;
+  const q = await P.xpQuote(db, 2, n);
+  const r = await P.buyXp(db, 2, n);
+  assert.equal(r.price, q.price); assert.equal(r.price, n, '$1 за единицу');
   assert.equal(await bal(2), b - r.price);
-  assert.equal(r.profile.xp, 2 * p.xp_earned);
-  await assert.rejects(P.buyXp(db, 2, 1), { code: 'XP_LIMIT' });
+  assert.equal(r.profile.xp, 4 * p.xp_earned); assert.equal(r.profile.bought, n);
+  assert.equal(r.profile.buyable, 45000 - 4 * p.xp_earned);
+  await assert.rejects(P.buyXp(db, 2, r.profile.buyable + 1), { code: 'XP_LIMIT' });
   await ok();
 });
 
@@ -321,7 +373,7 @@ test('подозрительная серия поражений: ставки �
   assert.ok(fr.best_pts - fr.car_pts >= 80 && fr.best_car_id === STRONG && fr.car_id === WEAK);
   assert.equal((await db.get("SELECT count(*) AS n FROM outbox WHERE chat_id = 9 AND kind = 'pvp_flag'")).n, 1, 'админу — сразу');
   // ставки закрыты, без ставки — можно; ELO, деньги, опыт не тронуты
-  await assert.rejects(P.join(db, 2, { mode: 'stake', stake: 500 }), { code: 'STAKE_REVIEW' });
+  await assert.rejects(P.join(db, 2, { mode: 'stake', stake: 5000 }), { code: 'STAKE_REVIEW' });
   const st = await P.state(db, 2);
   assert.ok(st.review && st.review.waiting_s >= 0);
   assert.equal((await P.profile(db, 2)).elo, p2.elo);
@@ -330,7 +382,7 @@ test('подозрительная серия поражений: ставки �
   await tick(86400); await P.pvpTick(db);
   assert.equal((await db.get("SELECT count(*) AS n FROM outbox WHERE chat_id = 9 AND kind = 'pvp_flag'")).n, 2);
   await tick(7 * 86400); await P.pvpTick(db);
-  await assert.rejects(P.join(db, 2, { mode: 'stake', stake: 500 }), { code: 'STAKE_REVIEW' });
+  await assert.rejects(P.join(db, 2, { mode: 'stake', stake: 5000 }), { code: 'STAKE_REVIEW' });
   const rep = await P.report(db);
   const f = rep.flags.find((x) => x.id === flagged.id);
   assert.equal(f.races.length, 10); assert.ok(f.waiting_s >= 8 * 86400);
@@ -340,7 +392,7 @@ test('подозрительная серия поражений: ставки �
   await P.decide(db, 9, flagged.id, 'clear', 'проверено: новичок');
   const log = await db.get("SELECT * FROM admin_log WHERE action = 'pvp_flag_cleared'");
   assert.equal(JSON.parse(log.details).flag, flagged.id);
-  await P.join(db, 2, { mode: 'stake', stake: 500 }); await P.leave(db, 2);
+  await P.join(db, 2, { mode: 'stake', stake: 5000 }); await P.leave(db, 2);
   // по тем же гонкам повторно не ставится
   assert.equal(await P.checkLossSeries(db, 2), null);
   await ok();
@@ -350,9 +402,9 @@ test('уведомления бота: найден соперник с кноп
   const { deliverOutbox } = await import('../tgcloud/lib/live.js');
   const sent = [];
   const api = { sendMessage: async (m) => { sent.push(m); return { message_id: sent.length }; } };
-  await P.join(db, 2, { mode: 'stake', stake: 1000 });
+  await P.join(db, 2, { mode: 'stake', stake: 5000 });
   await tick(130); await P.pvpTick(db);
-  await P.join(db, 3, { mode: 'stake', stake: 1000 });
+  await P.join(db, 3, { mode: 'stake', stake: 5000 });
   await deliverOutbox(db, api, null, { limit: 10 });
   const found = sent.find((m) => m.chat_id === 2);
   assert.match(found.text, /ELO 1000/);

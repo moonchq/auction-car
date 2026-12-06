@@ -153,7 +153,7 @@ export const MIGRATION_9 = [
 // ---------- миграция 10 ----------
 // VIP — 149⭐. В Battle Pass легендарных машин нет: премиум даёт эпическую машину сезона,
 // легендарная — только в делюксе (выдаётся сразу при покупке делюкса).
-const starPay10 = starPay9.replace(
+export const starPay10 = starPay9.replace(
   "UPDATE bp_progress SET deluxe = 1,",
   `INSERT INTO car_grants (op_id, user_id, car_id, source, created_at)
        SELECT 'bpdx:' || NEW.season || ':' || NEW.user_id, NEW.user_id, dx_car_id, 'bp', ${NOW} FROM bp_seasons

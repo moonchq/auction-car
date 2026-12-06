@@ -123,6 +123,8 @@ label.frow > span { width: 44%; color: var(--muted); font-size: 13px; }
 .seg button.on { background: var(--card-3); color: var(--text); box-shadow: inset 0 -2px 0 var(--orange); }
 .chips { display: flex; gap: 8px; overflow-x: auto; margin: 0 -14px; padding: 0 14px 2px; scrollbar-width: none; }
 .chips::-webkit-scrollbar { display: none; }
+.pvp-stakes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.pvp-stakes .chip { justify-content: center; padding: 0 4px; font-size: 12.5px; }
 .chip { flex: none; height: 34px; padding: 0 14px; border-radius: 17px; background: var(--card-2); border: 1px solid var(--line); color: var(--muted); font-weight: 700; font-size: 13px; display: inline-flex; align-items: center; gap: 6px; }
 .chip.on { background: var(--orange); border-color: var(--orange); color: #fff; }
 .chip-mystic:not(.on) { color: #ff6b78; border-color: rgba(255, 59, 77, .45); }

@@ -87,10 +87,11 @@ export function BattlePass() {
             {bp.stars && <button className="btn go xl w" disabled={stars.busy} onClick={() => stars.buy('bp')}>{t('Открыть за ⭐ {n}', { n: bp.stars })}</button>}
           </div>
         )}
-        {bp.premium && !bp.deluxe && bp.deluxe_stars && !done && (
+        {bp.premium && (bp.deluxe_count ?? 0) < (bp.deluxe_max ?? 1) && bp.deluxe_stars && !done && (
           <div className="card col g12">
             {bp.dx_car && <SeasonCar car={bp.dx_car} label={t('Сразу в гараж с делюксом')} />}
             <button className="btn go w" disabled={stars.busy} onClick={() => stars.buy('bpdx')}>💎 {t('Делюкс: +{n} уровней · ⭐ {s}', { n: bp.deluxe_levels, s: bp.deluxe_stars })}</button>
+            <div className="xs muted center">{t('Делюкс можно купить до {m} раз за сезон · куплено {n}', { m: bp.deluxe_max ?? 3, n: bp.deluxe_count ?? 0 })}</div>
           </div>
         )}
         {bp.level_stars && !done && (

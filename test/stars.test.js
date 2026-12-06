@@ -69,7 +69,14 @@ test('премиум Battle Pass за звёзды', async () => {
   await pay(2, 'bplvl', 5, 'l1', se.id);
   v = await G.bpView(db, 2);
   assert.equal(v.level, 6, 'уровень за 5 звёзд');
+  // делюкс — до 3 раз за сезон: каждый раз машина делюкса и +5 уровней, четвёртый — нельзя
+  await pay(2, 'bpdx', 59, 'd2', se.id);
+  await pay(2, 'bpdx', 59, 'd3', se.id);
+  assert.equal((await db.get("SELECT count(*) AS n FROM user_cars uc JOIN cars c ON c.id = uc.car_id WHERE uc.user_id = 2 AND c.rarity = 'mythic'")).n, before + 3, 'три делюкса — три машины');
+  v = await G.bpView(db, 2);
+  assert.equal(v.deluxe_count, 3); assert.equal(v.level, 15, '6 + 5 + 5, не выше последнего');
   await assert.rejects(S.invoiceParams(db, 2, 'bpdx'), { code: 'BP_DELUXE_ALREADY' });
+  assert.equal((await S.starProducts(db, 2)).find((p) => p.id === 'bpdx').owned, true);
   await db.run('UPDATE bp_progress SET xp = 15000 WHERE user_id = 2');
   await assert.rejects(S.invoiceParams(db, 2, 'bplvl'), { code: 'BP_MAX_LEVEL' });
   await db.run('UPDATE bp_progress SET xp = 14500 WHERE user_id = 2');

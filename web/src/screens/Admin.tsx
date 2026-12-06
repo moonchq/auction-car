@@ -223,7 +223,7 @@ function Catalog({ mode }: { mode: string }) {
 
   if (mode === 'cars') return (
     <>
-      <button className="btn primary wide" onClick={() => setCar({ name: '', rarity: 'common', max_speed: 200, accel_x100: 900, power: 150, handling: 60, reliability: 80, price: 3000, body: 'sedan', color: '#888888', is_active: 1 })}>+ Новая машина</button>
+      <button className="btn primary wide" onClick={() => setCar({ name: '', rarity: 'common', max_speed: 200, accel_x100: 900, power: 150, handling: 60, reliability: 80, price: 3000, body: 'sedan', color: '#888888', is_active: 1, factory: 3 })}>+ Новая машина</button>
       <div className="glass list">
         {c.cars.map((x: any) => (
           <button key={x.id} className="top-row btn-reset" onClick={() => setCar({ ...x })}>
@@ -231,31 +231,8 @@ function Catalog({ mode }: { mode: string }) {
           </button>
         ))}
       </div>
-      <Sheet open={!!car} onClose={() => setCar(null)} title={car?.id ? 'Машина' : 'Новая машина'}>
-        {car && (
-          <div className="form">
-            <CarArt car={car} height={90} />
-            {car.id && <label className="btn ghost wide">📷 Загрузить фото<input type="file" accept="image/*" hidden onChange={(e) => upload('car', car.id, e.target.files?.[0])} /></label>}
-            <F label="Название" v={car.name} on={(v) => setCar({ ...car, name: v })} />
-            <F label="Страна" v={car.country ?? ''} on={(v) => setCar({ ...car, country: v })} />
-            <div className="chips">{RARITIES.map((r) => <button key={r} className={`chip${car.rarity === r ? ' on' : ''}`} onClick={() => setCar({ ...car, rarity: r })}>{RARITY[r].icon} {RARITY[r].name}</button>)}</div>
-            <div className="chips">{['sedan', 'hatch', 'coupe', 'super', 'wagon', 'suv'].map((b) => <button key={b} className={`chip${car.body === b ? ' on' : ''}`} onClick={() => setCar({ ...car, body: b })}>{b}</button>)}</div>
-            <F label="Цена" v={car.price} num on={(v) => setCar({ ...car, price: v })} />
-            <F label="Скорость, км/ч" v={car.max_speed} num on={(v) => setCar({ ...car, max_speed: v })} />
-            <F label="Разгон 0–100 ×100 (450 = 4,5 с)" v={car.accel_x100} num on={(v) => setCar({ ...car, accel_x100: v })} />
-            <F label="Мощность, л.с." v={car.power} num on={(v) => setCar({ ...car, power: v })} />
-            <F label="Управляемость 0–100" v={car.handling} num on={(v) => setCar({ ...car, handling: v })} />
-            <F label="Надёжность 0–100" v={car.reliability} num on={(v) => setCar({ ...car, reliability: v })} />
-            <label className="frow"><span>Цвет (в гонке)</span><input type="color" value={car.color ?? '#888888'} onChange={(e) => setCar({ ...car, color: e.target.value })} /></label>
-            <label className="frow"><span>Активна (выпадает)</span><input type="checkbox" checked={car.is_active !== 0} onChange={(e) => setCar({ ...car, is_active: e.target.checked ? 1 : 0 })} /></label>
-            <button className={`btn wide ${car.exclusive ? 'excl-on' : 'ghost'}`} onClick={() => setCar({ ...car, exclusive: car.exclusive ? 0 : 1 })}>
-              💎 Эксклюзив: {car.exclusive ? 'ВКЛ' : 'выкл'}
-            </button>
-            {!!car.exclusive && <F label="Тираж, шт. (пусто — без ограничения)" v={car.edition ?? ''} num on={(v) => setCar({ ...car, edition: v === '' ? null : v })} />}
-            {!!car.exclusive && car.id && <div className="hint small">Выдано: {car.issued ?? 0}{car.edition ? ` из ${car.edition} — когда тираж закончится, машина перестанет выпадать` : ''}</div>}
-            <button className="btn primary wide" onClick={async () => { if (await doAdm({ action: 'save_car', car })) { setCar(null); load(); } }}>Сохранить</button>
-          </div>
-        )}
+      <Sheet open={!!car} onClose={() => setCar(null)} title={car?.id ? `Машина №${String(car.code ?? car.id).padStart(3, '0')}` : 'Новая машина'}>
+        {car && <CarForm car={car} setCar={setCar} c={c} upload={upload} onSaved={() => { setCar(null); load(); }} />}
       </Sheet>
     </>
   );
@@ -299,6 +276,94 @@ function Catalog({ mode }: { mode: string }) {
         )}
       </Sheet>
     </>
+  );
+}
+
+const BODIES: [string, string][] = [['sedan', 'Седан'], ['hatch', 'Хэтчбек'], ['wagon', 'Универсал'], ['coupe', 'Купе'], ['roadster', 'Родстер'], ['super', 'Суперкар'], ['suv', 'Внедорожник'], ['van', 'Минивэн']];
+// машина целиком: фото (можно выбрать до сохранения — загрузится сразу после), все характеристики, редкость, кузов,
+// цвет в гонке, заводские данные, эксклюзив и тираж, в каких контейнерах выпадает и с каким весом
+function CarForm({ car, setCar, c, upload, onSaved }: { car: any; setCar: (x: any) => void; c: any; upload: (kind: string, id: number, file?: File | null) => Promise<void>; onSaved: () => void }) {
+  const [file, setFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [pools, setPools] = useState<Record<number, number>>(() => Object.fromEntries(c.pools.filter((p: any) => car.id && p.car_id === car.id).map((p: any) => [p.container_id, p.weight])));
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
+  const set = (k: string) => (v: any) => setCar({ ...car, [k]: v });
+  const hasPhoto = !!car.id && c.images.some((i: any) => i.kind === 'car' && i.ref_id === car.id);
+  const countries = [...new Set(c.cars.map((x: any) => x.country).filter(Boolean))].sort() as string[];
+  const fac = car.factory ?? 0;
+  const pick = (f?: File | null) => { if (!f) return; setFile(f); setPreview(URL.createObjectURL(f)); };
+  const errs = [
+    !String(car.name ?? '').trim() && 'название',
+    !(car.price > 0) && 'цена',
+    !(car.max_speed >= 1 && car.max_speed <= 600) && 'скорость 1–600',
+    !(car.accel_x100 >= 50 && car.accel_x100 <= 5000) && 'разгон 50–5000',
+    !(car.power >= 1 && car.power <= 3000) && 'мощность 1–3000',
+    !(car.handling >= 0 && car.handling <= 100) && 'управляемость 0–100',
+    !(car.reliability >= 0 && car.reliability <= 100) && 'надёжность 0–100',
+  ].filter(Boolean) as string[];
+  const save = async () => {
+    if (errs.length) { toast('Проверьте: ' + errs.join(', ')); return; }
+    setBusy(true);
+    const r: any = await doAdm({ action: 'save_car', car, pools: Object.entries(pools).map(([k, w]) => ({ container_id: Number(k), weight: w || 1 })) });
+    if (r?.id && file) await upload('car', r.id, file);
+    setBusy(false);
+    if (r) onSaved();
+  };
+  return (
+    <div className="form">
+      {preview ? <div className="car-photo" style={{ height: 120, backgroundImage: `url(${preview})` }} /> : <CarArt car={car} height={120} />}
+      <div className="grid2">
+        <label className="btn ghost">📷 {hasPhoto || file ? 'Заменить фото' : 'Загрузить фото'}<input type="file" accept="image/jpeg,image/png,image/webp" hidden
+          onChange={(e) => (car.id ? upload('car', car.id, e.target.files?.[0]) : pick(e.target.files?.[0]))} /></label>
+        {hasPhoto ? <button className="btn ghost" onClick={async () => { if (window.confirm('Убрать фото? Вернётся рисунок машины.') && await doAdm({ action: 'delete_image', kind: 'car', id: car.id }, 'Фото убрано')) { dropImageVersions(); onSaved(); } }}>🗑 Убрать фото</button>
+          : file ? <button className="btn ghost" onClick={() => { setFile(null); setPreview(null); }}>✕ Не загружать</button> : <span />}
+      </div>
+      {!car.id && file && <div className="hint small">Фото загрузится сразу после сохранения машины.</div>}
+      <div className="hint small">Фото — JPEG, PNG или WebP; уменьшается до 720 px. Без фото показывается рисунок по кузову и цвету.</div>
+
+      <b className="small">Основное</b>
+      <F label="Название" v={car.name} on={set('name')} />
+      <label className="frow"><span>Страна</span>
+        <input className="field" list="car-countries" value={car.country ?? ''} onChange={(e) => set('country')(e.target.value)} />
+        <datalist id="car-countries">{countries.map((x) => <option key={x} value={x} />)}</datalist>
+      </label>
+      <div className="chips">{RARITIES.map((r) => <button key={r} className={`chip${car.rarity === r ? ' on' : ''}`} onClick={() => set('rarity')(r)}>{RARITY[r].icon} {RARITY[r].name}</button>)}</div>
+      <div className="chips">{BODIES.map(([b, l]) => <button key={b} className={`chip${car.body === b ? ' on' : ''}`} onClick={() => set('body')(b)}>{l}</button>)}</div>
+      <F label="Цена, $" v={car.price} num on={set('price')} />
+
+      <b className="small">Характеристики</b>
+      <F label="Скорость, км/ч (1–600)" v={car.max_speed} num on={set('max_speed')} />
+      <F label="Разгон 0–100 ×100 (450 = 4,5 с)" v={car.accel_x100} num on={set('accel_x100')} />
+      <F label="Мощность, л.с. (1–3000)" v={car.power} num on={set('power')} />
+      <F label="Управляемость 0–100" v={car.handling} num on={set('handling')} />
+      <F label="Надёжность 0–100" v={car.reliability} num on={set('reliability')} />
+      <label className="frow"><span>Скорость — заводская</span><input type="checkbox" checked={!!(fac & 1)} onChange={(e) => set('factory')(e.target.checked ? fac | 1 : fac & ~1)} /></label>
+      <label className="frow"><span>Разгон — заводской</span><input type="checkbox" checked={!!(fac & 2)} onChange={(e) => set('factory')(e.target.checked ? fac | 2 : fac & ~2)} /></label>
+      <div className="hint small">Не заводское значение показывается игрокам со знаком «≈».</div>
+      <label className="frow"><span>Цвет (в гонке и на рисунке)</span><input type="color" value={car.color ?? '#888888'} onChange={(e) => set('color')(e.target.value)} /></label>
+
+      <b className="small">Выпадение</b>
+      <label className="frow"><span>Активна (выпадает)</span><input type="checkbox" checked={car.is_active !== 0} onChange={(e) => set('is_active')(e.target.checked ? 1 : 0)} /></label>
+      <button className={`btn wide ${car.exclusive ? 'excl-on' : 'ghost'}`} onClick={() => setCar({ ...car, exclusive: car.exclusive ? 0 : 1 })}>
+        💎 Эксклюзив: {car.exclusive ? 'ВКЛ' : 'выкл'}
+      </button>
+      {!!car.exclusive && <F label="Тираж, шт. (пусто — без ограничения)" v={car.edition ?? ''} num on={(v) => set('edition')(v === '' ? null : v)} />}
+      {!!car.exclusive && car.id && <div className="hint small">Выдано: {car.issued ?? 0}{car.edition ? ` из ${car.edition} — когда тираж закончится, машина перестанет выпадать` : ''}</div>}
+      <div className="hint small">Контейнеры, в которых выпадает машина. Вес — шанс среди машин той же редкости в контейнере (1 — обычный).</div>
+      <div className="glass list">
+        {c.containers.map((k: any) => {
+          const on = pools[k.id] != null;
+          return (
+            <div key={k.id} className="set-row">
+              <label className="grow small row g6"><input type="checkbox" checked={on} onChange={(e) => { const p = { ...pools }; if (e.target.checked) p[k.id] = 1; else delete p[k.id]; setPools(p); }} /> {k.emoji} {k.name}</label>
+              {on && <input className="field mini" inputMode="numeric" value={pools[k.id]} onChange={(e) => setPools({ ...pools, [k.id]: Number(e.target.value.replace(/\D/g, '')) || 0 })} />}
+            </div>
+          );
+        })}
+      </div>
+      <button className="btn primary wide" disabled={busy} onClick={save}>{busy ? 'Сохраняем…' : car.id ? 'Сохранить' : 'Добавить машину'}</button>
+    </div>
   );
 }
 

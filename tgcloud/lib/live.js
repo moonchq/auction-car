@@ -286,9 +286,9 @@ async function sendPvp(db, o, L, send) {
   if (o.kind === 'pvp_nomatch') return send(L('n_pvp_nomatch'));
   // друг позвал из списка в Mini App: кнопка открывает раздел гонок, там вызов принимается одним нажатием
   if (o.kind === 'pvp_invite') {
-    const c = await db.get(`SELECT c.status, c.expires_at > ${NOW} AS live, u.id, u.username, u.first_name FROM pvp_challenges c JOIN users u ON u.id = c.from_id WHERE c.id = :i`, { ':i': o.ref });
+    const c = await db.get(`SELECT c.status, c.stake, c.expires_at > ${NOW} AS live, u.id, u.username, u.first_name FROM pvp_challenges c JOIN users u ON u.id = c.from_id WHERE c.id = :i`, { ':i': o.ref });
     if (!c || c.status !== 'open' || !c.live) return;
-    return send(L('n_pvp_invite', { nick: nick(c) }), { reply_markup: { inline_keyboard: [[{ text: L('b_pvp_open'), web_app: { url: MINI_APP_URL + '#pvp' } }]] } });
+    return send(c.stake ? L('n_pvp_invite_stake', { nick: nick(c), m: money(c.stake) }) : L('n_pvp_invite', { nick: nick(c) }), { reply_markup: { inline_keyboard: [[{ text: L('b_pvp_open'), web_app: { url: MINI_APP_URL + '#pvp' } }]] } });
   }
   if (o.kind === 'pvp_flag') {
     const f = await db.get('SELECT f.*, u.username, u.first_name FROM pvp_flags f LEFT JOIN users u ON u.id = f.user_id WHERE f.id = :i', { ':i': o.ref });
@@ -307,9 +307,9 @@ async function sendPvp(db, o, L, send) {
   const who = nick(opp ?? {});
   const track = L('pvp_track_' + m.track), weather = L('pvp_w_' + m.weather);
   // друг принял вызов: подтверждать не нужно — сразу выбор машины
-  if (o.kind === 'pvp_found' && m.mode === 'friend') {
+  if (o.kind === 'pvp_found' && (m.mode === 'friend' || m.friend === 1)) {
     if (m.status !== 'picking') return;
-    return send(L('n_pvp_friend', { nick: who, track, weather }), { reply_markup: { inline_keyboard: [[app]] } });
+    return send(L('n_pvp_friend', { nick: who, track, weather, stake: m.stake ? L('n_pvp_friend_stake', { m: money(m.stake) }) : '' }), { reply_markup: { inline_keyboard: [[app]] } });
   }
   if (o.kind === 'pvp_found') {
     if (m.status !== 'confirm') return;

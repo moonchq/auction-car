@@ -86,15 +86,14 @@ test('трассы любят разное: главный показатель 
   assert.ok(R.norm(applyTune(c, { brakes: 5 })).H > R.norm(c).H);
 });
 
-test('навык: уровни, цена опыта, покупка не больше заработанного', () => {
+test('навык: уровни, цена опыта ($1 за единицу), покупка до 30 уровня', () => {
   assert.equal(U.levelOf(0), 0); assert.equal(U.levelOf(49), 0); assert.equal(U.levelOf(50), 1); assert.equal(U.levelOf(45000), 30); assert.equal(U.levelOf(10 ** 9), 30);
   assert.equal(U.raceXp({ won: true, close: true }), 45); assert.equal(U.raceXp({ won: false }), 15); assert.equal(U.raceXp({ dnf: true, won: false }), 5);
-  // половина опыта всех уровней за деньги — $7,5 млн
-  let total = 0; for (let L = 0; L < 30; L++) total += (25 * (2 * L + 1)) * U.xpUnitPrice(L);
-  assert.ok(Math.abs(total - 7_497_587) < 5, String(total));
-  assert.equal(U.xpBuyable(1000, 0), 1000); assert.equal(U.xpBuyable(1000, 1000), 0); assert.equal(U.xpBuyable(30000, 15000), 0, 'не выше 30 уровня');
-  // покупка через границу уровня: каждая единица по цене своего уровня
-  const c = U.xpCost(40, 20); assert.equal(c.cost, Math.ceil(10 * U.xpUnitPrice(0) + 10 * U.xpUnitPrice(1)));
+  // уровень стоит столько $, сколько в нём опыта: 1 → 2 — 150 опыта = $150; весь путь до 30 — $45 000
+  for (let L = 0; L < 30; L++) assert.equal(U.xpCost(U.xpForLevel(L), U.xpForLevel(L + 1) - U.xpForLevel(L)).cost, U.xpForLevel(L + 1) - U.xpForLevel(L));
+  assert.equal(U.xpCost(0, 45000).cost, 45000);
+  assert.equal(U.xpBuyable(1000), 44000); assert.equal(U.xpBuyable(45000), 0, 'не выше 30 уровня'); assert.equal(U.xpBuyable(50000), 0);
+  const c = U.xpCost(44990, 100); assert.deepEqual(c, { cost: 10, bought: 10 }, 'сверх 30 уровня не продаётся');
 });
 
 test('ELO: формула, плавный K, ничья, рейтинг подбора на ставки, окно поиска', () => {

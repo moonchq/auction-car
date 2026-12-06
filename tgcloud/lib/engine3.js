@@ -154,7 +154,7 @@ export async function bpView(db, uid) {
     season: se.id, name: se.name, ends_at: se.ends_at, left_s: Math.max(0, se.ends_at - t), now: t,
     xp: pr.xp, premium: pr.premium === 1, level: Math.min(levels.length, Math.floor(pr.xp / se.xp_level)), per_level: se.xp_level, price: se.price,
     today_done: todayDone, next_day_in: (day + 1) * 86400 - 10800 - t,
-    deluxe: pr.deluxe === 1, stars: sp.bp ?? null, deluxe_stars: sp.bpdx ?? null, level_stars: sp.bplvl ?? null, deluxe_levels: 5,
+    deluxe: pr.deluxe >= 1, deluxe_count: pr.deluxe ?? 0, deluxe_max: 3, stars: sp.bp ?? null, deluxe_stars: sp.bpdx ?? null, level_stars: sp.bplvl ?? null, deluxe_levels: 5,
     prem_car: cars[se.prem_car_id] ?? null, dx_car: cars[se.dx_car_id] ?? null,
     levels: levels.map((l) => ({
       level: l.level, unlocked: pr.xp >= l.level * se.xp_level,
@@ -301,7 +301,7 @@ export async function playerView(db, viewerId, targetId) {
   const bp = se ? await db.get('SELECT xp, premium FROM bp_progress WHERE user_id = :u AND season = :s', { ':u': u.id, ':s': se.id }) : null;
   const skill = await skillOf(db, u.id);
   // гонки 1 на 1: ELO, победы, навык (без записи — профиль игрока только читается)
-  const pvp = (await db.get('SELECT elo, races, wins, xp_earned + xp_paid AS xp FROM pvp_profile WHERE user_id = :u', { ':u': u.id })) ?? { elo: 1000, races: 0, wins: 0, xp: 0 };
+  const pvp = (await db.get('SELECT elo, races, wins, xp_earned + xp_paid + xp_bought AS xp FROM pvp_profile WHERE user_id = :u', { ':u': u.id })) ?? { elo: 1000, races: 0, wins: 0, xp: 0 };
   const place = (await db.get('SELECT count(*) + 1 AS p FROM users WHERE id > 0 AND balance > :b', { ':b': u.balance })).p;
   const isFriend = !!(await db.get('SELECT 1 AS x FROM friends WHERE user_id = :v AND friend_id = :u', { ':v': viewerId, ':u': u.id }));
   const t = await now(db);

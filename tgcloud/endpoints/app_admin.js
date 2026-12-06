@@ -134,24 +134,35 @@ async function handler(db, uid, input, extra) {
       ':name': str(c.name), ':country': opt(c.country, (x) => str(x, 40)), ':rarity': RARITIES.includes(c.rarity) ? c.rarity : null,
       ':speed': int(c.max_speed, 1, 600), ':accel': int(c.accel_x100, 50, 5000), ':power': int(c.power, 1, 3000),
       ':handling': int(c.handling, 0, 100), ':rel': int(c.reliability, 0, 100), ':price': int(c.price, 1),
-      ':color': opt(c.color, (x) => (/^#[0-9a-f]{6}$/i.test(x) ? x : null)), ':body': ['sedan', 'hatch', 'coupe', 'super', 'wagon', 'suv'].includes(c.body) ? c.body : 'sedan',
+      ':color': opt(c.color, (x) => (/^#[0-9a-f]{6}$/i.test(x) ? x : null)), ':body': ['sedan', 'hatch', 'coupe', 'super', 'wagon', 'suv', 'roadster', 'van'].includes(c.body) ? c.body : 'sedan',
       ':active': c.is_active === 0 ? 0 : 1,
       ':excl': c.exclusive ? 1 : 0, ':edition': c.exclusive && c.edition ? int(c.edition, 1, 1_000_000) : null,
+      // заводские характеристики: 1 — скорость, 2 — разгон (иначе в карточке «≈ оценка»)
+      ':factory': int(c.factory ?? 0, 0, 3),
     };
     if (!f[':rarity']) throw new GameError('BAD_INPUT');
     let id = c.id ? int(c.id, 1) : null;
     if (id) {
       await db.run(`UPDATE cars SET name = :name, country = :country, rarity = :rarity, max_speed = :speed, accel_x100 = :accel, power = :power,
         handling = :handling, reliability = :rel, price = :price, color = :color, body = :body, is_active = :active,
-        exclusive = :excl, edition = :edition WHERE id = :id`, { ...f, ':id': id });
+        exclusive = :excl, edition = :edition, factory = :factory WHERE id = :id`, { ...f, ':id': id });
     } else {
-      id = (await db.run(`INSERT INTO cars (name, country, rarity, max_speed, accel_x100, power, handling, reliability, price, color, body, is_active, exclusive, edition)
-        VALUES (:name, :country, :rarity, :speed, :accel, :power, :handling, :rel, :price, :color, :body, :active, :excl, :edition)`, f)).lastInsertRowid;
+      id = (await db.run(`INSERT INTO cars (name, country, rarity, max_speed, accel_x100, power, handling, reliability, price, color, body, is_active, exclusive, edition, factory)
+        VALUES (:name, :country, :rarity, :speed, :accel, :power, :handling, :rel, :price, :color, :body, :active, :excl, :edition, :factory)`, f)).lastInsertRowid;
       // трёхзначный номер для игроков: следующий свободный 900+
       await db.run(`UPDATE cars SET code = (SELECT max(899, COALESCE(max(code), 899)) + 1 FROM cars WHERE code >= 900)
         WHERE id = :id AND code IS NULL AND (SELECT COALESCE(max(code), 899) FROM cars WHERE code >= 900) < 999`, { ':id': id }).catch(() => {});
     }
-    await log({ id, name: f[':name'] });
+    // в каких контейнерах выпадает (вес внутри редкости); не передано — пулы не трогаются
+    if (Array.isArray(input.pools)) {
+      const known = new Set((await db.all('SELECT id FROM containers')).map((r) => r.id));
+      const pools = input.pools.slice(0, 50).map((p) => ({ c: int(p.container_id, 1), w: int(p.weight ?? 1, 1, 1_000_000) })).filter((p) => known.has(p.c));
+      await db.run('DELETE FROM container_cars WHERE car_id = :car', { ':car': id });
+      for (const p of pools) {
+        await db.run('INSERT INTO container_cars (container_id, car_id, weight) VALUES (:c, :car, :w) ON CONFLICT DO UPDATE SET weight = excluded.weight', { ':c': p.c, ':car': id, ':w': p.w });
+      }
+    }
+    await log({ id, name: f[':name'], pools: Array.isArray(input.pools) ? input.pools.length : undefined });
     return { id };
   }
   if (a === 'save_container') {

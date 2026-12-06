@@ -8,9 +8,10 @@ export const levelOf = (xp) => Math.min(SKILL_MAX, Math.floor(Math.sqrt(Math.max
 export const XP = { win: 40, loss: 15, close: 5, dnf: 5, dailyRaces: 40, pairRaces: 3 };
 // опыт за гонку: победа 40, поражение 15, близкий финиш (< 0,5 с) +5, сход 5
 export const raceXp = ({ won, dnf, close }) => (dnf ? XP.dnf : (won ? XP.win : XP.loss) + (close ? XP.close : 0));
-// цена одной единицы опыта на уровне L: 0,709·(L+1)² $ = 709·(L+1)² тысячных доллара (целые числа, как в базе);
-// цена покупки считается поштучно по уровню, на котором находится каждая единица опыта
-export const xpUnitMilli = (L) => 709 * (L + 1) ** 2;
+// цена опыта (миграция 80): 1 единица опыта = $1 на любом уровне — уровень стоит столько $, сколько опыта в нём
+// (1 → 2 уровень: 150 опыта = $150; весь путь до 30 уровня — $45 000). В тысячных доллара, как в базе (pvp_xp_levels).
+export const XP_UNIT_MILLI = 1000;
+export const xpUnitMilli = () => XP_UNIT_MILLI;
 export const xpUnitPrice = (L) => xpUnitMilli(L) / 1000;
 // накопленная цена (тысячные $) первых x единиц опыта — то же, что таблица pvp_xp_levels в базе
 export function xpCumMilli(x) {
@@ -23,8 +24,8 @@ export function xpCost(total, n) {
   const bought = Math.max(0, Math.min(n, xpForLevel(SKILL_MAX) - total));
   return { cost: Math.ceil((xpCumMilli(total + bought) - xpCumMilli(total)) / 1000), bought };
 }
-// сколько опыта можно купить: купленного не больше заработанного и не выше 30 уровня
-export const xpBuyable = (earned, paid) => Math.max(0, Math.min(earned - paid, xpForLevel(SKILL_MAX) - earned - paid));
+// сколько опыта можно купить: до 30 уровня (с миграции 80 без условия «купленного не больше заработанного»)
+export const xpBuyable = (total) => Math.max(0, xpForLevel(SKILL_MAX) - total);
 
 // ---------- ELO: старт 1000; K плавно 40 → 24 за первые 15 рейтинговых гонок; без множителей
 export const ELO_START = 1000, ELO_MIN = 100;
@@ -42,8 +43,8 @@ export const ACTIVE_SEARCH_S = 120, BACKGROUND_S = 900, CONFIRM_S = 60, PICK_S =
 export const PEAK_WINDOW_S = 14 * 86400, PEAK_MARGIN = 50;
 export const stakeRating = (elo, peak14) => Math.max(elo, (peak14 ?? elo) - PEAK_MARGIN);
 export const STAKE_PAIR_DAY = 2; // не больше 2 начавшихся гонок на ставки одной пары за скользящие 24 ч
-// ставки — фиксированные ступени (равные ставки: соперник подбирается с той же ступенью)
-export const STAKE_TIERS = [500, 1000, 5000, 10000, 50000, 100000, 250000, 500000];
+// ставки — фиксированные ступени (равные ставки: соперник подбирается с той же ступенью); те же — в вызове друга
+export const STAKE_TIERS = [5000, 20000, 50000, 100000];
 export const MISS_LIMIT = 3, MISS_LOCK_S = 600; // 3 неподтверждённых матча подряд — поиск на паузе 10 мин
 export const SEEN_S = 10;                       // игрок «в приложении», если опрашивал поиск не дольше 10 с назад
 export const CHALLENGE_S = 3600;                // ссылка-вызов другу действует 1 час

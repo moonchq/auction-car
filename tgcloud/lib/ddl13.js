@@ -9,7 +9,8 @@
 // слотов два — поэтому начавшихся гонок пары за любые 24 ч не больше двух (kind 'stake' — ставки, kind 'elo' — рейтинг).
 // Отменённые до старта матчи слот не занимают.
 import { NOW, S, post } from './sql.js';
-import { xpForLevel, xpUnitMilli, xpCumMilli, SKILL_MAX } from './pvp_rules.js';
+import { xpForLevel, xpUnitMilli, xpCumMilli, SKILL_MAX, STAKE_TIERS, XP_UNIT_MILLI } from './pvp_rules.js';
+import { starPay10 } from './ddl6.js';
 
 const IMMUTABLE = (t) => [
   `CREATE TRIGGER IF NOT EXISTS ${t}_no_update BEFORE UPDATE ON ${t} BEGIN SELECT RAISE(ABORT, 'IMMUTABLE'); END`,
@@ -385,3 +386,69 @@ export const MIGRATION_79 = Object.entries(COSMETIC_GRID).flatMap(([id, [stars]]
   `UPDATE star_products SET stars = ${stars}, was_stars = NULL WHERE id = 'cos_${id}'`,
   `UPDATE cosmetics SET sort = ${stars} WHERE id = '${id}'`,
 ]);
+
+// 80: гонки 1 на 1 — ставки только 5 000 / 20 000 / 50 000 / 100 000 (и в поиске, и в вызове друга); вызов друга на ставку
+// (матч mode = 'stake' с friend = 1: без ELO и опыта, но с комиссией, лимитом пары 2 гонки на ставку за 24 ч и проверкой
+// замороженных ставок — те же триггеры, что у ставок из поиска). Навык: опыт за $1 за единицу на любом уровне, без условия
+// «купленного не больше заработанного» (купленное после миграции — в xp_bought). Battle Pass: делюкс — до 3 раз за сезон
+// (каждая покупка — машина делюкса и +5 уровней; лимит проверяется до оплаты, lib/stars.js).
+// CHECK в ALTER TABLE ADD COLUMN платформа не разрешает — значения проверяют триггеры.
+const TIERS_SQL = `(${STAKE_TIERS.join(', ')})`;
+export const MIGRATION_80 = [
+  'ALTER TABLE pvp_challenges ADD COLUMN stake INTEGER NOT NULL DEFAULT 0',
+  'ALTER TABLE pvp_matches ADD COLUMN friend INTEGER NOT NULL DEFAULT 0',
+  'ALTER TABLE pvp_profile ADD COLUMN xp_bought INTEGER NOT NULL DEFAULT 0',
+  // заявки в поиске со старыми ступенями снимаются (деньги в очереди не замораживаются)
+  `DELETE FROM pvp_queue WHERE mode = 'stake' AND stake NOT IN ${TIERS_SQL}`,
+  `CREATE TRIGGER IF NOT EXISTS pvp_queue_tier_bi BEFORE INSERT ON pvp_queue BEGIN
+     SELECT RAISE(ABORT, 'BAD_STAKE') WHERE NEW.mode = 'stake' AND NEW.stake NOT IN ${TIERS_SQL};
+   END`,
+  // вызов друга: ставка 0 или ступень; у вызвавшего ставки не заморожены; ставка вызова не меняется
+  `CREATE TRIGGER IF NOT EXISTS pvp_ch_stake_bi BEFORE INSERT ON pvp_challenges BEGIN
+     SELECT RAISE(ABORT, 'BAD_STAKE') WHERE NEW.stake IS NULL OR (NEW.stake <> 0 AND NEW.stake NOT IN ${TIERS_SQL});
+     SELECT RAISE(ABORT, 'STAKE_REVIEW') WHERE NEW.stake > 0 AND ${FROZEN('NEW.from_id')};
+   END`,
+  `CREATE TRIGGER IF NOT EXISTS pvp_ch_stake_bu BEFORE UPDATE OF stake ON pvp_challenges WHEN NEW.stake IS NOT OLD.stake BEGIN
+     SELECT RAISE(ABORT, 'PVP_FIXED');
+   END`,
+  // матч: friend 0/1, вызов друга со ставкой — только режим 'stake'; ставка — ступень
+  `CREATE TRIGGER IF NOT EXISTS pvp_m_friend_bi BEFORE INSERT ON pvp_matches BEGIN
+     SELECT RAISE(ABORT, 'PVP_BAD') WHERE NEW.friend NOT IN (0, 1) OR (NEW.friend = 1 AND NEW.mode <> 'stake');
+     SELECT RAISE(ABORT, 'BAD_STAKE') WHERE NEW.mode = 'stake' AND NEW.stake NOT IN ${TIERS_SQL};
+   END`,
+  `CREATE TRIGGER IF NOT EXISTS pvp_m_friend_bu BEFORE UPDATE OF friend ON pvp_matches WHEN NEW.friend IS NOT OLD.friend BEGIN
+     SELECT RAISE(ABORT, 'PVP_FIXED');
+   END`,
+  // вызов друга на ставку не меняет ELO и не даёт опыта
+  `CREATE TRIGGER IF NOT EXISTS pvp_m_friend_start BEFORE UPDATE OF status ON pvp_matches
+     WHEN OLD.status = 'picking' AND NEW.status = 'started' AND NEW.friend = 1 AND NEW.ranked <> 0 BEGIN
+     SELECT RAISE(ABORT, 'PVP_BAD');
+   END`,
+  `CREATE TRIGGER IF NOT EXISTS pvp_m_friend_done BEFORE UPDATE OF status ON pvp_matches
+     WHEN OLD.status = 'started' AND NEW.status = 'done' AND NEW.friend = 1 AND (NEW.xp_a <> 0 OR NEW.xp_b <> 0) BEGIN
+     SELECT RAISE(ABORT, 'PVP_BAD');
+   END`,
+  // навык: цена — $1 за единицу опыта на любом уровне (таблица уровней пересчитывается), купить можно до 30 уровня
+  `UPDATE pvp_xp_levels SET unit_milli = CASE WHEN level < ${SKILL_MAX} THEN ${XP_UNIT_MILLI} ELSE 0 END, cum_milli = xp_from * ${XP_UNIT_MILLI}`,
+  `CREATE TRIGGER IF NOT EXISTS pvp_profile_xpb BEFORE UPDATE OF xp_bought ON pvp_profile WHEN NEW.xp_bought < OLD.xp_bought OR NEW.xp_bought IS NULL BEGIN
+     SELECT RAISE(ABORT, 'PVP_BAD');
+   END`,
+  'DROP TRIGGER IF EXISTS pvp_xp_bi',
+  `CREATE TRIGGER pvp_xp_bi BEFORE INSERT ON pvp_xp_buys BEGIN
+     SELECT RAISE(ABORT, 'PVP_BAD') WHERE NEW.created_at <> ${NOW};
+     SELECT RAISE(ABORT, 'XP_CHANGED') WHERE NEW.total_before IS NOT (SELECT xp_earned + xp_paid + xp_bought FROM pvp_profile WHERE user_id = NEW.user_id);
+     SELECT RAISE(ABORT, 'XP_LIMIT') WHERE NEW.total_before + NEW.amount > ${xpForLevel(SKILL_MAX)};
+     SELECT RAISE(ABORT, 'XP_PRICE') WHERE NEW.price <> (${CUM('NEW.total_before + NEW.amount')} - ${CUM('NEW.total_before')} + 999) / 1000;
+   END`,
+  'DROP TRIGGER IF EXISTS pvp_xp_ai',
+  `CREATE TRIGGER pvp_xp_ai AFTER INSERT ON pvp_xp_buys BEGIN
+     ${post("'pvpxp:' || NEW.id", 'NEW.user_id', 'pvp_xp', '-NEW.price', 'NEW.id')}
+     UPDATE pvp_profile SET xp_bought = xp_bought + NEW.amount WHERE user_id = NEW.user_id;
+   END`,
+  // Battle Pass: делюкс — счётчик покупок за сезон (deluxe = 1, 2, 3), у каждой покупки своя выдача машины
+  'DROP TRIGGER IF EXISTS star_pay_ai',
+  starPay10
+    .replace("SELECT 'bpdx:' || NEW.season || ':' || NEW.user_id,",
+      "SELECT 'bpdx:' || NEW.season || ':' || NEW.user_id || COALESCE((SELECT CASE WHEN deluxe > 0 THEN ':' || (deluxe + 1) END FROM bp_progress WHERE user_id = NEW.user_id AND season = NEW.season), ''),")
+    .replace('UPDATE bp_progress SET deluxe = 1,', 'UPDATE bp_progress SET deluxe = deluxe + 1,'),
+];
