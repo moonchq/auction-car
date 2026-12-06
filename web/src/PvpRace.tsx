@@ -135,7 +135,13 @@ export function PvpRace({ v, onClose }: { v: any; onClose: () => void }) {
       if (tr.turn[i]) { if (!on) kerbs.moveTo(tr.xs[i - 1], tr.ys[i - 1]); kerbs.lineTo(tr.xs[i], tr.ys[i]); on = true; } else on = false;
     }
     const lane = [-tr.width * 0.22, tr.width * 0.22];
-    const pos = (c: number, s: number, extra = 0) => { const p = sample(tr, s); const off = lane[c] + extra; return { x: p.x - Math.sin(p.h) * off, y: p.y + Math.cos(p.h) * off, h: p.h }; };
+    // поперечное положение машины на дороге (м от оси): старт — каждая на своей стороне, дальше — траектория,
+    // перестроения и обгоны; занос — поворот кузова в быстрых поворотах
+    const lat = [lane[0], lane[1]], latV = [0, 0], drift = [0, 0];
+    const LIM = tr.width * 0.34, GAP = tr.width * 0.42;
+    const clampL = (x: number) => Math.max(-LIM, Math.min(LIM, x));
+    const pos = (c: number, s: number, extra = 0) => { const p = sample(tr, s); const off = lat[c] + extra; return { x: p.x - Math.sin(p.h) * off, y: p.y + Math.cos(p.h) * off, h: p.h }; };
+    const curv = (s: number) => { let d = sample(tr, s + 5).h - sample(tr, s - 5).h; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return d / 10; };
 
     // оформление трассы: земля, покрытие, края, колея, осевая; цвет машин — как на фото (cars.color)
     const th = themeOf(v.track), gPat = groundPattern(ctx, th), rPat = roadPattern(ctx, th);
@@ -173,12 +179,39 @@ export function PvpRace({ v, onClose }: { v: any; onClose: () => void }) {
         if (e.c === me && bad) navigator.vibrate?.(e.ev === 'collision' || e.ev === 'engine' ? 120 : 40);
       }
       wMix = Math.min(1, wMix + dtS / 1.5);
+      // траектория: в поворот — к внутренней стороне; машины рядом — каждая на своей стороне, догоняющая уходит на свободную
+      const dtR = pausedRef.current ? 0 : dtS * k;
+      const dead = [0, 1].map((c) => mo[c].dnfAt != null && T > mo[c].dnfAt);
+      if (dtR > 0) {
+        const tgt = [0, 1].map((c) => (T < 700 ? lane[c]
+          : clampL(curv(dist[c] + Math.min(40, Math.max(8, spd[c] * 0.9))) * 9 * tr.width + Math.sin(T / 1000 * 0.6 + c * 2.1) * 0.05 * tr.width)));
+        const g = dist[0] - dist[1], L = g >= 0 ? 0 : 1, F = 1 - L, ag = Math.abs(g);
+        if (ag < 14) {
+          const sd = ag >= 5.5 ? (lat[L] > 0 ? -1 : 1) : Math.sign(lat[F] - lat[L]) || (lat[L] > 0 ? -1 : 1);
+          tgt[F] = clampL(lat[L] + sd * GAP);
+          if ((tgt[F] - lat[L]) * sd < GAP) tgt[L] = clampL(tgt[F] - sd * GAP);
+        }
+        const wetK = wx === 'rain' ? 1.5 : 1;
+        for (const c of [0, 1]) {
+          if (dead[c]) { latV[c] = 0; drift[c] *= 0.9; continue; }
+          const om = 2.4, acc = om * om * (tgt[c] - lat[c]) - 2 * om * latV[c];
+          latV[c] = Math.max(-4.5, Math.min(4.5, latV[c] + acc * dtR));
+          lat[c] = Math.max(-tr.width * 0.4, Math.min(tr.width * 0.4, lat[c] + latV[c] * dtR));
+          const kNow = curv(dist[c]), gl = (spd[c] ** 2 * Math.abs(kNow)) / 9.81;
+          const dT = Math.sign(kNow) * Math.min(0.6, Math.max(0, gl - 0.5) * 0.22 * wetK);
+          drift[c] += (dT - drift[c]) * Math.min(1, dtR * 4);
+        }
+      }
       // эффекты событий на машинах: поворот кузова, смещение, тряска, частицы
       const yaw = [0, 0], side = [0, 0], shake = [0, 0], bounce = [1, 1];
       const P = [0, 1].map((c) => pos(c, dist[c]));
       for (const f of fxs) {
         const age = (T - f.t0) / k / 1000, c = f.car, p = P[c];
-        if (f.ev === 'skid' && age < 1.1) { yaw[c] += Math.sin(age * 13) * 0.32 * (1 - age / 1.1); if (Math.random() < 0.6) marks.push([p.x, p.y, P[c].h]); }
+        if (f.ev === 'skid' && age < 1.3) {                     // занос: зад уходит, кузов боком, дым из-под колёс
+          const e = Math.sin(Math.min(1, age / 0.25) * Math.PI / 2) * (1 - age / 1.3);
+          yaw[c] += f.side * (0.55 * e + Math.sin(age * 11) * 0.08 * e); side[c] += f.side * 0.6 * e;
+          if (Math.random() < 0.7) puff(p.x - Math.cos(p.h) * 1.6, p.y - Math.sin(p.h) * 1.6, 1, '#d6dae2', 1.8, 0.9, 0.5, 2.4);
+        }
         if (f.ev === 'spin' && age < 1.5) { const u = age / 1.5; yaw[c] += f.side * Math.PI * 2 * (1 - (1 - u) ** 3); if (Math.random() < 0.7) marks.push([p.x, p.y, p.h]); }
         if (f.ev === 'exit' && age < 1.8) { side[c] += f.side * tr.width * 0.42 * Math.sin((Math.PI * age) / 1.8); if (Math.random() < 0.5) puff(p.x, p.y, 2, '#9b8565', 3, 0.9, 0.7, 1.6); }
         if (f.ev === 'overheat' && age < 2.6 && Math.random() < 0.5) puff(p.x + Math.cos(p.h) * 1.8, p.y + Math.sin(p.h) * 1.8, 1, '#c9ced8', 1.5, 1.4, 0.6, 2.2);
@@ -189,8 +222,20 @@ export function PvpRace({ v, onClose }: { v: any; onClose: () => void }) {
         if (f.ev === 'engine' && age < 6 && Math.random() < 0.55) puff(p.x + Math.cos(p.h) * 1.6, p.y + Math.sin(p.h) * 1.6, 1, age < 0.6 ? '#ff8a3c' : '#5b6070', 1.8, 1.8, 0.7, 2.6);
         if (f.ev === 'overtake' && age < 1.2 && Math.random() < 0.8) puff(p.x - Math.cos(p.h) * 2.5, p.y - Math.sin(p.h) * 2.5, 1, Math.random() < 0.5 ? '#ffb347' : '#7fd3ff', 2, 0.3, 0.35, -0.5);
       }
-      if (marks.length > 500) marks.splice(0, marks.length - 500);
-      const car = [0, 1].map((c) => { const p = pos(c, dist[c], side[c]); return { x: p.x + (Math.random() - 0.5) * shake[c], y: p.y + (Math.random() - 0.5) * shake[c], h: p.h + yaw[c] }; });
+      const car = [0, 1].map((c) => {
+        const p = pos(c, dist[c], side[c]);
+        const steer = dead[c] ? 0 : Math.atan2(latV[c], Math.max(6, spd[c])) + drift[c];
+        return { x: p.x + (Math.random() - 0.5) * shake[c], y: p.y + (Math.random() - 0.5) * shake[c], h: p.h + yaw[c] + steer };
+      });
+      // следы и дым от заноса: от задней оси, пока кузов идёт боком
+      if (dtR > 0) for (const c of [0, 1]) {
+        const slip = Math.abs(drift[c]) + Math.abs(yaw[c]) * 0.6;
+        if (slip < 0.1 || spd[c] < 5 || dead[c]) continue;
+        const bh = car[c].h, rx = car[c].x - Math.cos(bh) * 1.5, ry = car[c].y - Math.sin(bh) * 1.5;
+        marks.push([rx, ry, bh]);
+        if (Math.random() < Math.min(0.9, slip * 1.6)) puff(rx, ry, 1, wx === 'rain' ? '#aab4c4' : '#d6dae2', 1.6, 0.9, 0.45, 2.2);
+      }
+      if (marks.length > 1400) marks.splice(0, marks.length - 1400);
       // камера: за своей машиной; после схода — за соперником
       let focus = me;
       if (mo[me].dnfAt != null && T > mo[me].dnfAt + 1500 * k && mo[op].dnfAt == null) { focus = op; if (!focusSwitch) focusSwitch = now; }

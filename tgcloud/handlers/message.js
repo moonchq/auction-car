@@ -50,7 +50,7 @@ async function isChatAdmin(chatId, userId) {
 
 // подписи кнопок старой клавиатуры (у игроков она могла остаться до нового /start)
 const LEGACY = {
-  '🔨 Аукцион': 'play', '🎮 Играть': 'play', '🚗 Гараж': 'garage', '👤 Профиль': 'profile', '🎁 Бонус': 'bonus',
+  '🔨 Аукцион': 'play', '🎮 Играть': 'play', '👤 Профиль': 'profile', '🎁 Бонус': 'bonus',
   '🛒 Магазин': 'shop', '🏆 Лидеры': 'top', '👥 Друзья': 'ref', '❓ Помощь': 'help',
 };
 // ответ на запрос бота (промокод, сообщение в поддержку): узнаём по тексту запроса на любом языке
@@ -260,9 +260,21 @@ async function handle(m) {
         await reply(m, L('promo_ok', { items: parts.join(', ') || L('promo_done') }));
         break;
       }
-      case 'profile': case 'top': case 'ref': case 'friends': case 'referral': case 'bonus': case 'transfer': case 'garage': case 'shop': case 'tasks': {
+      case 'profile': case 'top': case 'ref': case 'friends': case 'referral': case 'bonus': case 'shop': case 'tasks': {
         if (!isPrivate) { await reply(m, L('private_only', { bot: BOT_USERNAME })); break; }
         await personal(m, uid, cmd, args, lang);
+        break;
+      }
+      // перевод: «/transfer @ник 5000» или ответом на сообщение игрока «.пер 5000» (в личке и в группе)
+      case 'transfer': {
+        const r0 = m.reply_to_message;
+        const target = r0 && !r0.forum_topic_created && !r0.from?.is_bot && r0.from?.id !== m.from.id ? r0.from : r0?.forward_origin?.sender_user ?? null;
+        const parts = args.split(/\s+/).filter(Boolean);
+        const [to, amount] = parts.length === 1 && target ? [String(target.id), parts[0]] : parts;
+        if (!to || !amount || parts.length > 2) { await reply(m, L('transfer_usage')); break; }
+        const r = await transfer(db, uid, to, String(amount).replace(/[$\s]/g, ''), `m${m.chat.id}:${m.message_id}`);
+        await reply(m, L('transfer_ok', { m: money(r.amount), to: nick(r.to), net: money(r.net), fee: money(r.commission) }),
+          isPrivate ? {} : { reply_parameters: { message_id: m.message_id, allow_sending_without_reply: true } });
         break;
       }
       default: break;
@@ -282,18 +294,10 @@ async function personal(m, uid, cmd, args, lang) {
   if (cmd === 'top') return show(m, await topScreen(db, lang), lang);
   if (cmd === 'ref' || cmd === 'friends' || cmd === 'referral') return show(m, await refScreen(db, uid, lang), lang);
   if (cmd === 'tasks') return show(m, await tasksScreen(db, uid, lang), lang);
-  // гараж и магазин — в Mini App
-  if (cmd === 'garage' || cmd === 'shop') {
-    return reply(m, cmd === 'garage' ? L('b_garage') : '🛒', { reply_markup: { inline_keyboard: [[{ text: L('b_open'), web_app: { url: MINI_APP_URL + '#' + cmd }, style: 'primary' }]] } });
-  }
+  // магазин — в Mini App
+  if (cmd === 'shop') return reply(m, '🛒', { reply_markup: { inline_keyboard: [[{ text: L('b_open'), web_app: { url: MINI_APP_URL + '#shop' }, style: 'primary' }]] } });
   if (cmd === 'bonus') {
     const b = await claimBonus(db, uid);
     return reply(m, L('bonus_ok', { m: money(b.amount), hours: bonusHours(await settings(db)) }));
-  }
-  if (cmd === 'transfer') {
-    const [to, amount] = args.split(/\s+/);
-    if (!to || !amount) return reply(m, L('transfer_usage'));
-    const r = await transfer(db, uid, to, amount, `m${m.chat.id}:${m.message_id}`);
-    return reply(m, L('transfer_ok', { m: money(r.amount), to: nick(r.to), net: money(r.net), fee: money(r.commission) }));
   }
 }

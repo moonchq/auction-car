@@ -98,13 +98,16 @@ test('поиск в приложении: равные рейтинги свод
   assert.deepEqual((await G.playerView(db, 2, 9)).pvp, { elo: 1000, races: 0, wins: 0, level: 0 }, 'кто не играл — 1000');
   // и в карточке профиля бота, и в статистике
   const card2 = (await B.profileScreen(db, 2, 'ru')).text;
-  assert.ok(card2.includes(`ELO <b>${p2.elo}</b>`) && !card2.includes('1 на 1'), 'в карточке профиля только ELO');
-  assert.ok((await B.profileScreen(db, 9, 'en')).text.includes('ELO <b>1000</b>'));
+  assert.ok(card2.includes(`ELO: <b>${p2.elo}</b>`) && !card2.includes('1 на 1'), 'в карточке профиля только ELO');
+  assert.ok((await B.profileScreen(db, 9, 'en')).text.includes("ELO: <b>1000</b>"));
   const sv = await statsView(db, 2, { full: false });
   assert.equal(sv.race.elo, p2.elo); assert.equal(sv.race.pvp_races, 1); assert.equal(sv.money.balance, null, 'чужой баланс скрыт');
   assert.equal(typeof (await statsView(db, 2)).money.balance, 'number');
   await assert.rejects(statsView(db, 987654), /USER_NOT_FOUND/);
-  assert.match((await B.statsScreen(db, 2, 'ru')).text, new RegExp(`ELO <b>${p2.elo}</b>[\\s\\S]*Гонок 1 на 1 <b>1</b>`));
+  const brief = await B.statsScreen(db, 2, 'ru');
+  assert.match(brief.text, new RegExp(`ELO: <b>${p2.elo}</b>`), 'кратко: ELO');
+  assert.ok(!brief.text.includes('Гонок 1 на 1') && brief.reply_markup.inline_keyboard[0][0].callback_data === 'sx:full', 'кратко — с кнопкой «Подробнее»');
+  assert.match((await B.statsScreen(db, 2, 'ru', { full: true })).text, new RegExp(`ELO: <b>${p2.elo}</b>[\\s\\S]*Гонок 1 на 1: <b>1</b>`));
   // с запуском нового PvP кнопка старых вызовов скрыта
   assert.equal((await G.racesView(db, 2)).legacy_open, false);
   await ok();

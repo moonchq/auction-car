@@ -48,8 +48,8 @@ test('бот: онбординг и все кнопки клавиатуры о�
     const topMsg = mid;
     c = await say('Профиль');
     assert.ok(c.some(([m, p]) => m === 'deleteMessage' && p.message_id === topMsg), 'прошлая карточка раздела убрана');
-    const expect = { 'Топ': /💎 Состояние/, 'Профиль': /баланс \$75 000/, 'Рефералы': /Приглашайте друзей/, 'Задания': /Выполняйте задания/, 'Настройки': /Настройки/, 'Как играть?': /Как играть/,
-      'Помощь': /Пишите команды/, 'Правила': /Несколько аккаунтов/, 'Статистика': /Статистика/, 'Группы': /Группы/, 'Поддержка': /Поддержка/, 'Аукцион': /АУКЦИОН #/, 'Играть': /Где играть/ };
+    const expect = { 'Топ': /💎 Состояние/, 'Профиль': /Баланс: \$75 000/, 'Рефералы': /Приглашайте друзей/, 'Задания': /Выполняйте задания/, 'Настройки': /Настройки/, 'Как играть?': /Как играть/,
+      'Помощь': /\/play/, 'Правила': /Несколько аккаунтов/, 'Статистика': /Статистика/, 'Группы': /Группы/, 'Поддержка': /Поддержка/, 'Аукцион': /АУКЦИОН #/, 'Играть': /Где играть/ };
     for (const [t, re] of Object.entries(expect)) {
       c = await say(t);
       assert.match(caption(c), re, `кнопка «${t}» открывает свою карточку`);
@@ -105,5 +105,22 @@ test('бот: онбординг и все кнопки клавиатуры о�
     assert.match(c.filter(([m]) => m === 'editMessageText').at(-1)[1].text, /Done[\s\S]*Delivered: <b>4<\/b>/);
     c = await tap(go);
     assert.equal(calls.filter(([m]) => m === 'copyMessage').length, 0, 'повторное нажатие не шлёт заново');
+
+    // статистика: кратко → «Подробнее» в той же карточке
+    c = await tap('sx:full');
+    assert.ok(['editMessageMedia', 'editMessageText'].includes(c[0][0]), 'подробная статистика — в той же карточке');
+    assert.equal(c[0][1].reply_markup.inline_keyboard[0][0].callback_data, 'sx:short');
+    // перевод в группе ответом на сообщение игрока: «.пер 1000» без ника; короткое слово без точки — не команда
+    const grp = { id: -100777, type: 'supergroup', title: 'G' };
+    const friend = { id: 5001, is_bot: false, first_name: 'F', username: 'p5001' };
+    const inGroup = (text, extra = {}) => run(() => onMessage({ message_id: ++n, date: 0, chat: grp, from, text, ...extra }));
+    const before = (await db.get('SELECT balance FROM users WHERE id = 5001')).balance;
+    c = await inGroup('пер 1000', { reply_to_message: { message_id: 7, from: friend, chat: grp, text: 'привет' } });
+    assert.equal(c.length, 0, 'без точки короткое слово — обычный текст');
+    c = await inGroup('.пер 1000', { reply_to_message: { message_id: 7, from: friend, chat: grp, text: 'привет' } });
+    assert.ok(c.some(([m, p]) => m === 'sendMessage' && /p5001|F/.test(p.text ?? '')), 'перевод ответом: ' + JSON.stringify(c.map(([m, p]) => [m, p?.text])));
+    assert.ok((await db.get('SELECT balance FROM users WHERE id = 5001')).balance > before, 'деньги дошли');
+    c = await inGroup('/garage');
+    assert.equal(c.length, 0, 'команды «гараж» нет');
   } finally { srv.close(); }
 });

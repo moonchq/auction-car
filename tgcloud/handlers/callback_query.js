@@ -92,7 +92,7 @@ async function section(name, uid, lang) {
     case 'howto': return howtoScreen(lang);
     case 'help': return helpScreen(lang);
     case 'rules': return rulesScreen(lang);
-    case 'stats': return statsScreen(db, uid, lang);
+    case 'stats': return statsScreen(db, uid, lang, { back: true });
     case 'groups': return groupsScreen(db, lang);
     case 'support': return supportScreen(lang);
     default: return null;
@@ -148,6 +148,13 @@ async function handle(q) {
       return editWidget(q, consentScreen(pl), pl);
     }
 
+    // статистика: кратко ↔ подробно в той же карточке (:s — открыта из настроек, с кнопкой «Назад»)
+    if (kind === 'sx') {
+      const back = data.endsWith(':s');
+      const sc = await statsScreen(db, uid, lang, { full: x === 'full', back });
+      await answer(q);
+      return editWidget(q, back ? withBack(sc, lang) : sc, lang);
+    }
     if (kind === 'm') {
       if (x === 'auction') {
         await answer(q);

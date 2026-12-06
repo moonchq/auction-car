@@ -345,7 +345,7 @@ export const EN: Record<string, string> = {
   'Все лоты': 'All listings',
   'Только мои': 'Only mine',
   'Бонус выдаётся в {hours}': 'The bonus comes at {hours}',
-  'Цена сейчас {p} (от {a} до {b}). Чем дороже контейнер, тем выше шанс редких и дорогих машин; мистическая — всегда 1 из 1000.': 'Price now {p} (from {a} to {b}). The pricier the container, the better the odds of rare and expensive cars; mystic is always 1 in 1000.',
+  'Цена сейчас {p} (от {a} до {b}). Чем дороже контейнер, тем выше шанс редких и дорогих машин.': 'Price now {p} (from {a} to {b}). The pricier the container, the better the odds of rare and expensive cars.',
   'Апгрейдер': 'Upgrader',
   'Поставьте машины — заберите машину дороже': 'Stake cars — win a pricier one',
   '{n} из {m} машин': '{n} of {m} cars',

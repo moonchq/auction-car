@@ -5,6 +5,7 @@ import { profileView, statsView, topView, money, esc, nick, RARITY } from './vie
 import { settings, getUser } from './engine.js';
 import { tr, rarityName } from './bot_i18n.js';
 import { table } from './richui.js';
+import { aliasWords } from './aliases.js';
 import { tasksView } from './tasks.js';
 import { MINI_APP_URL, BOT_USERNAME, SITE_URL, termsUrl, privacyUrl } from './config.js';
 
@@ -91,13 +92,33 @@ export const playScreen = (lang) => card('menu', lang, 'play_card', {}, [
   [{ ...app(lang, '', 'b_play_open'), style: 'primary' }],
   [{ text: tr(lang, 'b_play_bot'), callback_data: 'm:auction' }],
 ]);
-export const helpScreen = (lang) => card('help', lang, 'help');
+// помощь: команда — что делает; ниже раскрывающийся блок со словами вместо команд (короткие — с точкой)
+const HELP = [['start'], ['play'], ['bet', ' 7500'], ['leave'], ['profile'], ['stats'], ['top'], ['bonus'], ['transfer', ' @nick 5000'], ['promo', ' CODE'],
+  ['ref'], ['tasks'], ['shop'], ['report'], ['paysupport'], ['settings'], ['rules'], ['help']];
+const ALIAS_OF = { start: 'menu' };
+export function helpScreen(lang) {
+  const L = (k) => tr(lang, k);
+  const arg = (a) => (lang === 'ru' ? (a ?? '').replace('@nick', '@ник').replace('CODE', 'КОД') : a ?? '');
+  const cmd = ([c, a]) => `/${c}${arg(a)}`;
+  const words = (c) => aliasWords(ALIAS_OF[c] ?? c, lang);
+  const withWords = HELP.filter(([c]) => words(c));
+  const richHtml = `<h3>${L('h_title')}</h3>`
+    + table([[L('h_cmd'), L('h_what')], ...HELP.map((h) => [`<code>${cmd(h)}</code>`, L('h_' + h[0])])], ['left', 'left'])
+    + `<details><summary>${L('h_words')}</summary>`
+    + table([[L('h_cmd'), L('h_word_col')], ...withWords.map(([c]) => [`/${c}`, esc(words(c))])], ['left', 'left'])
+    + `<p>${L('h_dot')}</p></details>`;
+  // запасной текст (если rich-сообщение не прошло): команды, слова — в раскрывающейся цитате
+  const text = `<b>${L('h_title')}</b>\n<blockquote>` + HELP.map((h) => `${cmd(h)} — ${L('h_' + h[0]).replace(/ — .*$/, '')}`).join('\n') + '</blockquote>'
+    + '<blockquote expandable>' + withWords.filter(([c]) => !['rules', 'help', 'paysupport', 'report', 'settings'].includes(c)).map(([c]) => `/${c}: ${esc(words(c))}`).join('\n') + '</blockquote>'
+    + L('h_dot');
+  return { banner: 'help', text, richHtml };
+}
 export const rulesScreen = (lang) => card('rules', lang, 'rules', { terms: termsUrl(lang), privacy: privacyUrl(lang) },
   [[{ text: tr(lang, 'b_terms'), url: termsUrl(lang) }, { text: tr(lang, 'b_privacy'), url: privacyUrl(lang) }]]);
 export const supportScreen = (lang) => card('support', lang, 'support', {}, [[{ text: tr(lang, 'b_write'), callback_data: 'ask:support', style: 'primary' }]]);
 
 // статистика — только игрок, подробно: аукционы, гараж (по редкостям), гонки, деньги и сделки, друзья, стаж
-export async function statsScreen(db, uid, lang) {
+export async function statsScreen(db, uid, lang, { full = false, back = false } = {}) {
   const u = await getUser(db, uid);
   const { auction: A, garage: G, race: R, money: M, more: X } = await statsView(db, uid);
   const L = (k, v) => tr(lang, k, v);
@@ -115,13 +136,18 @@ export async function statsScreen(db, uid, lang) {
       ['✨', L('st_upgrades'), `${M.upgrades} · ${L('st_upg_won')} ${M.upgrades_won}`], ['🏪', L('st_market'), `${M.sales} / ${M.buys}`]],
     more: [['🏅', L('st_place'), '#' + X.place], ['🤝', L('st_refs'), X.referrals], ['📆', L('st_since'), since]],
   };
-  const t = (key, list) => table([[L(key), ''], ...list.map(([i, k, v]) => [`${i} ${k}`, `<b>${v}</b>`])], ['left', 'right']);
-  const richHtml = `<h3>📊 ${L('b_stats').replace(/^\S+\s/, '')} · ${nick(u)}</h3>`
-    + t('st_g_auction', rows.auction) + t('st_g_garage', rows.garage) + t('st_g_race', rows.race) + t('st_g_money', rows.money) + t('st_g_more', rows.more);
+  // кратко — главное: деньги, гараж, ELO, победы в аукционах, место; кнопка «Подробнее» — все группы
+  const brief = [['🪙', L('st_balance'), money(M.balance)], ['🚗', L('st_now'), `${G.owned}/${G.capacity} · ${money(G.value)}`], ['🏆', L('st_pvp_elo'), R.elo],
+    ['🔥', L('st_wins'), `${A.wins} · ${rate(A.wins, A.played)}`], ['🏅', L('st_place'), '#' + X.place]];
+  const groups = full ? [['st_g_auction', rows.auction], ['st_g_garage', rows.garage], ['st_g_race', rows.race], ['st_g_money', rows.money], ['st_g_more', rows.more]] : [[null, brief]];
+  const t = (key, list) => table([...(key ? [[L(key), '']] : []), ...list.map(([i, k, v]) => [`${i} ${k}`, `<b>${v}</b>`])], ['left', 'right']);
+  const title = L('b_stats').replace(/^\S+\s/, '');
+  const richHtml = `<h3>📊 ${title} · ${nick(u)}</h3>` + groups.map(([k, l]) => t(k, l)).join('');
   // запасной текст (если rich-сообщение не прошло): те же группы цитатами
-  const block = (key, list) => `<blockquote><b>${L(key)}</b>\n` + list.map(([i, k, v]) => `${i} ${k} <b>${v}</b>`).join('\n') + '</blockquote>';
-  const text = `📊 <b>${L('b_stats').replace(/^\S+\s/, '')}</b>\n` + block('st_g_auction', rows.auction) + block('st_g_garage', rows.garage) + block('st_g_race', rows.race) + block('st_g_money', rows.money) + block('st_g_more', rows.more);
-  return { banner: 'stats', text, richHtml };
+  const block = (key, list) => '<blockquote>' + (key ? `<b>${L(key)}</b>\n` : '') + list.map(([i, k, v]) => `${i} ${k}: <b>${v}</b>`).join('\n') + '</blockquote>';
+  const text = `📊 <b>${title}</b>\n` + groups.map(([k, l]) => block(k, l)).join('');
+  const sfx = back ? ':s' : '';
+  return { banner: 'stats', text, richHtml, reply_markup: inline([[{ text: L(full ? 'b_st_less' : 'b_st_more'), callback_data: `sx:${full ? 'short' : 'full'}${sfx}` }]]) };
 }
 
 export async function groupsScreen(db, lang) {

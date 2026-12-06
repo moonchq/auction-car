@@ -81,19 +81,23 @@ test('оформление: эмодзи → <tg-emoji>, эмодзи кнопк
   assert.equal(errText({ code: 'INSUFFICIENT_FUNDS' }, {}, 'ru'), 'Не хватает денег');
 });
 
-test('команды словом без «/»: полные и короткие, оба языка; в группе — только аукцион', async () => {
+test('команды словом без «/»: полные слова — как есть, короткие — только с точкой; в группе — аукцион и перевод', async () => {
   const { parseAlias } = await import('../tgcloud/lib/aliases.js');
-  const cases = { 'топ': 'top', 'T': 'top', 'профиль': 'profile', 'п': 'profile', 'me': 'profile', 'меню': 'menu', 'аукцион': 'play', 'a': 'play',
-    'выйти': 'leave', 'бонус': 'bonus', 'статистика': 'stats', 'гараж': 'garage', 'помощь': 'help', 'настройки': 'settings', 'оплата': 'paysupport' };
+  const cases = { 'топ': 'top', '.T': 'top', 'профиль': 'profile', '.п': 'profile', '.me': 'profile', 'меню': 'menu', 'аукцион': 'play', '.a': 'play',
+    'выйти': 'leave', 'бонус': 'bonus', '.бонус': 'bonus', 'статистика': 'stats', '.стат': 'stats', 'помощь': 'help', 'настройки': 'settings', 'оплата': 'paysupport' };
   for (const [t, c] of Object.entries(cases)) assert.equal(parseAlias(t)?.cmd, c, t);
+  for (const t of ['т', 'п', 'a', 'с 5000', 'в', 'бн']) assert.equal(parseAlias(t), null, 'короткое без точки — не команда: ' + t);
+  assert.equal(parseAlias('гараж'), null, 'команды «гараж» нет');
   assert.deepEqual(parseAlias('ставка 7 500'), { cmd: 'bet', args: '7 500' });
-  assert.deepEqual(parseAlias('b $7500'), { cmd: 'bet', args: '$7500' });
+  assert.deepEqual(parseAlias('.b $7500'), { cmd: 'bet', args: '$7500' });
   assert.equal(parseAlias('ставка много'), null, 'ставка — только число');
   assert.deepEqual(parseAlias('перевод @alex 5000'), { cmd: 'transfer', args: '@alex 5000' });
+  assert.deepEqual(parseAlias('.пер 5000', { group: true }), { cmd: 'transfer', args: '5000' }, 'перевод ответом на сообщение');
+  assert.equal(parseAlias('перевод денег другу', { group: true }), null, 'в группе фраза — не команда');
   assert.deepEqual(parseAlias('промо SUMMER'), { cmd: 'promo', args: 'SUMMER' });
   assert.equal(parseAlias('топ машины'), null, 'обычная фраза — не команда');
   assert.equal(parseAlias('привет'), null);
   assert.equal(parseAlias('топ', { group: true }), null, 'в группе бот не отвечает на «топ»');
-  assert.equal(parseAlias('с 5000', { group: true })?.cmd, 'bet');
+  assert.equal(parseAlias('.с 5000', { group: true })?.cmd, 'bet');
   assert.equal(parseAlias('аукцион', { group: true })?.cmd, 'play');
 });
