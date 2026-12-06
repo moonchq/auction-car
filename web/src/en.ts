@@ -529,7 +529,7 @@ export const EN: Record<string, string> = {
   'Канал — @username или числовой id': 'Channel — @username or numeric id',
   'Задания': 'Tasks', 'Деньги за подписки и друзей': 'Money for subscriptions and friends', '+{m} за задание!': '+{m} for the task!', 'Выполняй задания — получай деньги. Каждая награда выдаётся один раз.': 'Complete tasks to get money. Each reward is given once.', 'Подписку на канал бот проверяет сам. Для бота и ссылки — открой, выполни и через несколько секунд нажми «Проверить».': 'The bot checks channel subscriptions itself. For bots and links — open, complete, and tap “Check” a few seconds later.', 'Заработано на заданиях': 'Earned from tasks', 'Сейчас заданий нет — загляни позже.': 'No tasks right now — check back later.', 'Приглашено {a} из {b}': 'Invited {a} of {b}', 'Награды закончились': 'Rewards have run out', 'Подписаться': 'Subscribe', 'Проверить через {s} с': 'Check in {s}s', 'Проверить': 'Check', 'Выполнено': 'Completed',
   // ---------- гонки 1 на 1
-  'Вызов принят — ждём подтверждения друга': "Challenge accepted — waiting for your friend to confirm",
+  'Вызов принят — выбирай машину': 'Challenge accepted — pick your car',
   'Загрузка…': "Loading…",
   'Навык гонщика · {n} из {max}': "Driver skill · {n} of {max}",
   '{w} побед из {n} гонок': "{w} wins in {n} races",
@@ -585,7 +585,7 @@ export const EN: Record<string, string> = {
   'ничья': "draw",
   'Гонка 1 на 1 в Cargoo — кто быстрее?': "1v1 race in Cargoo — who is faster?",
   'Ссылка скопирована': "Link copied",
-  'Отправь ссылку другу. Когда он её откроет, тебе придёт сообщение — подтверди, и начнётся выбор машин. Без ставки, без ELO и опыта. Ссылка действует 1 час.': "Send the link to a friend. When they open it, you will get a message — confirm, and car selection begins. No stake, no ELO or XP. The link is valid for 1 hour.",
+  'Отправь ссылку другу. Когда он её откроет, тебе придёт сообщение и сразу начнётся выбор машин. Без ставки, без ELO и опыта. Ссылка действует 1 час.': 'Send the link to a friend. When they open it, you get a message and car picking starts right away. No stake, no ELO or XP. The link is valid for 1 hour.',
   'Скопировать': "Copy",
   'Пропустить': "Skip",
   'Ничья — сошли оба': "Draw — both dropped out",
@@ -632,4 +632,7 @@ export const EN: Record<string, string> = {
   'финиш': "finish",
   'Пересмотреть': "Watch again",
   'гонки 1 на 1': "1v1 races",
+  'Вызов отправлен: {n} · ещё {t}': 'Challenge sent: {n} · {t} left', 'Вызов отправлен: {n}': 'Challenge sent: {n}',
+  'вызывает на гонку 1 на 1 · ещё {t}': 'challenges you to a 1v1 race · {t} left', 'Вызвать': 'Challenge', 'Позвать по ссылке': 'Invite with a link',
+  'Другу придёт сообщение в боте. Как только он примет — сразу выбор машин, подтверждать не нужно. Без ставки, без ELO и опыта.': 'Your friend gets a message in the bot. As soon as they accept, car picking starts — no confirmation needed. No stake, no ELO or XP.',
 };

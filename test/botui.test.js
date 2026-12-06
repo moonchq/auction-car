@@ -56,7 +56,7 @@ test('меню и разделы: клавиатура, карточки с ба
     const kb = screens[0].keyboard.keyboard.flat();
     assert.ok(!kb[0].web_app, 'с кнопки клавиатуры Mini App открылся бы без входа — кнопка присылает карточку с запуском');
     const acts = kb.map((b) => UI.buttonAction(prep('sendMessage', { reply_markup: { keyboard: [[b]] } }).reply_markup.keyboard[0][0].text));
-    assert.deepEqual(acts, ['app', 'auction', 'top', 'profile', 'ref', 'tasks', 'settings']);
+    assert.deepEqual(acts, ['app', 'top', 'profile', 'ref', 'tasks', 'settings']);
     // настройки — инлайн-кнопки под карточкой
     assert.ok(!screens[1].keyboard, 'настройки не меняют клавиатуру меню');
     const st = screens[1].reply_markup.inline_keyboard.flat().map((b) => b.callback_data);

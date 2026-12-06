@@ -11,6 +11,7 @@ import { GameError, toGameError, getUser } from './engine.js';
 import { applyTune } from './tune.js';
 import * as R from './pvp_race.js';
 import * as U from './pvp_rules.js';
+import { friendsView } from './engine3.js';
 
 async function exec(db, q, p) { try { return await db.run(q, p); } catch (e) { throw toGameError(e) ?? e; } }
 const now = async (db) => (await db.get('SELECT now FROM v_now')).now;
@@ -138,20 +139,23 @@ export async function matchQueue(db) {
   return made;
 }
 
+const FRIEND_PICK_S = 60;
 // новый матч: трасса и погода случайны и сразу видны обоим; кто искал из фона — подтверждает за 60 с
 async function createMatch(db, { a, b, mode, stake, friend = null }) {
   const track = R.TRACK_IDS[Math.floor(Math.random() * R.TRACK_IDS.length)];
   const weather = R.pickWeather(Math.random());
   const t = await now(db);
+  // вызов друга: вызвавший уже согласился, когда звал, — без подтверждения, сразу выбор машин; он может быть не в игре,
+  // поэтому на выбор FRIEND_PICK_S (иначе поедет лучшая под трассу и погоду), уведомление ему — с кнопкой «Открыть гонку»
   const bgA = friend ? 1 : a.background ? 1 : 0, bgB = friend ? 0 : b.background ? 1 : 0;
-  const confirm = bgA || bgB;
+  const confirm = !friend && (bgA || bgB);
   const r = await exec(db,
     `INSERT INTO pvp_matches (op_id, a, b, lo, hi, mode, stake, fee_bps, track, weather, seed, status, ok_a, ok_b, bg_a, bg_b, created_at, deadline)
      VALUES (:op, :a, :b, min(:a, :b), max(:a, :b), :m, :s, CASE WHEN :m = 'stake' THEN (SELECT v FROM settings WHERE k = 'race_pvp_fee_bps') ELSE 0 END,
        :tr, :w, :seed, :st, :oka, :okb, :bga, :bgb, ${NOW}, ${NOW} + :dl)`,
     { ':op': `pvp:${Math.min(a.user_id, b.user_id)}:${Math.max(a.user_id, b.user_id)}:${t}:${friend ? 'f' + friend : 'q'}:${rnd32()}`, ':a': a.user_id, ':b': b.user_id, ':m': mode, ':s': stake,
-      ':tr': track, ':w': weather, ':seed': rnd32(), ':st': confirm ? 'confirm' : 'picking', ':oka': bgA ? 0 : 1, ':okb': bgB ? 0 : 1,
-      ':bga': bgA, ':bgb': bgB, ':dl': confirm ? U.CONFIRM_S : U.PICK_S });
+      ':tr': track, ':w': weather, ':seed': rnd32(), ':st': confirm ? 'confirm' : 'picking', ':oka': confirm && bgA ? 0 : 1, ':okb': confirm && bgB ? 0 : 1,
+      ':bga': bgA, ':bgb': bgB, ':dl': confirm ? U.CONFIRM_S : friend ? FRIEND_PICK_S : U.PICK_S });
   const id = r.lastInsertRowid;
   for (const [u, bg] of [[a.user_id, bgA], [b.user_id, bgB]]) {
     if (bg) await db.run(`INSERT INTO outbox (chat_id, kind, ref, created_at) VALUES (:u, 'pvp_found', :m, ${NOW})`, { ':u': u, ':m': id });
@@ -302,15 +306,36 @@ export async function pvpTick(db, { limit = 10 } = {}) {
 }
 
 // ---------- вызов друга по ссылке: без ELO, без ставок, без опыта
-export async function challengeCreate(db, uid) {
+export async function challengeCreate(db, uid, to = null) {
   if (await db.get('SELECT 1 AS x FROM pvp_busy WHERE user_id = :u', { ':u': uid })) throw new GameError('PVP_BUSY');
   await db.run(`UPDATE pvp_challenges SET status = 'cancelled' WHERE from_id = :u AND status = 'open'`, { ':u': uid });
   const code = Array.from({ length: 10 }, () => 'abcdefghijkmnpqrstuvwxyz23456789'[Math.floor(Math.random() * 32)]).join('');
-  await exec(db, `INSERT INTO pvp_challenges (code, from_id, created_at, expires_at) VALUES (:c, :u, ${NOW}, ${NOW} + ${U.CHALLENGE_S})`, { ':c': code, ':u': uid });
-  return { code, expires_in: U.CHALLENGE_S };
+  const r = await exec(db, `INSERT INTO pvp_challenges (code, from_id, to_id, created_at, expires_at) VALUES (:c, :u, :to, ${NOW}, ${NOW} + ${U.CHALLENGE_S})`, { ':c': code, ':u': uid, ':to': to });
+  return { code, expires_in: U.CHALLENGE_S, id: r.lastInsertRowid };
+}
+// вызов друга из списка в Mini App: тот же вызов (без ELO, ставок и опыта), но принять может только он;
+// звать можно тех, кто в списке быстрого выбора (друзья, рефералы, недавние сделки и гонки) — не случайных игроков
+export async function challengeFriend(db, uid, toId) {
+  const to = intOf(toId);
+  if (!to) throw new GameError('BAD_INPUT');
+  if (to === uid) throw new GameError('SELF_RACE');
+  if (!(await friendsView(db, uid)).pick.some((f) => f.id === to)) throw new GameError('PVP_NOT_FRIEND');
+  const c = await challengeCreate(db, uid, to);
+  await db.run(`INSERT INTO outbox (chat_id, kind, ref, created_at) VALUES (:u, 'pvp_invite', :c, ${NOW})`, { ':u': to, ':c': c.id });
+  return c;
+}
+// входящие вызовы игроку (из списка друзей) — показываются в разделе «Гонки»
+async function invitesFor(db, uid) {
+  return db.all(`SELECT c.code, c.expires_at - ${NOW} AS expires_in, u.id, u.username, u.first_name, u.photo_url, u.is_vip, u.profile_frame
+    FROM pvp_challenges c JOIN users u ON u.id = c.from_id WHERE c.to_id = :u AND c.status = 'open' AND c.expires_at > ${NOW} ORDER BY c.id DESC LIMIT 5`, { ':u': uid });
 }
 export async function challengeCancel(db, uid) {
   await db.run(`UPDATE pvp_challenges SET status = 'cancelled' WHERE from_id = :u AND status = 'open'`, { ':u': uid });
+  return { ok: true };
+}
+// отклонить входящий вызов друга
+export async function challengeDecline(db, uid, code) {
+  await db.run(`UPDATE pvp_challenges SET status = 'cancelled' WHERE code = :c AND to_id = :u AND status = 'open'`, { ':c': String(code ?? '').slice(0, 32), ':u': uid });
   return { ok: true };
 }
 export async function challengeAccept(db, uid, code) {
@@ -319,6 +344,7 @@ export async function challengeAccept(db, uid, code) {
   if (ch.from_id === uid) throw new GameError('SELF_RACE');
   const t = await now(db);
   if (ch.status !== 'open' || ch.expires_at <= t) throw new GameError('PVP_CHALLENGE_CLOSED');
+  if (ch.to_id != null && ch.to_id !== uid) throw new GameError('PVP_CHALLENGE_NOT_FOUND'); // открытый вызов другому игроку
   for (const u of [uid, ch.from_id]) if (!(await db.get("SELECT 1 AS x FROM user_cars WHERE user_id = :u AND status = 'owned' LIMIT 1", { ':u': u }))) throw new GameError('NO_CARS');
   const r = await db.run(`UPDATE pvp_challenges SET status = 'accepted', to_id = :u WHERE id = :i AND status = 'open'`, { ':u': uid, ':i': ch.id });
   if (!r.rowsAffected) throw new GameError('PVP_CHALLENGE_CLOSED');
@@ -326,7 +352,7 @@ export async function challengeAccept(db, uid, code) {
   try {
     id = await createMatch(db, { a: { user_id: ch.from_id }, b: { user_id: uid }, mode: 'friend', stake: 0, friend: ch.id });
   } catch (e) {
-    await db.run(`UPDATE pvp_challenges SET status = 'open', to_id = NULL WHERE id = :i AND status = 'accepted' AND match_id IS NULL`, { ':i': ch.id });
+    await db.run(`UPDATE pvp_challenges SET status = 'open', to_id = :to WHERE id = :i AND status = 'accepted' AND match_id IS NULL`, { ':i': ch.id, ':to': ch.to_id });
     throw toGameError(e) ?? e;
   }
   await db.run('UPDATE pvp_challenges SET match_id = :m WHERE id = :i', { ':m': id, ':i': ch.id });
@@ -488,7 +514,8 @@ export async function state(db, uid) {
   const busy = await db.get('SELECT match_id FROM pvp_busy WHERE user_id = :u', { ':u': uid });
   const rv = await review(db, uid);
   const peak = await peak14(db, uid);
-  const ch = await db.get(`SELECT code, expires_at FROM pvp_challenges WHERE from_id = :u AND status = 'open' AND expires_at > ${NOW} ORDER BY id DESC LIMIT 1`, { ':u': uid });
+  const ch = await db.get(`SELECT c.code, c.expires_at, c.to_id, u.username AS to_username, u.first_name AS to_first_name FROM pvp_challenges c LEFT JOIN users u ON u.id = c.to_id
+    WHERE c.from_id = :u AND c.status = 'open' AND c.expires_at > ${NOW} ORDER BY c.id DESC LIMIT 1`, { ':u': uid });
   // последний завершённый матч — чтобы показать итог тому, кто ждал на экране поиска
   const last = await db.get(`SELECT id FROM pvp_matches WHERE (a = :u OR b = :u) AND status IN ('done', 'cancelled') ORDER BY id DESC LIMIT 1`, { ':u': uid });
   return {
@@ -502,7 +529,8 @@ export async function state(db, uid) {
     last_match_id: last?.id ?? null,
     review: rv ? { since: rv.created_at, waiting_s: t - rv.created_at } : null,
     locked_s: Math.max(0, p.lock_until - t),
-    challenge: ch ? { code: ch.code, expires_in: ch.expires_at - t } : null,
+    challenge: ch ? { code: ch.code, expires_in: ch.expires_at - t, to: ch.to_id ? { id: ch.to_id, username: ch.to_username, first_name: ch.to_first_name } : null } : null,
+    invites: await invitesFor(db, uid),
   };
 }
 

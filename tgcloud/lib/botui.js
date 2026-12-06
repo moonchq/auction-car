@@ -19,10 +19,10 @@ export function mainKeyboard(lang) {
     keyboard: [
       // не web_app: Mini App с кнопки клавиатуры открывается без initData (без входа) — кнопка присылает карточку
       // с инлайн-кнопкой запуска, оттуда игра открывается как надо
+      // «Играть» — выбор: аукцион прямо в боте или вся игра в Mini App (кнопка «Аукцион» со старых клавиатур тоже работает)
       [{ text: tr(lang, 'b_play'), style: 'primary' }],
-      [b('b_auction'), b('b_top')],
-      [b('b_profile'), b('b_ref')],
-      [b('b_tasks'), b('b_settings')],
+      [b('b_top'), b('b_profile')],
+      [b('b_ref'), b('b_tasks'), b('b_settings')],
     ],
     resize_keyboard: true, is_persistent: true, input_field_placeholder: 'Cargoo',
   };
@@ -87,7 +87,10 @@ export function withBack(screen, lang) {
 }
 const card = (banner, lang, key, vars = {}, rows = []) => ({ banner, text: tr(lang, key, vars), reply_markup: inline(rows) });
 export const howtoScreen = (lang) => card('howto', lang, 'howto', {}, [[{ ...app(lang, '', 'b_play'), style: 'primary' }]]);
-export const playScreen = (lang) => card('menu', lang, 'play_card', {}, [[{ ...app(lang, '', 'b_play_open'), style: 'primary' }]]);
+export const playScreen = (lang) => card('menu', lang, 'play_card', {}, [
+  [{ ...app(lang, '', 'b_play_open'), style: 'primary' }],
+  [{ text: tr(lang, 'b_play_bot'), callback_data: 'm:auction' }],
+]);
 export const helpScreen = (lang) => card('help', lang, 'help');
 export const rulesScreen = (lang) => card('rules', lang, 'rules', { terms: termsUrl(lang), privacy: privacyUrl(lang) },
   [[{ text: tr(lang, 'b_terms'), url: termsUrl(lang) }, { text: tr(lang, 'b_privacy'), url: privacyUrl(lang) }]]);

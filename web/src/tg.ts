@@ -61,6 +61,7 @@ const MESSAGES: Record<string, string> = {
   PVP_NOT_FOUND: "Гонка не найдена",
   PVP_NOT_PICKING: "Выбор машины уже закончился",
   PVP_CHALLENGE_NOT_FOUND: "Вызов не найден",
+  PVP_NOT_FRIEND: "Позвать можно только друга из списка",
   PVP_CHALLENGE_CLOSED: "Вызов уже принят или истёк",
   XP_LIMIT: "Купить можно не больше опыта, чем заработано в гонках, и не выше 30 уровня",
   XP_PRICE: "Цена изменилась — попробуй ещё раз",

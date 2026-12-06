@@ -4,8 +4,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Swords, Search, X, Check, Users, Trophy, Flag, Gauge, Share2, Copy, Clock, ShieldAlert, Zap } from 'lucide-react';
 import { call, errorText, haptic, toast, tg } from '../tg';
-import { money, RARITY } from '../format';
-import { CarArt, Sheet } from '../components';
+import { money, RARITY, who } from '../format';
+import { CarArt, Sheet, Avatar } from '../components';
 import { Li, Nick, Seg, Empty } from '../ui';
 import { useApp } from '../App';
 import { PvpRace, TrackThumb, trackLength, TRACK, WEATHER } from '../PvpRace';
@@ -73,7 +73,7 @@ export function Pvp() {
     const m = /^pvp_([a-z0-9]+)$/i.exec(sp);
     if (!m || challengeHandled) return;
     challengeHandled = true;
-    api('challenge_accept', { code: m[1] }).then(() => { haptic('success'); toast(t('Вызов принят — ждём подтверждения друга')); load(); }, (e) => toast(errorText(e)));
+    api('challenge_accept', { code: m[1] }).then(() => { haptic('success'); toast(t('Вызов принят — выбирай машину')); load(); }, (e) => toast(errorText(e)));
   }, [load]);
 
   const act = async (fn: () => Promise<any>, after?: (r: any) => void) => {
@@ -128,15 +128,30 @@ export function Pvp() {
                   onClick={() => act(() => api('join', { mode, stake: mode === 'stake' ? stake : 0 }), () => haptic('light'))}>
                   <Search size={19} /> {t('Найти соперника')}
                 </button>}
-            <button className="btn w" disabled={busy} onClick={() => act(() => api('challenge'), (r) => setFriend(r))}><Users size={18} /> {t('Вызвать друга')}</button>
+            <button className="btn w" disabled={busy} onClick={() => setFriend({})}><Users size={18} /> {t('Вызвать друга')}</button>
             {s.challenge && (
               <div className="row between sm">
-                <span className="muted">{t('Ссылка-вызов действует ещё {t}', { t: mmss(s.challenge.expires_in) })}</span>
+                <span className="muted">{s.challenge.to
+                  ? t('Вызов отправлен: {n} · ещё {t}', { n: who(s.challenge.to), t: mmss(s.challenge.expires_in) })
+                  : t('Ссылка-вызов действует ещё {t}', { t: mmss(s.challenge.expires_in) })}</span>
                 <button className="btn ghost s" onClick={() => act(() => api('challenge_cancel'))}><X size={14} /> {t('Отменить')}</button>
               </div>
             )}
           </div>
         )}
+
+      {!m && s.invites?.length > 0 && (
+        <div className="card list pvp-invites">
+          {s.invites.map((v: any) => (
+            <div key={v.code} className="li">
+              <Avatar u={v} size={32} />
+              <span className="grow"><b>{who(v)}</b><br /><span className="xs muted">{t('вызывает на гонку 1 на 1 · ещё {t}', { t: mmss(v.expires_in) })}</span></span>
+              <button className="btn ghost s" disabled={busy} onClick={() => act(() => api('challenge_decline', { code: v.code }))}><X size={14} /></button>
+              <button className="btn go s" disabled={busy} onClick={() => act(() => api('challenge_accept', { code: v.code }), () => haptic('success'))}><Check size={14} /> {t('Принять')}</button>
+            </div>
+          ))}
+        </div>
+      )}
 
       <div className="card list">
         <Li icon={Trophy} title={t('История гонок 1 на 1')} sub={t('Итоги, ELO и опыт')} onClick={async () => { try { setHist((await api('history')).history); } catch (e) { toast(errorText(e)); } }} />
@@ -147,7 +162,9 @@ export function Pvp() {
 
       <Sheet open={skill} onClose={() => setSkill(false)} title={t('Навык гонщика')}>{skill && <SkillSheet p={p} reload={load} />}</Sheet>
       <Sheet open={!!hist} onClose={() => setHist(null)} title={t('История гонок 1 на 1')}>{hist && <History list={hist} />}</Sheet>
-      <Sheet open={!!friend} onClose={() => setFriend(null)} title={t('Вызов другу')}>{friend && <FriendLink f={friend} />}</Sheet>
+      <Sheet open={!!friend} onClose={() => setFriend(null)} title={t('Вызов другу')}>{friend && (friend.link ? <FriendLink f={friend} />
+        : <FriendChooser busy={busy} onLink={() => act(() => api('challenge'), (r) => setFriend(r))}
+            onPick={(u) => act(() => api('challenge_friend', { to: u.id }), () => { haptic('success'); toast(t('Вызов отправлен: {n}', { n: who(u) })); setFriend(null); })} />)}</Sheet>
       {view && <PvpRace v={view} onClose={() => { setView(null); load(); }} />}
     </>
   );
@@ -285,6 +302,30 @@ function History({ list }: { list: any[] }) {
   );
 }
 
+// кого позвать: друзья, рефералы и с кем были сделки или гонки (тот же список, что при переводе) — или ссылкой
+function FriendChooser({ busy, onPick, onLink }: { busy: boolean; onPick: (u: any) => void; onLink: () => void }) {
+  const [list, setList] = useState<any[] | null>(null);
+  useEffect(() => { call('app_player', { action: 'friends' }).then((r) => setList(r.pick), () => setList([])); }, []);
+  return (
+    <div className="col g12">
+      <div className="sm muted">{t('Другу придёт сообщение в боте. Как только он примет — сразу выбор машин, подтверждать не нужно. Без ставки, без ELO и опыта.')}</div>
+      {list && !list.length && <div className="xs faint">{t('Добавь друзей в их профилях — они появятся здесь для быстрого выбора.')}</div>}
+      {!!list?.length && (
+        <div className="card list">
+          {list.map((u) => (
+            <div key={u.id} className="li">
+              <Avatar u={u} size={32} />
+              <span className="grow"><b>{who(u)}</b>{u.username && <><br /><span className="xs muted">@{u.username}</span></>}</span>
+              <button className="btn go s" disabled={busy} onClick={() => onPick(u)}><Swords size={14} /> {t('Вызвать')}</button>
+            </div>
+          ))}
+        </div>
+      )}
+      <button className="btn w" disabled={busy} onClick={onLink}><Share2 size={16} /> {t('Позвать по ссылке')}</button>
+    </div>
+  );
+}
+
 function FriendLink({ f }: { f: any }) {
   const text = t('Гонка 1 на 1 в Cargoo — кто быстрее?');
   const share = () => {
@@ -294,7 +335,7 @@ function FriendLink({ f }: { f: any }) {
   const copy = async () => { try { await navigator.clipboard.writeText(f.link); toast(t('Ссылка скопирована')); } catch { toast(f.link); } };
   return (
     <div className="col g12">
-      <div className="sm muted">{t('Отправь ссылку другу. Когда он её откроет, тебе придёт сообщение — подтверди, и начнётся выбор машин. Без ставки, без ELO и опыта. Ссылка действует 1 час.')}</div>
+      <div className="sm muted">{t('Отправь ссылку другу. Когда он её откроет, тебе придёт сообщение и сразу начнётся выбор машин. Без ставки, без ELO и опыта. Ссылка действует 1 час.')}</div>
       <div className="pvp-link num">{f.link}</div>
       <div className="grid2">
         <button className="btn" onClick={copy}><Copy size={16} /> {t('Скопировать')}</button>

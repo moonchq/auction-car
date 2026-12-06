@@ -6,7 +6,7 @@
 // платформе нет, поэтому всё это происходит при каждом обращении к боту или Mini App:
 // sync() «догоняет» время, обновляет устаревшие сообщения и отправляет уведомления.
 import { pvpTick } from './pvp.js';
-import { COPIES } from './sql.js';
+import { COPIES, NOW } from './sql.js';
 import { pumpBroadcasts } from './broadcast.js';
 import { tick, sellRate } from './engine.js';
 import { roomView, roomText, roomKeyboard, carCardText, money, esc, nick, RARITY } from './views.js';
@@ -284,6 +284,12 @@ async function sendOne(db, api, InputFile, o) {
 async function sendPvp(db, o, L, send) {
   const app = { text: L('b_pvp_open'), web_app: { url: MINI_APP_URL + '#pvp' } };
   if (o.kind === 'pvp_nomatch') return send(L('n_pvp_nomatch'));
+  // друг позвал из списка в Mini App: кнопка открывает раздел гонок, там вызов принимается одним нажатием
+  if (o.kind === 'pvp_invite') {
+    const c = await db.get(`SELECT c.status, c.expires_at > ${NOW} AS live, u.id, u.username, u.first_name FROM pvp_challenges c JOIN users u ON u.id = c.from_id WHERE c.id = :i`, { ':i': o.ref });
+    if (!c || c.status !== 'open' || !c.live) return;
+    return send(L('n_pvp_invite', { nick: nick(c) }), { reply_markup: { inline_keyboard: [[{ text: L('b_pvp_open'), web_app: { url: MINI_APP_URL + '#pvp' } }]] } });
+  }
   if (o.kind === 'pvp_flag') {
     const f = await db.get('SELECT f.*, u.username, u.first_name FROM pvp_flags f LEFT JOIN users u ON u.id = f.user_id WHERE f.id = :i', { ':i': o.ref });
     if (!f || f.status !== 'open') return;
@@ -300,10 +306,14 @@ async function sendPvp(db, o, L, send) {
   const opp = await db.get('SELECT u.id, u.username, u.first_name, COALESCE(p.elo, 1000) AS elo FROM users u LEFT JOIN pvp_profile p ON p.user_id = u.id WHERE u.id = :u', { ':u': side ? m.a : m.b });
   const who = nick(opp ?? {});
   const track = L('pvp_track_' + m.track), weather = L('pvp_w_' + m.weather);
+  // друг принял вызов: подтверждать не нужно — сразу выбор машины
+  if (o.kind === 'pvp_found' && m.mode === 'friend') {
+    if (m.status !== 'picking') return;
+    return send(L('n_pvp_friend', { nick: who, track, weather }), { reply_markup: { inline_keyboard: [[app]] } });
+  }
   if (o.kind === 'pvp_found') {
     if (m.status !== 'confirm') return;
-    const text = m.mode === 'friend' ? L('n_pvp_friend', { nick: who, track, weather })
-      : L('n_pvp_found', { nick: who, elo: opp?.elo ?? 1000, mode: m.stake ? L('n_pvp_stake', { m: money(m.stake) }) : L('n_pvp_free'), track, weather });
+    const text = L('n_pvp_found', { nick: who, elo: opp?.elo ?? 1000, mode: m.stake ? L('n_pvp_stake', { m: money(m.stake) }) : L('n_pvp_free'), track, weather });
     return send(text, { reply_markup: { inline_keyboard: [[{ text: L('b_pvp_ok'), callback_data: `pv:${m.id}`, style: 'success' }, { text: L('b_pvp_no'), callback_data: `pn:${m.id}`, style: 'danger' }]] } });
   }
   if (o.kind === 'pvp_cancel') return send(L('n_pvp_cancel', { nick: who, why: m.stake ? L('n_pvp_cancel_stake') : '' }));

@@ -238,26 +238,46 @@ test('сбой после старта: матч досчитывается из
   await ok();
 });
 
-test('вызов друга по ссылке: друг принимает, автор подтверждает, гонка без ELO, ставок и опыта', async () => {
+test('вызов друга по ссылке: друг принимает — сразу выбор машин без подтверждения, гонка без ELO, ставок и опыта', async () => {
   const c = await P.challengeCreate(db, 2);
   await assert.rejects(P.challengeAccept(db, 2, c.code), { code: 'SELF_RACE' });
   await assert.rejects(P.challengeAccept(db, 3, 'nope'), { code: 'PVP_CHALLENGE_NOT_FOUND' });
   const v = await P.challengeAccept(db, 3, c.code);
-  assert.equal(v.status, 'confirm'); assert.equal(v.mode, 'friend');
+  assert.equal(v.status, 'picking'); assert.equal(v.mode, 'friend');
+  assert.deepEqual(v.confirmed, { me: true, opponent: true }, 'вызвавший уже согласился — подтверждать нечего');
+  assert.ok(v.deadline_in >= 59, 'у вызвавшего минута на выбор машины');
   await assert.rejects(P.challengeAccept(db, 4, c.code), { code: 'PVP_CHALLENGE_CLOSED' });
-  assert.equal((await db.get("SELECT count(*) AS n FROM outbox WHERE chat_id = 2 AND kind = 'pvp_found'")).n, 1);
-  await P.confirm(db, 2, v.id);
-  const m = await race(2, 3);
-  assert.equal(m.status, 'done'); assert.equal(m.ranked, 0); assert.equal(m.stake, 0); assert.equal(m.xp_a + m.xp_b, 0);
+  assert.equal((await db.get("SELECT count(*) AS n FROM outbox WHERE chat_id = 2 AND kind = 'pvp_found'")).n, 1, 'вызвавшему — сообщение «принял, выбирай машину»');
+  await P.pick(db, 3, v.id, UC[3].weak);
+  await tick(61); await P.pvpTick(db);
+  const m = await match(v.id);
+  assert.equal(m.status, 'done', 'вызвавший не выбрал — поехала лучшая машина под трассу');
+  assert.equal(m.ranked, 0); assert.equal(m.stake, 0); assert.equal(m.xp_a + m.xp_b, 0);
   assert.equal((await P.profile(db, 2)).elo, 1000);
-  // ссылка живёт час; отказ друга не идёт в пропуски
+  assert.equal((await P.profile(db, 2)).miss_streak, 0);
+  // ссылка живёт час
   const c2 = await P.challengeCreate(db, 2);
   await tick(U.CHALLENGE_S);
   await assert.rejects(P.challengeAccept(db, 3, c2.code), { code: 'PVP_CHALLENGE_CLOSED' });
-  const c3 = await P.challengeCreate(db, 2);
-  const v3 = await P.challengeAccept(db, 3, c3.code);
-  await P.confirm(db, 2, v3.id, false);
-  assert.equal((await P.profile(db, 2)).miss_streak, 0);
+  await ok();
+});
+
+test('вызов друга из списка: только знакомым, принять может только он, входящие видны в «Гонках», отказ', async () => {
+  await assert.rejects(P.challengeFriend(db, 2, 3), { code: 'PVP_NOT_FRIEND' }, 'случайного игрока позвать нельзя');
+  await assert.rejects(P.challengeFriend(db, 2, 2), { code: 'SELF_RACE' });
+  await G.addFriend(db, 2, 3);
+  const c = await P.challengeFriend(db, 2, 3);
+  assert.equal((await db.get("SELECT count(*) AS n FROM outbox WHERE chat_id = 3 AND kind = 'pvp_invite'")).n, 1, 'другу — сообщение в боте');
+  assert.equal((await P.state(db, 2)).challenge.to.id, 3);
+  const inv = (await P.state(db, 3)).invites;
+  assert.equal(inv.length, 1); assert.equal(inv[0].id, 2); assert.equal(inv[0].code, c.code);
+  await assert.rejects(P.challengeAccept(db, 4, c.code), { code: 'PVP_CHALLENGE_NOT_FOUND' }, 'чужой вызов не принять');
+  await P.challengeDecline(db, 3, c.code);
+  assert.equal((await P.state(db, 3)).invites.length, 0);
+  assert.equal((await P.state(db, 2)).challenge, null);
+  const c2 = await P.challengeFriend(db, 2, 3);
+  const v = await P.challengeAccept(db, 3, c2.code);
+  assert.equal(v.status, 'picking');
   await ok();
 });
 

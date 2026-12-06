@@ -17,7 +17,9 @@ export default endpoint(async (db, uid, input, { user }) => {
   if (a === 'xp_quote') return P.xpQuote(db, uid, input.amount);
   if (a === 'xp_buy') return P.buyXp(db, uid, input.amount);
   if (a === 'challenge') { const c = await P.challengeCreate(db, uid); return { ...c, link: appLink('pvp_' + c.code) }; }
+  if (a === 'challenge_friend') { const c = await P.challengeFriend(db, uid, input.to); return { ...c, link: appLink('pvp_' + c.code) }; }
   if (a === 'challenge_cancel') return P.challengeCancel(db, uid);
+  if (a === 'challenge_decline') return P.challengeDecline(db, uid, input.code);
   if (a === 'challenge_accept') return P.challengeAccept(db, uid, input.code);
   // администратор: отметки антиабуза
   if (a === 'report' || a === 'decide') {
