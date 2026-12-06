@@ -481,3 +481,16 @@ export const MIGRATION_81 = [
      SELECT RAISE(ABORT, 'PVP_BAD');
    END`,
 ];
+
+// 82: обращения в поддержку — от 5 слов, не больше 5 за день (сутки по GMT). Слова — по пробелам/переводам строк
+// (точная проверка — в lib/stars.js sendFeedback, триггер — страховка).
+const FB_T = `replace(replace(replace(replace(trim(replace(replace(replace(NEW.text, char(13), ' '), char(10), ' '), char(9), ' ')), '    ', ' '), '   ', ' '), '  ', ' '), '  ', ' ')`;
+export const MIGRATION_82 = [
+  'DROP TRIGGER IF EXISTS feedback_bi',
+  `CREATE TRIGGER IF NOT EXISTS feedback_bi BEFORE INSERT ON feedback BEGIN
+     SELECT RAISE(ABORT, 'FEEDBACK_SHORT') WHERE length(trim(NEW.text)) < 5 OR length(${FB_T}) - length(replace(${FB_T}, ' ', '')) + 1 < 5;
+     SELECT RAISE(ABORT, 'FEEDBACK_LONG') WHERE length(NEW.text) > 1000;
+     SELECT RAISE(ABORT, 'FEEDBACK_LIMIT') WHERE (SELECT count(*) FROM feedback WHERE user_id = NEW.user_id AND created_at >= (${NOW} / 86400) * 86400) >= 5;
+     SELECT RAISE(ABORT, 'BAD_INPUT') WHERE NEW.created_at <> ${NOW} OR NEW.status <> 'new' OR NEW.answer IS NOT NULL;
+   END`,
+];

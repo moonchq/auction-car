@@ -27,7 +27,7 @@ export const ERRORS = {
   BAD_AMOUNT: 'Неверная сумма',
   BONUS_TAKEN: 'Бонус уже получен',
   BAD_STAKE: 'Ставка в гонке — от {race_min_stake} до {race_max_stake}',
-  BONUS_TOO_EARLY: 'Бонус выдаётся в 00:00 и 12:00 по Москве',
+  BONUS_TOO_EARLY: 'Бонус выдаётся в {hours}',
   BONUS_RICH: 'Бонус только при балансе меньше {bonus_cap} (VIP — {bonus_cap_vip})',
   MARKET_RARITY: 'На рынке продаются только эпические и легендарные машины',
   BP_NO_SEASON: 'Сезон Battle Pass сейчас не идёт',
@@ -51,9 +51,9 @@ export const ERRORS = {
   BP_DELUXE_ALREADY: 'Делюкс в этом сезоне уже куплен 3 раза',
   BP_MAX_LEVEL: 'Все уровни Battle Pass уже открыты',
   BP_ALREADY: 'Премиум этого сезона у вас уже есть',
-  FEEDBACK_SHORT: 'Напишите хотя бы пару слов',
+  FEEDBACK_SHORT: 'Опишите подробнее — хотя бы 5 слов',
   FEEDBACK_LONG: 'Слишком длинно — до 1000 символов',
-  FEEDBACK_LIMIT: 'Не больше 5 сообщений в сутки',
+  FEEDBACK_LIMIT: 'Не больше 5 обращений в день — следующее после 00:00 GMT',
   STARS_UNAVAILABLE: 'Оплата звёздами здесь недоступна — откройте игру в Telegram',
   LIMIT_REACHED: 'Лимит покупок этого товара исчерпан',
   SHOP_CLOSED: 'Магазин закрыт',
@@ -94,9 +94,17 @@ export const ERROR_VARS = {
   BONUS_RICH: ['bonus_cap', 'bonus_cap_vip'], BAD_STAKE: ['race_min_stake', 'race_max_stake'], BAD_ITEMS: ['upgrade_max_items'],
   BID_TOO_LOW: ['min_bid', 'bet_step'],
 };
+// время бонуса по GMT из настроек (окна bonus_period_s со сдвигом bonus_tz_s от UTC): «09:00 / 21:00 GMT»
+export function bonusHours(st) {
+  const p = Number(st?.bonus_period_s) || 43200, tz = Number(st?.bonus_tz_s ?? 10800);
+  const hs = [];
+  for (let s = 0; s < 86400; s += p) hs.push((((s - tz) % 86400) + 86400) % 86400);
+  return hs.sort((a, b) => a - b).map((x) => `${String(Math.floor(x / 3600)).padStart(2, '0')}:${String(Math.floor((x % 3600) / 60)).padStart(2, '0')}`).join(' / ') + ' GMT';
+}
 const MONEY_KEYS = new Set(['bonus_cap', 'bonus_cap_vip', 'race_min_stake', 'race_max_stake', 'min_bid', 'bet_step']);
 const fmt = (k, v) => (MONEY_KEYS.has(k) ? '$' + Math.round(Number(v) || 0).toLocaleString('ru-RU').replace(/\u00a0/g, ' ') : String(v));
-export const errorVars = (code, st) => Object.fromEntries((ERROR_VARS[code] ?? []).filter((k) => st?.[k] != null).map((k) => [k, fmt(k, st[k])]));
+export const errorVars = (code, st) => ({ ...Object.fromEntries((ERROR_VARS[code] ?? []).filter((k) => st?.[k] != null).map((k) => [k, fmt(k, st[k])])),
+  ...(code === 'BONUS_TOO_EARLY' ? { hours: bonusHours(st) } : {}) });
 export const fill = (s, vars = {}) => s.replace(/\{(\w+)\}/g, (m, k) => vars[k] ?? m);
 export const ERRORS_EN = {
  "INSUFFICIENT_FUNDS": "Not enough money",
@@ -115,7 +123,7 @@ export const ERRORS_EN = {
  "BAD_AMOUNT": "Invalid amount",
  "BONUS_TAKEN": "Bonus already claimed",
  "BAD_STAKE": "Race stake must be {race_min_stake}–{race_max_stake}",
- "BONUS_TOO_EARLY": "The bonus comes at 00:00 and 12:00 Moscow time",
+ "BONUS_TOO_EARLY": "The bonus comes at {hours}",
  "BONUS_RICH": "The bonus is only for balances under {bonus_cap} (VIP — {bonus_cap_vip})",
  "MARKET_RARITY": "Only epic and legendary cars can be sold on the market",
  "BP_NO_SEASON": "No Battle Pass season right now",
@@ -138,9 +146,9 @@ export const ERRORS_EN = {
  "BP_DELUXE_ALREADY": "Deluxe has already been bought 3 times this season",
  "BP_MAX_LEVEL": "All Battle Pass levels are already unlocked",
  "BP_ALREADY": "You already have this season’s premium",
- "FEEDBACK_SHORT": "Write at least a few words",
+ "FEEDBACK_SHORT": "Please describe it in more detail — at least 5 words",
  "FEEDBACK_LONG": "Too long — up to 1000 characters",
- "FEEDBACK_LIMIT": "Up to 5 messages a day",
+ "FEEDBACK_LIMIT": "Up to 5 requests a day — the next one after 00:00 GMT",
  "STARS_UNAVAILABLE": "Stars payments aren’t available here — open the game in Telegram",
  "SHOP_CLOSED": "Shop is closed",
  "NOT_ADMIN": "Admin rights required",

@@ -10,6 +10,7 @@ import { DELUXE_LEVELS } from './ddl6.js';
 // премиум Battle Pass — один раз за сезон, делюкс — до 3 раз за сезон (миграция 80)
 export const DELUXE_MAX = 3;
 import { APP_NAME } from './config.js';
+import { bonusHours } from './texts.js';
 
 async function bpState(db, uid) {
   const se = await currentSeason(db);
@@ -67,7 +68,7 @@ export function vipPerks(st, car = null) {
   return [
     ...(car ? [['car', `${car.name} в подарок`, `${({ mystic: 'мистическая', mythic: 'легендарная', epic: 'эпическая', rare: 'редкая' })[car.rarity] ?? ''} машина${car.exclusive ? ', эксклюзив — только за VIP' : ''}, сразу в гараж`]] : []),
     ['garage', `+${st.garage_vip_bonus} мест в гараже`, `до ${st.garage_max + st.garage_vip_bonus} машин вместо ${st.garage_max}`],
-    ['bonus', `Бонус ${money(st.daily_bonus_vip)} вместо ${money(st.daily_bonus)}`, `в 00:00 и 12:00 (МСК), пока на балансе меньше ${money(st.bonus_cap_vip)} (без VIP — ${money(st.bonus_cap)})`],
+    ['bonus', `Бонус ${money(st.daily_bonus_vip)} вместо ${money(st.daily_bonus)}`, `в ${bonusHours(st)}, пока на балансе меньше ${money(st.bonus_cap_vip)} (без VIP — ${money(st.bonus_cap)})`],
     ['quick', `Быстрая продажа — ${pct(st.comm_quick_vip_bps)} вместо ${pct(st.comm_quick_bps)}`, `${hours(st.quick_sell_window_vip_s ?? st.quick_sell_window_s)} после выигрыша вместо ${hours(st.quick_sell_window_s)}`],
     ['state', `Продажа государству — ${pct(st.comm_state_vip_bps)} вместо ${pct(st.comm_state_bps)}`, 'в любое время'],
     ['market', `Рынок и продажа игроку — ${pct(st.comm_player_vip_bps)} вместо ${pct(st.comm_player_bps)}`, 'комиссия с каждой сделки'],
@@ -87,7 +88,7 @@ export function productTitle(p, se, cos = null) {
 function productDescription(p, st, car, cos = null) {
   if (p.kind === 'cosmetic') return `${cos?.kind === 'frame' ? 'Анимированная рамка аватара' : 'Анимированный фон профиля'} «${cos?.name ?? ''}» навсегда. Сразу надевается, видно всем игрокам.`;
   if (p.kind === 'money') return `Игровая валюта ${APP_NAME}: ${money(p.money)} сразу на баланс.`;
-  if (p.kind === 'vip') return `${car ? `${car.name} в подарок. ` : ''}Навсегда: +${st.garage_vip_bonus} мест в гараже, бонус ${money(st.daily_bonus_vip)} в 00:00 и 12:00, комиссии ниже (переводы ${st.comm_transfer_vip_bps / 100}%, рынок ${st.comm_player_vip_bps / 100}%, быстрая продажа ${st.comm_quick_vip_bps / 100}% в течение ${(st.quick_sell_window_vip_s ?? 7200) / 3600} ч).`;
+  if (p.kind === 'vip') return `${car ? `${car.name} в подарок. ` : ''}Навсегда: +${st.garage_vip_bonus} мест в гараже, бонус ${money(st.daily_bonus_vip)} в ${bonusHours(st)}, комиссии ниже (переводы ${st.comm_transfer_vip_bps / 100}%, рынок ${st.comm_player_vip_bps / 100}%, быстрая продажа ${st.comm_quick_vip_bps / 100}% в течение ${(st.quick_sell_window_vip_s ?? 7200) / 3600} ч).`;
   if (p.kind === 'bpdx') return `${car ? `Легендарная ${car.name} сразу в гараж + ` : ''}${DELUXE_LEVELS} уровней Battle Pass. Только для владельцев премиума, до ${DELUXE_MAX} раз за сезон.`;
   if (p.kind === 'bplvl') return 'Сразу открывает следующий уровень Battle Pass.';
   return `${car ? `Машина ${car.name} сразу в гараж + ` : ''}премиум-награды всех уровней сезона.`;
@@ -190,9 +191,15 @@ export function deliveredText(r, lang = 'en') {
 }
 
 // ---------- сообщения о проблемах и идеях ----------
+// слово — кусок между пробелами, где есть буква или цифра
+export const FEEDBACK_MIN_WORDS = 5;
+export const feedbackWords = (s) => String(s ?? '').split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
+
 export async function sendFeedback(db, uid, kind, text) {
   const k = kind === 'bug' ? 'bug' : 'idea';
-  const r = await db.run(`INSERT INTO feedback (user_id, kind, text, created_at) VALUES (:u, :k, :t, ${NOW})`, { ':u': uid, ':k': k, ':t': String(text ?? '').trim().slice(0, 1000) });
+  const t = String(text ?? '').trim().slice(0, 1000);
+  if (feedbackWords(t) < FEEDBACK_MIN_WORDS) throw new GameError('FEEDBACK_SHORT');
+  const r = await db.run(`INSERT INTO feedback (user_id, kind, text, created_at) VALUES (:u, :k, :t, ${NOW})`, { ':u': uid, ':k': k, ':t': t });
   return Number(r.lastInsertRowid);
 }
 export async function myFeedback(db, uid) {

@@ -5,7 +5,7 @@ import { ensureUser, joinRoom, leaveRoom, myRoom, bid, claimBonus, transfer, red
 import { sync, postRoom, sendCar } from '../lib/live.js';
 import { carRich } from '../lib/richui.js';
 import { money, esc, nick } from '../lib/views.js';
-import { errText } from '../lib/texts.js';
+import { errText, bonusHours } from '../lib/texts.js';
 import { tr, langOf, chatLang } from '../lib/bot_i18n.js';
 import { hasConsent, hasLang } from '../lib/consent.js';
 import { wrapApi } from '../lib/tgout.js';
@@ -288,7 +288,7 @@ async function personal(m, uid, cmd, args, lang) {
   }
   if (cmd === 'bonus') {
     const b = await claimBonus(db, uid);
-    return reply(m, L('bonus_ok', { m: money(b.amount) }));
+    return reply(m, L('bonus_ok', { m: money(b.amount), hours: bonusHours(await settings(db)) }));
   }
   if (cmd === 'transfer') {
     const [to, amount] = args.split(/\s+/);

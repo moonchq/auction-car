@@ -274,6 +274,7 @@ export function PromoPage() {
 }
 
 // Сообщение разработчикам: проблема или идея. Ответ приходит в бота и виден здесь.
+const words = (s: string) => s.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
 export function FeedbackPage() {
   const { pop } = useApp();
   const [kind, setKind] = useState<'bug' | 'idea'>('bug');
@@ -295,8 +296,8 @@ export function FeedbackPage() {
         <Seg value={kind} onChange={setKind} options={[['bug', t('Проблема')], ['idea', t('Идея')]]} />
         <textarea className="inp area" maxLength={1000} value={text} onChange={(e) => setText(e.target.value)}
           placeholder={kind === 'bug' ? t('Что случилось? Где и после чего — так быстрее починим.') : t('Что добавить или улучшить в игре?')} />
-        <button className="btn go xl w" disabled={busy || text.trim().length < 5} onClick={send}>{t('Отправить')}</button>
-        <div className="xs faint center">{t('Не больше 5 сообщений в сутки')}</div>
+        <button className="btn go xl w" disabled={busy || words(text) < 5} onClick={send}>{t('Отправить')}</button>
+        <div className="xs faint center">{t('От 5 слов · до 5 обращений в день')}</div>
         {list && list.length > 0 && (
           <>
             <Sect>{t('Мои сообщения')}</Sect>

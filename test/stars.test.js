@@ -102,13 +102,16 @@ test('порядок в магазине: VIP, Battle Pass, случайный �
 
 test('сообщение о проблеме уходит админу, ответ — игроку', async () => {
   await assert.rejects(S.sendFeedback(db, 2, 'bug', 'ой'), /FEEDBACK_SHORT/);
-  const id = await S.sendFeedback(db, 2, 'bug', 'Не открывается гараж');
+  await assert.rejects(S.sendFeedback(db, 2, 'bug', 'Не открывается гараж совсем !!! ---'), /FEEDBACK_SHORT/, 'знаки — не слова');
+  // триггер — страховка: 4 слова в обход JS не пройдут
+  await assert.rejects(db.run(`INSERT INTO feedback (user_id, kind, text, created_at) VALUES (2, 'bug', 'раз  два\nтри   четыре', (SELECT now FROM v_now))`), /FEEDBACK_SHORT/);
+  const id = await S.sendFeedback(db, 2, 'bug', 'Не открывается гараж после обновления');
   assert.ok((await db.get(`SELECT 1 AS x FROM outbox WHERE chat_id = 9 AND kind = 'feedback' AND ref = :i`, { ':i': id })));
   await S.answerFeedback(db, 9, id, 'Исправили, спасибо!');
   assert.ok((await db.get(`SELECT 1 AS x FROM outbox WHERE chat_id = 2 AND kind = 'feedback_reply' AND ref = :i`, { ':i': id })));
   assert.equal((await S.feedbackList(db, 'new')).length, 0);
-  for (let i = 0; i < 4; i++) await S.sendFeedback(db, 2, 'idea', 'идея номер ' + i);
-  await assert.rejects(S.sendFeedback(db, 2, 'idea', 'шестая идея'), /FEEDBACK_LIMIT/);
+  for (let i = 0; i < 4; i++) await S.sendFeedback(db, 2, 'idea', 'добавьте в игру идею номер ' + i);
+  await assert.rejects(S.sendFeedback(db, 2, 'idea', 'шестая идея за этот день'), /FEEDBACK_LIMIT/);
 });
 
 test('кик после трёх пропусков', async () => {
