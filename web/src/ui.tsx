@@ -96,7 +96,7 @@ export function Nick({ u, size = 22, noAva = false }: { u: any; size?: number; n
   if (!u?.id) return <span className="muted">—</span>;
   return (
     <button className={`nick${u.id === me.user.id ? ' me' : ''}`} onClick={(e) => { e.stopPropagation(); open(u.id); }}>
-      {!noAva && <Avatar u={u} size={size} />}<span className="n">{u.id === me.user.id ? t('Ты') : who(u)}</span>
+      {!noAva && <Avatar u={u} size={size} />}<span className="n">{u.id === me.user.id ? t('Вы') : who(u)}</span>
     </button>
   );
 }
@@ -109,7 +109,7 @@ export function Delta({ v }: { v: number }) {
 export function FriendPicker({ value, onPick }: { value: string; onPick: (ref: string) => void }) {
   const [list, setList] = useState<any[] | null>(null);
   useEffect(() => { call('app_player', { action: 'friends' }).then((r) => setList(r.pick), () => setList([])); }, []);
-  if (!list?.length) return list ? <div className="xs faint">{t('Добавь друзей в их профилях — они появятся здесь для быстрого выбора.')}</div> : null;
+  if (!list?.length) return list ? <div className="xs faint">{t('Добавьте друзей в их профилях — они появятся здесь для быстрого выбора.')}</div> : null;
   return (
     <div className="hs">
       {list.map((f) => {
@@ -133,7 +133,7 @@ export function CarPicker({ value, onPick, exclude = [] as number[], only, auto 
   useEffect(() => { if (auto && value == null && cars?.length) { const c = cars.find((x) => !exclude.includes(x.user_car_id) && (!only || only.includes(x.rarity))); if (c) onPick(c); } }, [cars]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!cars) return <div className="sm muted">{t('Загрузка гаража…')}</div>;
   const list = cars.filter((c) => !exclude.includes(c.user_car_id) && (!only || only.includes(c.rarity)));
-  if (!list.length) return <div className="sm muted">{t('В гараже нет машин — выиграй контейнер на аукционе.')}</div>;
+  if (!list.length) return <div className="sm muted">{t('В гараже нет машин — выиграйте контейнер на аукционе.')}</div>;
   return (
     <div className="hs">
       {list.map((c) => (

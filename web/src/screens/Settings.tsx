@@ -37,7 +37,7 @@ export function SettingsPage() {
         <div className="card list">
           <Li icon={Gavel} tone="gold" title={t('Аукцион')} sub={t('Выигранные контейнеры, выход из комнаты')} right={<Toggle on={!!s.n_auction} onChange={(v) => save({ n_auction: v ? 1 : 0 })} />} />
           <Li icon={Handshake} tone="green" title={t('Сделки')} sub={t('Предложения, продажи на рынке, переводы')} right={<Toggle on={!!s.n_deals} onChange={(v) => save({ n_deals: v ? 1 : 0 })} />} />
-          <Li icon={Flag} tone="blue" title={t('Гонки')} sub={t('Кто-то принял твой вызов')} right={<Toggle on={!!s.n_races} onChange={(v) => save({ n_races: v ? 1 : 0 })} />} />
+          <Li icon={Flag} tone="blue" title={t('Гонки')} sub={t('Кто-то принял ваш вызов')} right={<Toggle on={!!s.n_races} onChange={(v) => save({ n_races: v ? 1 : 0 })} />} />
         </div>
         {CREDITS.length > 0 && (
           <>

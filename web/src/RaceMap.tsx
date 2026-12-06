@@ -162,7 +162,7 @@ export function RaceMap({ track, seed, me, rival, onDone, overlay, done }:
         <div className="rm-notes">{notes.map((n) => <div key={n.id} className="rm-note"><span>{n.icon}</span>{n.text}</div>)}</div>
       </div>
       <div className="rm-lanes">
-        {bar(t('Ты'), sm, runs.me.ms, C_ME)}
+        {bar(t('Вы'), sm, runs.me.ms, C_ME)}
         {runs.rv && bar(rival!.label, sr, runs.rv.ms, C_RIVAL)}
       </div>
       {overlay}

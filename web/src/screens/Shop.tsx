@@ -83,7 +83,7 @@ export function ShopPage() {
         {tab === 'main' && <>
         {s && vip && (
           <div className="card gold">
-            <div className="row"><Ic icon={Crown} tone="gold" size={46} /><div className="grow"><div className="h3">{s.vip.owned ? t('У тебя VIP') : t('VIP навсегда')}</div><div className="sm muted">{s.vip.owned ? t('Все привилегии уже действуют') : t('Покупается один раз и остаётся навсегда')}</div></div></div>
+            <div className="row"><Ic icon={Crown} tone="gold" size={46} /><div className="grow"><div className="h3">{s.vip.owned ? t('У вас VIP') : t('VIP навсегда')}</div><div className="sm muted">{s.vip.owned ? t('Все привилегии уже действуют') : t('Покупается один раз и остаётся навсегда')}</div></div></div>
             <div className="perks">
               {vip.perks?.map(([k, title, sub]: [string, string, string]) => {
                 const I = PERK_ICON[k] ?? Crown;

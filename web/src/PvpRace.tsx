@@ -98,7 +98,7 @@ export function PvpRace({ v, onClose }: { v: any; onClose: () => void }) {
   const r = v.race, me = v.side as number, op = 1 - me;
   const sectors: [string, number][] = v.sectors;
   const tr = useMemo<Track>(() => buildTrack(v.track, sectors), [v.track, sectors]);
-  const names = [t('Ты'), String(v.opponent?.first_name || v.opponent?.username || t('Соперник')).slice(0, 14)];
+  const names = [t('Вы'), String(v.opponent?.first_name || v.opponent?.username || t('Соперник')).slice(0, 14)];
   const nameOf = (car: number) => (car === me ? names[0] : names[1]);
   const gaugeMax = Math.max(200, Math.ceil(((v.cars?.[me]?.max_speed ?? 260) * 1.08) / 50) * 50); // шкала спидометра по своей машине
 
@@ -370,7 +370,7 @@ export function PvpRace({ v, onClose }: { v: any; onClose: () => void }) {
         <div className={`drive-card ${v.won ? 'win' : v.draw ? '' : 'lose'}`}>
           <div className={`h1 ${v.won ? 'c-green' : v.draw ? '' : 'c-red'}`}>{v.won ? t('Победа!') : v.draw ? t('Ничья — сошли оба') : t('Поражение')}</div>
           <div className="grid2">
-            <div><div className="xs muted ell">{t('Ты')} · {v.cars[me]?.name}</div><b className="num big-time">{secs(myMs)}</b></div>
+            <div><div className="xs muted ell">{t('Вы')} · {v.cars[me]?.name}</div><b className="num big-time">{secs(myMs)}</b></div>
             <div><div className="xs muted ell">{names[1]} · {v.cars[op]?.name}</div><b className="num big-time">{secs(opMs)}</b></div>
           </div>
           <div className="pvp-res-row">

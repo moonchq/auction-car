@@ -115,20 +115,20 @@ function parsePayload(s) {
 }
 
 const WHY = {
-  ALREADY_VIP: 'VIP у тебя уже есть.', BP_ALREADY: 'Премиум этого сезона у тебя уже есть.', BP_NO_SEASON: 'Сезон Battle Pass сейчас не идёт.',
-  ALREADY_OWNED: 'Это оформление у тебя уже есть.', BP_NEED_PREMIUM: 'Делюкс доступен только после покупки премиума.', BP_DELUXE_ALREADY: 'Делюкс уже куплен.', BP_MAX_LEVEL: 'Все уровни уже открыты.',
+  ALREADY_VIP: 'VIP у вас уже есть.', BP_ALREADY: 'Премиум этого сезона у вас уже есть.', BP_NO_SEASON: 'Сезон Battle Pass сейчас не идёт.',
+  ALREADY_OWNED: 'Это оформление у вас уже есть.', BP_NEED_PREMIUM: 'Делюкс доступен только после покупки премиума.', BP_DELUXE_ALREADY: 'Делюкс уже куплен.', BP_MAX_LEVEL: 'Все уровни уже открыты.',
 };
 
 // pre_checkout_query: последний шанс отказать до списания звёзд.
 export async function precheck(db, q) {
   const pl = parsePayload(q.invoice_payload);
-  if (!pl || pl.uid !== Number(q.from?.id) || q.currency !== 'XTR') return { ok: false, error: 'Счёт устарел — открой магазин заново.' };
+  if (!pl || pl.uid !== Number(q.from?.id) || q.currency !== 'XTR') return { ok: false, error: 'Счёт устарел — откройте магазин заново.' };
   const p = await db.get('SELECT * FROM star_products WHERE id = :p', { ':p': pl.product });
-  if (!p || p.stars !== Number(q.total_amount)) return { ok: false, error: 'Цена изменилась — открой магазин заново.' };
+  if (!p || p.stars !== Number(q.total_amount)) return { ok: false, error: 'Цена изменилась — откройте магазин заново.' };
   const b = await bpState(db, pl.uid);
   const why = blocker(p, await getUser(db, pl.uid), b, await ownedCos(db, pl.uid));
   if (why) return { ok: false, error: WHY[why] ?? 'Товар сейчас недоступен.' };
-  if (['bp', 'bpdx', 'bplvl'].includes(p.kind) && b.se.id !== pl.season) return { ok: false, error: 'Сезон Battle Pass сменился — открой магазин заново.' };
+  if (['bp', 'bpdx', 'bplvl'].includes(p.kind) && b.se.id !== pl.season) return { ok: false, error: 'Сезон Battle Pass сменился — откройте магазин заново.' };
   return { ok: true };
 }
 

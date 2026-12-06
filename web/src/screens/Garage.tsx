@@ -34,8 +34,8 @@ export function Garage({ root = false }: { root?: boolean }) {
   return (
     <>
       <AppBar title={t('Гараж')} back={root ? undefined : pop} help={<>
-        <p>{t('В гараже стоят машины, которые ты выиграл, купил или получил наградой.')}</p>
-        <p>{t('Когда все места заняты, новые машины сразу продаются по быстрой цене — расширь гараж заранее.')}</p>
+        <p>{t('В гараже стоят машины, которые вы выиграли, купили или получили наградой.')}</p>
+        <p>{t('Когда все места заняты, новые машины сразу продаются по быстрой цене — расширьте гараж заранее.')}</p>
         <p>{t('Рынок — машины других игроков. Апгрейдер — обмен своих машин на более дорогую с шансом.')}</p>
       </>} />
       <div className="page">
@@ -60,10 +60,10 @@ export function Garage({ root = false }: { root?: boolean }) {
             <div className="card list">
               {g.offers.map((o: any) => (
                 <Li key={o.id} icon={Handshake} tone="gold" title={o.car_name}
-                  sub={o.buyer_id === g.me ? t('{w} продаёт за {m}', { w: who({ username: o.seller_username, first_name: o.seller_name }), m: money(o.price) }) : t('Ты предложил за {m}', { m: money(o.price) })}
+                  sub={o.buyer_id === g.me ? t('{w} продаёт за {m}', { w: who({ username: o.seller_username, first_name: o.seller_name }), m: money(o.price) }) : t('Вы предложили за {m}', { m: money(o.price) })}
                   right={o.buyer_id === g.me ? (
                     <div className="row g6">
-                      <button className="btn ok s" onClick={() => run('app_garage', { action: 'answer', id: o.id, accept: true }, () => t('Машина твоя'))}><Check size={16} /></button>
+                      <button className="btn ok s" onClick={() => run('app_garage', { action: 'answer', id: o.id, accept: true }, () => t('Машина ваша'))}><Check size={16} /></button>
                       <button className="btn bad s" onClick={() => run('app_garage', { action: 'answer', id: o.id, accept: false }, () => t('Отклонено'))}><X size={16} /></button>
                     </div>
                   ) : <button className="btn s" onClick={() => run('app_garage', { action: 'answer', id: o.id, accept: false }, () => t('Отменено'))}>{t('Отменить')}</button>} />
@@ -87,7 +87,7 @@ export function Garage({ root = false }: { root?: boolean }) {
         {g.cars.length > 0 && <><Sect>{t('Машины · {n}', { n: shown.length })}</Sect><CarFilterBar compact list={g.cars} f={f} onChange={setF} extraSorts={[['new', 'Новые'], ['tune', 'Тюнинг']]} /></>}
         {shown.length ? <div className="grid2">{shown.map((c: any) => <CarCard key={c.user_car_id} car={c} onClick={() => push({ name: 'car', id: c.user_car_id })} />)}</div>
           : g.cars.length ? <Empty icon={CarFront} title={t('Таких машин нет')} />
-          : <Empty icon={CarFront} title={t('Гараж пуст')} text={t('Выиграй контейнер на аукционе — внутри будет машина.')} action={t('К аукциону')} onAction={() => setTab('auction')} />}
+          : <Empty icon={CarFront} title={t('Гараж пуст')} text={t('Выиграйте контейнер на аукционе — внутри будет машина.')} action={t('К аукциону')} onAction={() => setTab('auction')} />}
       </div>
 
       <Sheet open={grow} onClose={() => setGrow(false)} title={t('Расширить гараж')}>
@@ -130,7 +130,7 @@ export function CarPage({ id }: { id: number }) {
     catch (e) { haptic('error'); toast(errorText(e)); }
     setBusy(false);
   };
-  const blocked = () => { haptic('error'); toast(t('Машина закреплена замком — сначала сними замок')); };
+  const blocked = () => { haptic('error'); toast(t('Машина закреплена замком — сначала снимите замок')); };
   if (!car) return <><AppBar title={t('Машина')} back={pop} /><div className="page" /></>;
   const net = Math.floor((Number(price) || 0) * (1 - me.fees.player / 10000));
   // эпические машины и выше — только после подтверждения
@@ -187,7 +187,7 @@ export function CarPage({ id }: { id: number }) {
         )}
         <input className="inp big" inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value.replace(/\D/g, ''))} />
         <div className="chips">{[0.8, 1, 1.2, 1.5].map((k) => <button key={k} className="chip" onClick={() => setPrice(String(Math.round(car.price * k)))}>{k === 1 ? t('по каталогу') : `${k > 1 ? '+' : '−'}${Math.round(Math.abs(k - 1) * 100)}%`}</button>)}</div>
-        <div className="sm muted">{t('Комиссия {n}% — получишь {m}', { n: me.fees.player / 100, m: money(net) })}{mode === 'player' ? t(' · предложение действует 15 минут') : ''}</div>
+        <div className="sm muted">{t('Комиссия {n}% — получите {m}', { n: me.fees.player / 100, m: money(net) })}{mode === 'player' ? t(' · предложение действует 15 минут') : ''}</div>
         {mode === 'market'
           ? <button className="btn go xl w" disabled={busy || !price} onClick={async () => { if (!(await sure(t('выставить на рынок'), Number(price) || 0))) return; run('app_market', { action: 'sell', userCarId: car.user_car_id, price: Number(price) }, () => t('Машина выставлена на рынок')); }}>{t('Выставить за {m}', { m: money(Number(price) || 0) })}</button>
           : <button className="btn go xl w" disabled={busy || !to || !price} onClick={async () => { if (!(await sure(t('продать игроку'), Number(price) || 0))) return; run('app_garage', { action: 'offer', id: car.user_car_id, to, price: Number(price) }, () => t('Предложение отправлено')); }}>{t('Предложить за {m}', { m: money(Number(price) || 0) })}</button>}

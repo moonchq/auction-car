@@ -247,7 +247,7 @@ test('вызов друга по ссылке: друг принимает — �
   assert.deepEqual(v.confirmed, { me: true, opponent: true }, 'вызвавший уже согласился — подтверждать нечего');
   assert.ok(v.deadline_in >= 59, 'у вызвавшего минута на выбор машины');
   await assert.rejects(P.challengeAccept(db, 4, c.code), { code: 'PVP_CHALLENGE_CLOSED' });
-  assert.equal((await db.get("SELECT count(*) AS n FROM outbox WHERE chat_id = 2 AND kind = 'pvp_found'")).n, 1, 'вызвавшему — сообщение «принял, выбирай машину»');
+  assert.equal((await db.get("SELECT count(*) AS n FROM outbox WHERE chat_id = 2 AND kind = 'pvp_found'")).n, 1, 'вызвавшему — сообщение «принял, выбирайте машину»');
   await P.pick(db, 3, v.id, UC[3].weak);
   await tick(61); await P.pvpTick(db);
   const m = await match(v.id);

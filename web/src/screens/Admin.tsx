@@ -122,7 +122,7 @@ function Economy() {
         <div className="set-row"><span className="grow">Создано</span><b className="c-green">+{money(per.created)}</b></div>
         <div className="set-row"><span className="grow">Выведено из игры</span><b className="c-red">−{money(per.removed)}</b></div>
         <div className="set-row"><span className="grow">Итог: масса {per.net >= 0 ? 'выросла' : 'уменьшилась'}</span><b className={per.net > 0 ? 'c-gold' : 'c-green'}>{per.net >= 0 ? '+' : '−'}{money(Math.abs(per.net))}</b></div>
-        {per.created > 0 && <div className="hint small">Стоки покрывают {Math.round((per.removed / per.created) * 100)}% эмиссии{per.removed < per.created * 0.7 ? ' — денег становится заметно больше, проверь бонусы и продажи государству' : ''}</div>}
+        {per.created > 0 && <div className="hint small">Стоки покрывают {Math.round((per.removed / per.created) * 100)}% эмиссии{per.removed < per.created * 0.7 ? ' — денег становится заметно больше, проверьте бонусы и продажи государству' : ''}</div>}
       </div>
       <div className="glass list">
         {per.groups.map((g: any) => (
@@ -348,7 +348,7 @@ function Users() {
             {!u.user.is_admin && (
               <div className="row-gap">
                 <button className="btn danger" onClick={async () => {
-                  const ok = window.prompt('Удалить аккаунт по запросу игрока? Машины, деньги, прогресс, друзья, настройки и обращения удалятся безвозвратно; платежи и журнал денег останутся обезличенными. Напиши УДАЛИТЬ:');
+                  const ok = window.prompt('Удалить аккаунт по запросу игрока? Машины, деньги, прогресс, друзья, настройки и обращения удалятся безвозвратно; платежи и журнал денег останутся обезличенными. Напишите УДАЛИТЬ:');
                   if (ok?.trim().toUpperCase() !== 'УДАЛИТЬ') return;
                   if (await doAdm({ action: 'delete_user', id: u.user.id, confirm: 'DELETE' }, 'Аккаунт удалён')) { setU(null); }
                 }}>Удалить аккаунт (по запросу)</button>
@@ -569,7 +569,7 @@ function BpSeasons() {
             {lv.kind === 'container' && <div className="hint small">{d.containers.map((c: any) => `${c.id} — ${c.name}`).join(' · ')}</div>}
             {lv.kind === 'model' && (
               <select className="field" value={lv.value ?? ''} onChange={(e) => setLv({ ...lv, value: Number(e.target.value) })}>
-                <option value="">— выбери машину —</option>
+                <option value="">— выберите машину —</option>
                 {d.cars.filter((c: any) => c.rarity !== 'mythic').map((c: any) => <option key={c.id} value={c.id}>{RARITY[c.rarity]?.icon} {c.name}</option>)}
               </select>
             )}

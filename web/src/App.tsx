@@ -59,7 +59,7 @@ export function App() {
       const r = await call('app_me', {});
       if (r.settings) { if (r.settings.lang !== getLang()) setLang(r.settings.lang); setFx(r.settings); }
       setMe({ ...r, _loaded: Date.now() / 1000 });
-    } catch (e: any) { setErr(e?.code === 'NO_TELEGRAM' ? t('Открой игру внутри Telegram') : t('Не удалось загрузить игру')); }
+    } catch (e: any) { setErr(e?.code === 'NO_TELEGRAM' ? t('Откройте игру внутри Telegram') : t('Не удалось загрузить игру')); }
   }, []);
   useEffect(() => {
     tg?.ready?.(); tg?.expand?.();
@@ -143,7 +143,7 @@ function Consent({ legal, lang, reload }: { legal: any; lang?: string; reload: (
       <Logo size={52} />
       <div className="consent-card">
         <div className="h3">{t('Последний шаг')}</div>
-        <p className="muted sm">{t('Ознакомься с условиями использования и политикой конфиденциальности бота и Mini App Cargoo. Нажми «Принять», чтобы подтвердить согласие с ними.')}</p>
+        <p className="muted sm">{t('Ознакомьтесь с условиями использования и политикой конфиденциальности бота и Mini App Cargoo. Нажмите «Принять», чтобы подтвердить согласие с ними.')}</p>
         <button className="consent-doc" onClick={() => openDoc(legal.terms)}><span>📝</span>{t('Условия использования')}<i>›</i></button>
         <button className="consent-doc" onClick={() => openDoc(legal.privacy)}><span>🔐</span>{t('Политика конфиденциальности')}<i>›</i></button>
         <button className="btn go consent-ok" disabled={busy} onClick={accept}>{t('Принять')}</button>

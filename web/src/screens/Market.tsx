@@ -48,7 +48,7 @@ export function Market({ back = false }: { back?: boolean }) {
               return <CarCard key={l.listing_id} car={{ ...l, price: l.ask }} onClick={() => setOpen(l)} ribbon={pct <= -10 ? `−${Math.abs(pct)}%` : undefined} />;
             })}
           </div>
-        ) : <Empty icon={Store} title={mine ? t('У тебя нет лотов') : t('Пока никто ничего не продаёт')} text={t('Выставь свою машину — её увидят все игроки.')} />)}
+        ) : <Empty icon={Store} title={mine ? t('У вас нет лотов') : t('Пока никто ничего не продаёт')} text={t('Выставьте свою машину — её увидят все игроки.')} />)}
 
         {d?.sold?.length > 0 && (
           <>
@@ -73,7 +73,7 @@ export function Market({ back = false }: { back?: boolean }) {
             <Stat label={t('Управляемость')} value={open.handling} />
             {open.seller_id === me.user.id
               ? <button className="btn bad xl w" disabled={busy} onClick={async () => { if (await run({ action: 'unlist', listingId: open.listing_id }, t('Лот снят'))) setOpen(null); }}><X size={18} /> {t('Снять с продажи')}</button>
-              : <button className="btn go xl w" disabled={busy} onClick={async () => { if (await run({ action: 'buy', listingId: open.listing_id }, t('Машина твоя'))) setOpen(null); }}>{t('Купить за {m}', { m: money(open.ask) })}</button>}
+              : <button className="btn go xl w" disabled={busy} onClick={async () => { if (await run({ action: 'buy', listingId: open.listing_id }, t('Машина ваша'))) setOpen(null); }}>{t('Купить за {m}', { m: money(open.ask) })}</button>}
             <div className="xs faint center">{t('Баланс {m}. Продавец получит цену минус комиссию рынка.', { m: money(me.balance) })}</div>
           </div>
         )}
@@ -86,7 +86,7 @@ export function Market({ back = false }: { back?: boolean }) {
           <>
             <input className="inp big" inputMode="numeric" value={price} onChange={(e) => setPrice(e.target.value.replace(/\D/g, ''))} />
             <div className="chips">{[0.8, 1, 1.2, 1.5].map((k) => <button key={k} className="chip" onClick={() => setPrice(String(Math.round(car.price * k)))}>{k === 1 ? t('по каталогу') : `${k > 1 ? '+' : '−'}${Math.round(Math.abs(k - 1) * 100)}%`}</button>)}</div>
-            <div className="sm muted">{t('Комиссия рынка {n}% — получишь {m}', { n: me.fees.player / 100, m: money(Math.floor((Number(price) || 0) * (1 - me.fees.player / 10000))) })}</div>
+            <div className="sm muted">{t('Комиссия рынка {n}% — получите {m}', { n: me.fees.player / 100, m: money(Math.floor((Number(price) || 0) * (1 - me.fees.player / 10000))) })}</div>
             <button className="btn go xl w" disabled={busy || !price} onClick={async () => {
               if (!(await confirm.ask({ title: t('Точно выставить на рынок?'), ok: t('Да, выставить'), text: t('{c} — {r} машина. Выставить за {m}.', { c: car.name, r: (RARITY[car.rarity]?.name ?? '').toLowerCase(), m: money(Number(price) || 0) }) }))) return;
               if (await run({ action: 'sell', userCarId: car.user_car_id, price: Number(price) }, t('Машина выставлена'))) setSell(false);

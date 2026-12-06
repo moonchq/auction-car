@@ -69,7 +69,7 @@ export default async function (input, ctx) {
       const desc = {
         en: [`${APP_NAME} — cars from containers. Bid at live auctions, collect and tune your garage, race for money. The bot and the Mini App are one game.`,
           `${APP_NAME} — car auctions, garage, tuning and races`],
-        ru: [`${APP_NAME} — машины из контейнеров. Торгуйся на живых аукционах, собирай и тюнингуй гараж, выигрывай гонки. Бот и приложение — одна игра.`,
+        ru: [`${APP_NAME} — машины из контейнеров. Торгуйтесь на живых аукционах, собирайте и тюнингуйте гараж, выигрывайте гонки. Бот и приложение — одна игра.`,
           `${APP_NAME} — аукционы машин, гараж, тюнинг и гонки`],
       };
       for (const l of ['en', 'ru']) {

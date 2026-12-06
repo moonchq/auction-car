@@ -25,7 +25,7 @@ export function TasksPage() {
 
   const title = (x: any) => (getLang() === 'en' && x.title_en ? x.title_en : x.title);
   const open = async (x: any) => {
-    if (x.kind === 'refs') { if (ref?.link) share(ref.link, t('Залетай на аукцион машин!')); return; }
+    if (x.kind === 'refs') { if (ref?.link) share(ref.link, t('Залетайте на аукцион машин!')); return; }
     try {
       const r = await call('app_player', { action: 'task_open', id: x.id });
       setD(r); openedAt.set(x.id, Date.now());
@@ -53,15 +53,15 @@ export function TasksPage() {
   return (
     <>
       <AppBar title={t('Задания')} back={pop} help={<>
-        <p>{t('Выполняй задания — получай деньги. Каждая награда выдаётся один раз.')}</p>
-        <p>{t('Подписку на канал бот проверяет сам. Для бота и ссылки — открой, выполни и через несколько секунд нажми «Проверить».')}</p>
+        <p>{t('Выполняйте задания — получайте деньги. Каждая награда выдаётся один раз.')}</p>
+        <p>{t('Подписку на канал бот проверяет сам. Для бота и ссылки — откройте, выполните и через несколько секунд нажмите «Проверить».')}</p>
       </>} />
       <div className="page">
         <div className="card row g12">
           <Ic icon={Target} tone="red" size={46} />
           <div className="grow col"><b>{t('Заработано на заданиях')}</b><span className="h3 num">{money(d?.earned ?? 0)}</span></div>
         </div>
-        {d && !todo.length && <div className="card center muted">{t('Сейчас заданий нет — загляни позже.')}</div>}
+        {d && !todo.length && <div className="card center muted">{t('Сейчас заданий нет — загляните позже.')}</div>}
         {todo.map((x: any) => {
           const I = ICON[x.kind] ?? Link2, w = left(x);
           return (

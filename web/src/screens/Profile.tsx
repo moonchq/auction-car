@@ -48,7 +48,7 @@ function StatsBody({ id }: { id: number }) {
       </Group>
       <Group title={t('Прочее')}>
         <Kv k={t('Место по состоянию')} v={'#' + X.place} />
-        <Kv k={t('Пригласил друзей')} v={X.referrals} />
+        <Kv k={t('Приглашено друзей')} v={X.referrals} />
         <Kv k={t('В игре с')} v={X.since ? new Date(X.since * 1000).toLocaleDateString(getLang() === 'ru' ? 'ru-RU' : 'en-GB') : '—'} />
       </Group>
     </div>
@@ -142,7 +142,7 @@ export function Player({ id, root = false }: { id: number; root?: boolean }) {
             {car.listing_id ? (
               <button className="btn go xl w" disabled={busy} onClick={async () => {
                 setBusy(true);
-                try { await call('app_market', { action: 'buy', listingId: car.listing_id }); haptic('success'); toast(t('Машина твоя')); setCar(null); reload(); load(); } catch (e) { haptic('error'); toast(errorText(e)); }
+                try { await call('app_market', { action: 'buy', listingId: car.listing_id }); haptic('success'); toast(t('Машина ваша')); setCar(null); reload(); load(); } catch (e) { haptic('error'); toast(errorText(e)); }
                 setBusy(false);
               }}><Store size={18} /> {t('Купить за {m}', { m: money(car.ask) })}</button>
             ) : <div className="sm muted center">{t('Не продаётся')}</div>}
@@ -211,13 +211,13 @@ export function FriendsPage() {
           <input className="inp" placeholder={t('@username или ID')} value={add} onChange={(e) => setAdd(e.target.value)} />
           <button className="btn go" disabled={!add} onClick={async () => { try { await call('app_player', { action: 'add_friend', ref: add }); toast(t('Добавлен в друзья')); setAdd(''); load(); } catch (e) { toast(errorText(e)); } }}><UserPlus size={18} /></button>
         </div>
-        {f && !f.friends.length ? <Empty icon={Users} title={t('Друзей пока нет')} text={t('Нажми на ник игрока и добавь его в друзья.')} /> : (
+        {f && !f.friends.length ? <Empty icon={Users} title={t('Друзей пока нет')} text={t('Нажмите на ник игрока и добавьте его в друзья.')} /> : (
           <div className="card list">{f?.friends.map((x: any) => <div key={x.id} className="li"><span className="grow"><Nick u={x} size={30} /></span><span className="xs muted">{ago(x.last_seen)}</span></div>)}</div>
         )}
         <div className="card accent">
           <div className="h3">{t('Пригласить друга')}</div>
-          <div className="sm muted">{t('Тебе {a}, другу {b}, за первую покупку друга ещё {c}. Каждые {n} друзей — эпическая машина.', { a: money(me.referral.inviter), b: money(me.referral.invited), c: money(me.referral.first_purchase), n: me.referral.epic_every })}</div>
-          <button className="btn go w" disabled={!ref} onClick={() => ref && share(ref.link, t('Залетай на аукцион машин!'))}><Share2 size={18} /> {t('Пригласить')}</button>
+          <div className="sm muted">{t('Вам {a}, другу {b}, за первую покупку друга ещё {c}. Каждые {n} друзей — эпическая машина.', { a: money(me.referral.inviter), b: money(me.referral.invited), c: money(me.referral.first_purchase), n: me.referral.epic_every })}</div>
+          <button className="btn go w" disabled={!ref} onClick={() => ref && share(ref.link, t('Залетайте на аукцион машин!'))}><Share2 size={18} /> {t('Пригласить')}</button>
           {ref?.list?.length > 0 && <div className="xs muted">{t('Приглашено: {n}', { n: ref.list.length })}</div>}
         </div>
       </div>

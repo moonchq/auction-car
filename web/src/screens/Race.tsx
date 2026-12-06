@@ -50,7 +50,7 @@ export function Race() {
     try {
       const r = await call('app_race', { action: 'auto', clientId: clientId(), ...params });
       setRes(null);
-      setPlay({ drive: r.drive, me: { car: r.drive.car, reaction: r.drive.reaction, inputs: r.drive.inputs, label: t('Ты') }, rival: sideOf(r.drive.rival), params, result: r.result });
+      setPlay({ drive: r.drive, me: { car: r.drive.car, reaction: r.drive.reaction, inputs: r.drive.inputs, label: t('Вы') }, rival: sideOf(r.drive.rival), params, result: r.result });
       reload(); load();
     } catch (e) { haptic('error'); toast(errorText(e)); }
     setBusy(false);
@@ -69,7 +69,7 @@ export function Race() {
       const a = sideOf(x.host), b = sideOf(x.guest);
       const mySide = mineHost ? a : b, other = mineHost ? b : a;
       if (!mySide) return;
-      setReplay({ track: x.track, seed: x.seed, me: { ...mySide, label: t('Ты') }, rival: other, race: x.race, key: Date.now() });
+      setReplay({ track: x.track, seed: x.seed, me: { ...mySide, label: t('Вы') }, rival: other, race: x.race, key: Date.now() });
     } catch { setOld(r); }
   };
 
@@ -79,7 +79,7 @@ export function Race() {
     <>
       <AppBar title={t('Гонки')} help={<>
         <p>{t('1 на 1: соперник подбирается по ELO, трасса и погода объявляются после подбора. Без ставки — меняются ELO и опыт навыка; на ставку — победитель забирает банк минус 5%; вызов друга — просто на интерес.')}</p>
-        {d?.legacy_open && <p>{t('Вызов: твоё время увидят все, кто его обгонит — заберёт банк, не обгонят — банк твой. Комиссия {n}%.', { n: lim.fee_bps / 100 })}</p>}
+        {d?.legacy_open && <p>{t('Вызов: ваше время увидят все, кто его обгонит — заберёт банк, не обгонят — банк ваш. Комиссия {n}%.', { n: lim.fee_bps / 100 })}</p>}
       </>} />
       <div className="page">
         <Seg value={tab} onChange={setTab} options={[['duel', t('1 на 1')],
@@ -99,7 +99,7 @@ export function Race() {
                     : <button className="btn go s" onClick={() => setAccept(r)}>{t('Принять')}</button>} />
               ))}
             </div>
-          ) : <Empty icon={Swords} title={t('Вызовов пока нет')} text={t('Проедь заезд и брось вызов — его увидят все игроки.')} />
+          ) : <Empty icon={Swords} title={t('Вызовов пока нет')} text={t('Проедьте заезд и бросьте вызов — его увидят все игроки.')} />
         )}
 
         {tab === 'history' && (
@@ -112,7 +112,7 @@ export function Race() {
                   const mine = r.host_id === me.user.id ? r.host_ms : r.guest_ms, their = r.host_id === me.user.id ? r.guest_ms : r.host_ms;
                   return <Li key={r.id} icon={r.status === 'open' ? TimerIcon : won ? Trophy : Flag} tone={r.status === 'open' ? 'gray' : won ? 'green' : 'red'}
                     title={`${condName(r)} · ${r.status === 'open' ? t('ждёт соперника') : r.status === 'cancelled' ? t('отменён') : won ? t('победа') : t('поражение')}`}
-                    sub={r.status === 'done' ? `${sec(mine)} ${t('против')} ${sec(their)} · ${r.kind === 'bot' ? t('бот') : t('игрок')}` : r.host_ms ? `${t('твоё время')} ${sec(r.host_ms)}` : money(r.stake)}
+                    sub={r.status === 'done' ? `${sec(mine)} ${t('против')} ${sec(their)} · ${r.kind === 'bot' ? t('бот') : t('игрок')}` : r.host_ms ? `${t('ваше время')} ${sec(r.host_ms)}` : money(r.stake)}
                     right={r.status === 'done' ? <span className="row g6"><b className={`num ${won ? 'c-green' : 'c-red'}`}>{won ? '+' : '−'}{money(won ? (r.kind === 'bot' ? r.payout : r.payout - r.stake) : r.stake)}</b>{r.held ? <Play size={15} className="muted" /> : null}</span> : null}
                     onClick={r.status === 'done' ? () => (r.held ? openReplay(r) : setOld(r)) : undefined} />;
                 })}
@@ -127,7 +127,7 @@ export function Race() {
           <>
             <div className="sm muted">{condName(accept)} · {t('ставка {m}', { m: money(accept.stake) })}</div>
             <div className="row g8"><Nick u={accept.host} size={20} /><span className="sm">{accept.host_car_info?.name} · <b>{sec(accept.host_ms)}</b></span></div>
-            <div className="xs faint">{t('Поедешь против его «призрака». Обгони — и банк твой.')}</div>
+            <div className="xs faint">{t('Поедете против его «призрака». Обгоните — и банк ваш.')}</div>
             <CarPicker value={car?.user_car_id ?? null} onPick={setCar} auto />
             <button className="btn go xl w" disabled={busy || !car || accept.stake > me.balance} onClick={async () => { const r = accept; setAccept(null); await start({ mode: 'guest', raceId: r.id, carId: car.user_car_id }); }}>{t('Гонка на {m}', { m: money(accept.stake) })}</button>
           </>
@@ -154,7 +154,7 @@ function ResultCard({ res, meId, mode, onClose }: { res: any; meId: number; mode
     return (
       <div className="drive-card">
         <div className="h2">{mode === 'guest' ? t('Вызов уже принял другой') : t('Заезд не засчитан')}</div>
-        <div className="sm muted">{mode === 'guest' ? t('Ставка вернулась на баланс.') : t('Ты не доехал до финиша — ставка сгорела.')}</div>
+        <div className="sm muted">{mode === 'guest' ? t('Ставка вернулась на баланс.') : t('Вы не доехали до финиша — ставка сгорели.')}</div>
         <button className="btn go w" onClick={onClose}>{t('Готово')}</button>
       </div>
     );
@@ -164,7 +164,7 @@ function ResultCard({ res, meId, mode, onClose }: { res: any; meId: number; mode
       <div className="drive-card win">
         <div className="h2">{t('Вызов создан!')}</div>
         <div className="big-time num">{sec(r.host_ms)}</div>
-        <div className="sm muted">{t('Твоё время видят все игроки. Кто обгонит — заберёт банк, не обгонят — банк твой.')}</div>
+        <div className="sm muted">{t('Ваше время видят все игроки. Кто обгонит — заберёт банк, не обгонят — банк ваш.')}</div>
         <button className="btn go w" onClick={onClose}>{t('Готово')}</button>
       </div>
     );
@@ -175,7 +175,7 @@ function ResultCard({ res, meId, mode, onClose }: { res: any; meId: number; mode
     <div className={`drive-card ${won ? 'win' : 'lose'}`}>
       <div className={`h1 ${won ? 'c-green' : 'c-red'}`}>{won ? t('Победа!') : t('Поражение')}</div>
       <div className="grid2">
-        <div><div className="xs muted">{t('Ты')}</div><b className="num big-time">{sec(my)}</b></div>
+        <div><div className="xs muted">{t('Вы')}</div><b className="num big-time">{sec(my)}</b></div>
         <div><div className="xs muted">{r.kind === 'bot' ? t('Бот') : t('Соперник')}</div><b className="num big-time">{sec(their)}</b></div>
       </div>
       {my < DNF && their < DNF && <div className="sm muted">{won ? t('быстрее на {s}', { s: sec(their - my) }) : t('медленнее на {s}', { s: sec(my - their) })}</div>}
@@ -194,7 +194,7 @@ function OldResult({ r, meId }: { r: any; meId: number }) {
       <div className="h3">{condName(r)}</div>
       <div className="result">{won ? t('Победа!') : t('Поражение')}</div>
       <div className="grid2">
-        <div><div className="xs muted">{t('Ты')}</div><b className="num">{sec(my)}</b></div>
+        <div><div className="xs muted">{t('Вы')}</div><b className="num">{sec(my)}</b></div>
         <div><div className="xs muted">{r.kind === 'bot' ? t('Бот') : t('Соперник')}</div><b className="num">{sec(their)}</b></div>
       </div>
       <div className={`h2 num ${won ? 'c-green' : 'c-red'}`}>{won ? `+${money(r.kind === 'bot' ? r.payout : r.payout - r.stake)}` : `−${money(r.stake)}`}</div>

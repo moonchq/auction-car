@@ -36,7 +36,7 @@ export function BattlePass() {
     setBusy(false);
   };
   if (!bp) return <><AppBar title="Battle Pass" back={pop} /><div className="page" /></>;
-  if (!bp.season) return <><AppBar title="Battle Pass" back={pop} /><div className="page"><Empty icon={Trophy} title={t('Сезон не идёт')} text={t('Новый сезон скоро начнётся — следи за новостями.')} /></div></>;
+  if (!bp.season) return <><AppBar title="Battle Pass" back={pop} /><div className="page"><Empty icon={Trophy} title={t('Сезон не идёт')} text={t('Новый сезон скоро начнётся — следите за новостями.')} /></div></>;
   const inLevel = bp.xp % bp.per_level;
   const done = bp.level >= bp.levels.length;
   const claimable = bp.levels.flatMap((l: any) => [

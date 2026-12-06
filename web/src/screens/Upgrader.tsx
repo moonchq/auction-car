@@ -138,9 +138,9 @@ export function Upgrader() {
   return (
     <>
       <AppBar title={t('Апгрейдер')} back={pop} help={<>
-        <p>{t('Поставь от 1 до {n} своих машин и выбери машину дороже. Колесо крутится — если стрелка остановится на зелёном, машина твоя.', { n: max })}</p>
+        <p>{t('Поставьте от 1 до {n} своих машин и выберите машину дороже. Колесо крутится — если стрелка остановится на зелёном, машина ваша.', { n: max })}</p>
         <p>{t('Шанс = стоимость ставки / цена цели − {e}% комиссии, но не больше {m}.', { e: (tg?.edge_bps ?? 1000) / 100, m: pct(tg?.max_ppm ?? 750_000) })}</p>
-        <p>{t('Доплата деньгами добавляется к ставке и поднимает шанс. Проиграешь — машины и доплата сгорят.')}</p>
+        <p>{t('Доплата деньгами добавляется к ставке и поднимает шанс. Проиграете — машины и доплата сгорят.')}</p>
         <p>{t('Тюнинг поставленных машин теряется.')}</p>
       </>} />
       {/* один экран без прокрутки: колесо сверху, ставка и цель — внизу, рядом с кнопкой */}
@@ -162,7 +162,7 @@ export function Upgrader() {
                 ? <div className="up4-win"><div className="up4-car"><CarArt car={res.car} height={54} /></div><div className="up4-title">{t('АПГРЕЙД!')}</div><div className="xs muted">{money(res.car.price)}</div></div>
                 : <div className="up4-lose"><div className="up4-title c-red">{t('МИМО')}</div><div className="xs muted">{t('шанс был {p}', { p: pct(res.chance_ppm) })}</div></div>)
                 : target ? <><div className="up2-pct">{pct(chance)}</div><div className="xs muted">×{(target.price / (tg?.value || 1)).toFixed(2).replace('.', ',')}</div></>
-                : <div className="sm muted center" style={{ maxWidth: 100 }}>{sel.length ? t('Выбери цель') : t('Поставь машины')}</div>}
+                : <div className="sm muted center" style={{ maxWidth: 100 }}>{sel.length ? t('Выберите цель') : t('Поставьте машины')}</div>}
             </div>
           </div>
           {hist.length > 0 && <button className="up3-hist" onClick={() => setHistOpen(true)}>{hist.slice(0, 5).map((h) => <i key={h.id} className={`up2-dot ${h.won ? 'won' : 'lost'}`} />)}</button>}
@@ -172,12 +172,12 @@ export function Upgrader() {
           <div className="up4-pair">
             <button className="up4-tile press" disabled={spinning} onClick={() => cars.length ? setMine(true) : setTab('auction')}>
               <div className="up4-img">{selCars.length ? selCars.slice(0, 2).map((c: any) => <CarArt key={c.user_car_id} car={c} height={34} />) : <CarFront size={22} className="faint" />}</div>
-              <div className="up4-txt"><span className="xs muted">{t('Ставишь')}</span><b className="sm num ell">{sel.length ? money(tg?.value ?? carsValue) : t('Выбрать')}</b><span className="xs faint ell">{sel.length ? t('машин: {n}', { n: sel.length }) + (cash ? ` + ${short(cash)}` : '') : t('из гаража')}</span></div>
+              <div className="up4-txt"><span className="xs muted">{t('Ставите')}</span><b className="sm num ell">{sel.length ? money(tg?.value ?? carsValue) : t('Выбрать')}</b><span className="xs faint ell">{sel.length ? t('машин: {n}', { n: sel.length }) + (cash ? ` + ${short(cash)}` : '') : t('из гаража')}</span></div>
             </button>
             <ArrowRight size={16} className="faint" style={{ flex: 'none' }} />
             <button className="up4-tile press" disabled={!sel.length || spinning} onClick={() => setPick(true)}>
               <div className="up4-img">{target ? <CarArt car={target} height={34} /> : <Target size={22} className="faint" />}</div>
-              <div className="up4-txt"><span className="xs muted">{t('Получишь')}</span><b className="sm num ell">{target ? money(target.price) : t('Выбрать')}</b><span className="xs faint ell">{target ? target.name : t('машина дороже')}</span></div>
+              <div className="up4-txt"><span className="xs muted">{t('Получите')}</span><b className="sm num ell">{target ? money(target.price) : t('Выбрать')}</b><span className="xs faint ell">{target ? target.name : t('машина дороже')}</span></div>
             </button>
           </div>
           <input type="range" className="up2-range" min={lo} max={hi || 1} step={1} value={slide ?? (target?.chance_ppm ?? lo)} disabled={spinning || !tg?.targets?.length || tg.targets.length < 2}
@@ -190,12 +190,12 @@ export function Upgrader() {
               {k ? (carsValue ? `+${short(Math.min(me.balance, Math.round((carsValue * k) / 100) * 100))}` : `+${Math.round(k * 100)}%`) : t('Без доплаты')}</button>)}
           </div>
           <button className="btn go xl w up4-go" disabled={!target || spinning} onClick={spin}>
-            <Sparkles size={18} /> {spinning ? t('Крутим…') : target ? t('Апгрейд · {p}', { p: pct(chance) }) : sel.length ? t('Выбери цель') : t('Выбери машины')}
+            <Sparkles size={18} /> {spinning ? t('Крутим…') : target ? t('Апгрейд · {p}', { p: pct(chance) }) : sel.length ? t('Выберите цель') : t('Выберите машины')}
           </button>
         </div>
       </div>
 
-      <Sheet open={mine} onClose={() => setMine(false)} title={t('Твои машины · {a} из {b}', { a: sel.length, b: max })}>
+      <Sheet open={mine} onClose={() => setMine(false)} title={t('Ваши машины · {a} из {b}', { a: sel.length, b: max })}>
         <div className="col g12">
           <CarFilterBar list={cars} f={f} onChange={setF} compact />
           <div className="grid3 up3-grid">

@@ -19,7 +19,7 @@ export function StylePage() {
 }
 export const StyleHelp = () => <>
   <p>{t('Фоны и рамки покупаются за Telegram Stars — навсегда, сразу надеваются и видны всем игрокам.')}</p>
-  <p>{t('Нажми на оформление, чтобы примерить. Купленное можно снимать и надевать сколько угодно.')}</p>
+  <p>{t('Нажмите на оформление, чтобы примерить. Купленное можно снимать и надевать сколько угодно.')}</p>
 </>;
 
 // содержимое страницы оформления — и отдельной страницей, и вкладкой магазина
@@ -52,7 +52,7 @@ export function StyleBody() {
             <Avatar u={{ ...me.user, profile_frame: frame }} size={60} />
             <div className="grow col" style={{ gap: 2 }}>
               <div className="h3 ell">{me.user.first_name || me.user.username}</div>
-              <div className="xs muted">{pick && !pick.owned ? t('Примерка — так увидят твой профиль') : t('Так твой профиль видят другие игроки')}</div>
+              <div className="xs muted">{pick && !pick.owned ? t('Примерка — так увидят ваш профиль') : t('Так ваш профиль видят другие игроки')}</div>
             </div>
           </div>
           <Money value={me.balance} className="big-money" />

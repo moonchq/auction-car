@@ -32,7 +32,7 @@ test('подписка на канал: без подписки не засчи�
 });
 
 test('бот и ссылка: награда только через task_wait_s после открытия', async () => {
-  const { id } = await T.saveTask(db, null, { kind: 'bot', title: 'Запусти бота', url: '@SomeGameBot', reward: 2000 });
+  const { id } = await T.saveTask(db, null, { kind: 'bot', title: 'Запустите бота', url: '@SomeGameBot', reward: 2000 });
   await assert.rejects(T.claimTask(db, null, 2, id), { code: 'TASK_WAIT' });
   await T.openTask(db, 2, id);
   await assert.rejects(T.claimTask(db, null, 2, id), { code: 'TASK_WAIT' });
@@ -43,8 +43,8 @@ test('бот и ссылка: награда только через task_wait_s
   assert.equal(v.earned, 2000);
 });
 
-test('пригласи друзей: считает триггер; лимит наград и выключение', async () => {
-  const { id } = await T.saveTask(db, null, { kind: 'refs', title: 'Пригласи 2 друзей', target: 2, reward: 10000, max_claims: 1 });
+test('пригласите друзей: считает триггер; лимит наград и выключение', async () => {
+  const { id } = await T.saveTask(db, null, { kind: 'refs', title: 'Пригласите 2 друзей', target: 2, reward: 10000, max_claims: 1 });
   await assert.rejects(T.claimTask(db, null, 2, id), { code: 'TASK_NOT_DONE' });
   await E.ensureUser(db, { id: 10, username: 'a' }, { ref: 2 });
   await E.ensureUser(db, { id: 11, username: 'b' }, { ref: 2 });

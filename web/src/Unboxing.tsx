@@ -54,7 +54,7 @@ export function Unboxing({ container, car, onClose, children }: { container?: an
         {children}
         <button className="btn ghost w" onClick={onClose}>{t('Закрыть')}</button>
       </div>
-      {phase < 4 && <div className="ub-skip">{t('нажми, чтобы пропустить')}</div>}
+      {phase < 4 && <div className="ub-skip">{t('нажмите, чтобы пропустить')}</div>}
     </div>
   );
 }

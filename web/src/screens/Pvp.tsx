@@ -73,7 +73,7 @@ export function Pvp() {
     const m = /^pvp_([a-z0-9]+)$/i.exec(sp);
     if (!m || challengeHandled) return;
     challengeHandled = true;
-    api('challenge_accept', { code: m[1] }).then(() => { haptic('success'); toast(t('Вызов принят — выбирай машину')); load(); }, (e) => toast(errorText(e)));
+    api('challenge_accept', { code: m[1] }).then(() => { haptic('success'); toast(t('Вызов принят — выбирайте машину')); load(); }, (e) => toast(errorText(e)));
   }, [load]);
 
   const act = async (fn: () => Promise<any>, after?: (r: any) => void) => {
@@ -232,10 +232,10 @@ function MatchCard({ m, busy, act }: { m: any; busy: boolean; act: (fn: () => Pr
   if (m.status === 'picking') {
     return (
       <div className="card col g12">
-        <div className="row between"><b className="h3">{t('Выбери машину')}</b><span className={`num pvp-timer${(left ?? 0) <= 5 ? ' hot' : ''}`}><Clock size={14} /> {Math.ceil(left ?? 0)}</span></div>
+        <div className="row between"><b className="h3">{t('Выберите машину')}</b><span className={`num pvp-timer${(left ?? 0) <= 5 ? ' hot' : ''}`}><Clock size={14} /> {Math.ceil(left ?? 0)}</span></div>
         <Opponent u={m.opponent} />
         <Conditions m={m} />
-        <div className="xs muted">{m.opponent_picked ? t('Соперник уже выбрал машину.') : t('Соперник выбирает машину.')} {t('Не успеешь — поедет лучшая под эту трассу и погоду (первая в списке).')}</div>
+        <div className="xs muted">{m.opponent_picked ? t('Соперник уже выбрал машину.') : t('Соперник выбирает машину.')} {t('Не успеете — поедет лучшая под эту трассу и погоду (первая в списке).')}</div>
         <div className="pvp-cars">
           {(m.cars ?? []).slice(0, 40).map((c: any, i: number) => (
             <button key={c.user_car_id} className={`pvp-car press r-${c.rarity}${m.my_car === c.user_car_id ? ' on' : ''}`} disabled={busy}
@@ -283,7 +283,7 @@ function SkillSheet({ p, reload }: { p: any; reload: () => Promise<void> }) {
           <div className="chips">{[50, 100, 500, 1000, p.buyable].filter((v, i, a) => v <= p.buyable && a.indexOf(v) === i).map((v) => <button key={v} className={`chip${n === v ? ' on' : ''}`} onClick={() => setN(v)}>{v === p.buyable ? t('всё · {n}', { n: v }) : v}</button>)}</div>
           <button className="btn go xl w" disabled={busy || !n || !q} onClick={buy}><Zap size={18} /> {q ? t('Купить {n} XP за {m}', { n: q.amount, m: money(q.price) }) : t('Считаем цену…')}</button>
         </>
-      ) : <div className="sm muted center">{p.level >= p.max_level ? t('Навык максимальный') : t('Покупка откроется, когда заработаешь опыт в гонках')}</div>}
+      ) : <div className="sm muted center">{p.level >= p.max_level ? t('Навык максимальный') : t('Покупка откроется, когда заработаете опыт в гонках')}</div>}
     </div>
   );
 }
@@ -309,7 +309,7 @@ function FriendChooser({ busy, onPick, onLink }: { busy: boolean; onPick: (u: an
   return (
     <div className="col g12">
       <div className="sm muted">{t('Другу придёт сообщение в боте. Как только он примет — сразу выбор машин, подтверждать не нужно. Без ставки, без ELO и опыта.')}</div>
-      {list && !list.length && <div className="xs faint">{t('Добавь друзей в их профилях — они появятся здесь для быстрого выбора.')}</div>}
+      {list && !list.length && <div className="xs faint">{t('Добавьте друзей в их профилях — они появятся здесь для быстрого выбора.')}</div>}
       {!!list?.length && (
         <div className="card list">
           {list.map((u) => (
@@ -335,7 +335,7 @@ function FriendLink({ f }: { f: any }) {
   const copy = async () => { try { await navigator.clipboard.writeText(f.link); toast(t('Ссылка скопирована')); } catch { toast(f.link); } };
   return (
     <div className="col g12">
-      <div className="sm muted">{t('Отправь ссылку другу. Когда он её откроет, тебе придёт сообщение и сразу начнётся выбор машин. Без ставки, без ELO и опыта. Ссылка действует 1 час.')}</div>
+      <div className="sm muted">{t('Отправьте ссылку другу. Когда он её откроет, вам придёт сообщение и сразу начнётся выбор машин. Без ставки, без ELO и опыта. Ссылка действует 1 час.')}</div>
       <div className="pvp-link num">{f.link}</div>
       <div className="grid2">
         <button className="btn" onClick={copy}><Copy size={16} /> {t('Скопировать')}</button>

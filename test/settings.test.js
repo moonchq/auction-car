@@ -15,7 +15,7 @@ test('тексты ошибок берут числа из текущих нас
   assert.equal(errorVars('BAD_STAKE', st).race_min_stake, '$2 000');
   assert.match(errText({ code: 'BONUS_RICH' }, st), /\$100 000.*\$200 000/);
   assert.equal(errText({ code: 'BID_TOO_LOW' }, st), 'Ставка — от $1 000 и выше текущей хотя бы на $2 500');
-  assert.equal(errText({ code: 'NO_SUCH' }, st), 'Не получилось, попробуй ещё раз');
+  assert.equal(errText({ code: 'NO_SUCH' }, st), 'Не получилось, попробуйте ещё раз');
 });
 
 test('новые настройки аукциона и апгрейдера есть в базе', async () => {
