@@ -9,37 +9,50 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Exo+2:ital,wght@1,800&display=block" rel="stylesheet" />
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
-    <!-- Экран загрузки: виден сразу, до скриптов. Слово «carg» заполняется по мере загрузки, вместо «oo» — колёса:
-         чем быстрее идёт заполнение, тем быстрее они крутятся. Когда игра готова (window.__splash.done()), слово
-         дозаполняется рывком, колёса раскручиваются, экран тает. Ошибка — window.__splash.error(текст). -->
+    <!-- Экран загрузки: виден сразу, до скриптов. Крупное «CARG», вместо «OO» — колёса. Слово заполняется слева направо
+         по мере загрузки: у края заполнения светится грань и летят искры, колёса загораются, когда до них дошло заполнение.
+         Фон: линии скорости и дорога с бегущей разметкой, из-под колёс дым; цифровой спидометр 0–320 км/ч = прогресс.
+         Игра готова (window.__splash.done()) — дозаполнение рывком, «старт» с дымом, экран тает. Ошибка — window.__splash.error(текст). -->
     <style>
       html, body { margin: 0; background: #0b0b0d; }
-      #splash { position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
-        background: radial-gradient(80% 50% at 50% 46%, #22130b, #0b0b0d 70%); color: #f5f5f7; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-        transition: opacity .35s ease, transform .35s ease; }
-      #splash.out { opacity: 0; transform: scale(1.04); pointer-events: none; }
-      .sp-logo { display: flex; align-items: flex-end; gap: .04em; font: italic 800 64px/1 'Exo 2', system-ui, sans-serif; letter-spacing: -1.5px; }
-      .sp-word { position: relative; padding-right: .06em; }
-      .sp-word b { font-weight: inherit; }
-      .sp-word .base { color: #24242a; -webkit-text-stroke: 1px rgba(255, 255, 255, .07); }
-      .sp-word .fill { position: absolute; left: 0; top: 0; color: #f5f5f7; clip-path: inset(-20% calc((1 - var(--p, 0)) * 112% - 12%) -30% -10%);
-        text-shadow: 0 0 18px rgba(255, 106, 43, calc(var(--p, 0) * .45)); }
-      .sp-wheel { width: .8em; height: .8em; margin-bottom: -.02em; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, .55)); }
+      #splash { position: fixed; inset: 0; z-index: 9999; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px;
+        background: radial-gradient(90% 55% at 50% 46%, #26140b, #0b0b0d 72%); color: #f5f5f7; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        transition: opacity .4s ease; }
+      #splash.out { opacity: 0; pointer-events: none; }
+      #splash canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+      .sp-logo { position: relative; display: flex; align-items: flex-end; gap: .03em; font: italic 800 min(19vw, 104px)/.86 'Exo 2', system-ui, sans-serif; letter-spacing: -.02em;
+        transition: transform .5s cubic-bezier(.5, 0, .9, .4), filter .5s; will-change: transform; }
+      .sp-logo.go { transform: translateX(70vw) skewX(-14deg); filter: blur(3px); }
+      .sp-word { position: relative; padding-right: .04em; }
+      .sp-word b { font-weight: inherit; display: block; }
+      .sp-word .base { color: #1f1f25; -webkit-text-stroke: 1.5px rgba(255, 255, 255, .09); }
+      .sp-word .fill { position: absolute; left: 0; top: 0; background: linear-gradient(90deg, #ff4d1a, #ff8a3c 45%, #ffd7b0 85%, #fff); -webkit-background-clip: text; background-clip: text; color: transparent;
+        filter: drop-shadow(0 0 14px rgba(255, 106, 43, .45)); clip-path: inset(-30% 100% -30% -20px); }
+      .sp-edge { position: absolute; top: -.06em; height: .98em; width: 3px; margin-left: -1.5px; border-radius: 2px; background: #fff; transform: skewX(-12deg); opacity: 0;
+        box-shadow: 0 0 10px 2px #ffb36b, 0 0 28px 6px rgba(255, 106, 43, .6); pointer-events: none; }
+      .sp-wheel { width: .74em; height: .74em; margin-bottom: -.01em; filter: grayscale(1) brightness(.55) drop-shadow(0 6px 10px rgba(0, 0, 0, .55)); transition: filter .35s; }
+      .sp-wheel.on { filter: drop-shadow(0 0 14px rgba(255, 106, 43, .55)) drop-shadow(0 6px 10px rgba(0, 0, 0, .55)); }
+      .sp-meta { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+      .sp-speed { font: italic 800 30px/1 'Exo 2', system-ui, sans-serif; color: #ff8a3c; letter-spacing: 1px; font-variant-numeric: tabular-nums; text-shadow: 0 0 12px rgba(255, 106, 43, .5); }
+      .sp-speed small { font-size: 13px; color: #8d8d96; margin-left: 5px; letter-spacing: .5px; }
       .sp-tag { font-size: 14px; color: #8d8d96; letter-spacing: .3px; min-height: 18px; }
       .sp-err { max-width: 280px; text-align: center; font-size: 15px; line-height: 1.45; color: #f5f5f7; }
     </style>
   </head>
   <body>
     <div id="splash">
-      <div class="sp-logo"><span class="sp-word"><b class="base">carg</b><b class="fill">carg</b></span><svg class="sp-wheel" viewBox="0 0 100 100"></svg><svg class="sp-wheel" viewBox="0 0 100 100"></svg></div>
-      <div class="sp-tag"></div>
+      <canvas></canvas>
+      <div class="sp-logo"><span class="sp-word"><b class="base">CARG</b><b class="fill">CARG</b></span><svg class="sp-wheel" viewBox="0 0 100 100"></svg><svg class="sp-wheel" viewBox="0 0 100 100"></svg><i class="sp-edge"></i></div>
+      <div class="sp-meta"><div class="sp-speed"><span>0</span><small>KM/H</small></div><div class="sp-tag"></div></div>
     </div>
     <div id="root"></div>
     <script>
       (function () {
-        var el = document.getElementById('splash'), word = el.querySelector('.sp-word'), tag = el.querySelector('.sp-tag');
+        var el = document.getElementById('splash'), logo = el.querySelector('.sp-logo'), word = el.querySelector('.sp-word'), fill = el.querySelector('.fill'),
+          edge = el.querySelector('.sp-edge'), tag = el.querySelector('.sp-tag'), spd = el.querySelector('.sp-speed span'), cv = el.querySelector('canvas'), ctx = cv.getContext('2d');
         var lang = 'en'; try { lang = localStorage.getItem('lang') === 'ru' ? 'ru' : 'en'; } catch (e) {}
         tag.textContent = lang === 'ru' ? 'машины из контейнеров' : 'cars from containers';
+        if (lang === 'ru') el.querySelector('.sp-speed small').textContent = 'КМ/Ч';
         // колесо: шина с протектором, тормозной диск, неподвижный суппорт, диск с пятью сдвоенными спицами
         var tread = '', i;
         for (i = 0; i < 28; i++) tread += '<rect x="48.6" y="1.2" width="2.8" height="5" rx=".8" fill="#2b2b31" transform="rotate(' + (i * 360 / 28) + ' 50 50)"/>';
@@ -57,21 +70,87 @@
         var wheels = el.querySelectorAll('.sp-wheel');
         wheels[0].innerHTML = svg; wheels[1].innerHTML = svg.replace(/id="(rim|sk|blur)"/g, 'id="$1b"').replace(/url\(#(rim|sk|blur)\)/g, 'url(#$1b)');
         var rots = el.querySelectorAll('.rot'), blurs = el.querySelectorAll('.blur');
-        var p = 0, target = 0.82, rate = 1.1, ang = 0, done = false, failed = false, last = performance.now(), finish = 0;
+
+        // геометрия логотипа (после загрузки шрифта и при повороте экрана)
+        var W = 0, H = 0, dpr = 1, G = null;
+        function measure() {
+          dpr = Math.min(2, window.devicePixelRatio || 1); W = el.clientWidth; H = el.clientHeight;
+          cv.width = W * dpr; cv.height = H * dpr;
+          var L = logo.getBoundingClientRect(), Wd = word.getBoundingClientRect(), w0 = wheels[0].getBoundingClientRect(), w1 = wheels[1].getBoundingClientRect();
+          G = { x: L.left, w: L.width, top: L.top, bottom: Math.max(w0.bottom, w1.bottom), word: Wd.width, wh: [w0, w1], fs: parseFloat(getComputedStyle(logo).fontSize) };
+        }
+        measure(); window.addEventListener('resize', measure);
+        if (document.fonts && document.fonts.ready) document.fonts.ready.then(measure);
+
+        // частицы: линии скорости, искры у края заполнения, дым из-под колёс
+        var lines = [], parts = [];
+        for (i = 0; i < 34; i++) lines.push({ x: Math.random(), y: Math.random(), l: 0.4 + Math.random(), s: 0.6 + Math.random() * 0.9, o: Math.random() < 0.3 });
+        var p = 0, target = 0.82, rate = 1.1, ang = 0, done = false, failed = false, last = performance.now(), finish = 0, dash = 0, launched = 0, shown = -1;
+        var step = 1000 / 45, lastDraw = -1e9; // не чаще 45 кадров в секунду, как вся игра
         function frame(now) {
+          if (!el.isConnected) return;                       // экран убран — цикл останавливается
+          requestAnimationFrame(frame);
+          if (now - lastDraw < step - 0.5) return;
+          lastDraw = Math.max(lastDraw + step, now - step);
           var dt = Math.min(0.05, (now - last) / 1000); last = now;
           var prev = p;
           if (!failed) p += (target - p) * Math.min(1, dt * rate);
-          var v = (p - prev) / (dt || 0.016);           // скорость заполнения
-          var spin = 120 + v * 2600;                     // град/с: быстрее заполнение — быстрее колёса
+          var v = (p - prev) / (dt || 0.016);                 // скорость заполнения
+          var spin = 140 + v * 2600;                           // град/с: быстрее заполнение — быстрее колёса
           ang = (ang + spin * dt) % 360;
           for (var k = 0; k < rots.length; k++) rots[k].setAttribute('transform', 'rotate(' + ang + ' 50 50)');
-          var b = Math.max(0, Math.min(0.9, (spin - 500) / 1400));
-          for (k = 0; k < blurs.length; k++) blurs[k].setAttribute('opacity', b.toFixed(2));
-          word.style.setProperty('--p', p.toFixed(4));
+          var bl = Math.max(0, Math.min(0.9, (spin - 500) / 1400));
+          for (k = 0; k < blurs.length; k++) blurs[k].setAttribute('opacity', bl.toFixed(2));
+          if (!G) return;
+          // заполнение слева направо по всему логотипу: буквы — маской, колёса — загораются
+          var fx = p * G.w;
+          fill.style.clipPath = 'inset(-30% ' + Math.max(0, G.word - fx).toFixed(1) + 'px -30% -20px)';
+          edge.style.left = fx.toFixed(1) + 'px'; edge.style.opacity = p > 0.01 && p < 0.995 ? '1' : '0';
+          for (k = 0; k < 2; k++) { var on = G.x + fx >= G.wh[k].left + G.wh[k].width * 0.5; if (wheels[k].classList.contains('on') !== on) wheels[k].classList.toggle('on', on); }
+          var kmh = Math.round(Math.min(1, p) * 320); if (kmh !== shown) { shown = kmh; spd.textContent = kmh; }
+          // ---- холст
+          var speed = 0.35 + Math.min(2.5, v * 6) + (launched ? 3 : 0);
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+          // линии скорости: гуще вокруг логотипа
+          var cy = (G.top + G.bottom) / 2;
+          for (k = 0; k < lines.length; k++) {
+            var q = lines[k]; q.x -= dt * q.s * speed * 0.9; if (q.x < -0.3) { q.x = 1.1 + Math.random() * 0.3; q.y = Math.random(); }
+            var y = cy + (q.y - 0.5) * H * 0.62, len = (30 + q.l * 70) * (0.6 + speed * 0.5);
+            var g = ctx.createLinearGradient(q.x * W, 0, q.x * W + len, 0);
+            var c = q.o ? '255,138,60' : '220,226,240', a = (0.08 + 0.12 * Math.min(1, speed / 2)) * (1 - Math.abs(q.y - 0.5) * 1.4);
+            g.addColorStop(0, 'rgba(' + c + ',' + a.toFixed(3) + ')'); g.addColorStop(1, 'rgba(' + c + ',0)');
+            ctx.strokeStyle = g; ctx.lineWidth = q.o ? 2 : 1.2; ctx.beginPath(); ctx.moveTo(q.x * W, y); ctx.lineTo(q.x * W + len, y); ctx.stroke();
+          }
+          // дорога под словом: асфальт, кромка, бегущая разметка
+          var ry = G.bottom + 6;
+          var rg = ctx.createLinearGradient(0, 0, W, 0);
+          rg.addColorStop(0, 'rgba(255,255,255,0)'); rg.addColorStop(0.2, 'rgba(255,255,255,.16)'); rg.addColorStop(0.8, 'rgba(255,255,255,.16)'); rg.addColorStop(1, 'rgba(255,255,255,0)');
+          ctx.fillStyle = rg; ctx.fillRect(0, ry, W, 2);
+          dash = (dash + dt * speed * 260) % 44;
+          ctx.fillStyle = 'rgba(255,190,90,.55)';
+          for (var dx = -dash; dx < W; dx += 44) { var fa = Math.min(1, Math.min(dx, W - dx) / (W * 0.2)); if (fa > 0) { ctx.globalAlpha = fa; ctx.fillRect(dx, ry + 10, 22, 3); } }
+          ctx.globalAlpha = 1;
+          // искры у края заполнения (пока идут буквы и колёса)
+          if (p > 0.01 && p < 0.99 && !failed) {
+            var n = Math.min(4, Math.floor(1 + v * 30));
+            for (k = 0; k < n; k++) parts.push({ t: 's', x: G.x + fx, y: G.top + Math.random() * (G.bottom - G.top), vx: -40 - Math.random() * 160, vy: -60 + Math.random() * 120, life: 0.35 + Math.random() * 0.35, max: 0.7 });
+          }
+          // дым из-под колёс: чем быстрее крутятся, тем гуще
+          for (k = 0; k < 2; k++) if (Math.random() < Math.min(0.7, 0.06 + spin / 4000 + (launched ? 0.7 : 0))) {
+            var wr = G.wh[k]; parts.push({ t: 'm', x: wr.left + wr.width * 0.25, y: wr.bottom - 4, vx: -20 - Math.random() * 40 - speed * 25, vy: 4 + Math.random() * 10, r: 4 + Math.random() * 5, life: 0.8 + Math.random() * 0.5, max: 1.3 });
+          }
+          if (parts.length > 260) parts.splice(0, parts.length - 260);
+          for (k = parts.length - 1; k >= 0; k--) {
+            var o = parts[k]; o.life -= dt; if (o.life <= 0) { parts.splice(k, 1); continue; }
+            o.x += o.vx * dt; o.y += o.vy * dt;
+            if (o.t === 's') { o.vy += 420 * dt; var al = o.life / o.max; ctx.strokeStyle = 'rgba(255,' + (150 + Math.round(90 * al)) + ',80,' + al.toFixed(2) + ')'; ctx.lineWidth = 1.6;
+              ctx.beginPath(); ctx.moveTo(o.x, o.y); ctx.lineTo(o.x - o.vx * 0.03, o.y - o.vy * 0.03); ctx.stroke(); }
+            else { o.r += dt * 26; var am = 0.11 * (o.life / o.max); ctx.fillStyle = 'rgba(170,172,182,' + am.toFixed(3) + ')'; ctx.beginPath(); ctx.arc(o.x, o.y, o.r, 0, 6.3); ctx.fill(); }
+          }
+          // готово: дозаполнили — «старт» с дымом, экран тает
           if (done && p > 0.995 && !finish) { finish = now; }
-          if (finish && now - finish > 220) { el.className = 'out'; setTimeout(function () { el.remove(); }, 380); return; }
-          requestAnimationFrame(frame);
+          if (finish && !launched && now - finish > 180) { launched = now; logo.classList.add('go'); }
+          if (launched && now - launched > 380 && el.className !== 'out') { el.className = 'out'; setTimeout(function () { el.remove(); }, 420); }
         }
         requestAnimationFrame(frame);
         window.__splash = {
