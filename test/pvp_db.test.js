@@ -28,8 +28,8 @@ const FEE_SQL = (p) => `CASE WHEN :m = 'stake' THEN (SELECT v FROM settings WHER
 
 async function mk(a, b, { mode = 'free', stake = 0, status = 'picking' } = {}) {
   const r = await db.run(
-    `INSERT INTO pvp_matches (op_id, a, b, lo, hi, mode, stake, fee_bps, fee_a, fee_b, track, weather, seed, status, created_at, deadline)
-     VALUES (:o, :a, :b, min(:a, :b), max(:a, :b), :m, :s, :f, ${FEE_SQL(':a')}, ${FEE_SQL(':b')}, 'city', 'rain', 4242, :st, ${NOW}, ${NOW} + 60)`,
+    `INSERT INTO pvp_matches (op_id, a, b, lo, hi, mode, stake, sim, fee_bps, fee_a, fee_b, track, weather, seed, status, created_at, deadline)
+     VALUES (:o, :a, :b, min(:a, :b), max(:a, :b), :m, :s, 2, :f, ${FEE_SQL(':a')}, ${FEE_SQL(':b')}, 'city', 'rain', 4242, :st, ${NOW}, ${NOW} + 60)`,
     { ':o': 'm' + ++seq, ':a': a, ':b': b, ':m': mode, ':s': stake, ':f': mode === 'stake' ? (await db.get("SELECT v FROM settings WHERE k = 'race_pvp_fee_bps'")).v : 0, ':st': status });
   return r.lastInsertRowid;
 }
@@ -173,16 +173,41 @@ test('комиссия ставки — по победителю: VIP 5%, бе�
   const m = await db.get('SELECT * FROM pvp_matches WHERE id = :i', { ':i': v });
   assert.equal(U.potFor(m, 0), 38_000); assert.equal(U.potFor(m, 1), 36_000);
   // подделать комиссию нельзя ни при создании, ни потом
-  await assert.rejects(db.run(`INSERT INTO pvp_matches (op_id, a, b, lo, hi, mode, stake, fee_bps, fee_a, fee_b, track, weather, seed, status, created_at, deadline)
-    VALUES ('fake', 3, 4, 3, 4, 'stake', 5000, 500, 500, 500, 'city', 'rain', 1, 'picking', ${NOW}, ${NOW} + 60)`), /PVP_BAD_FEE/);
-  await assert.rejects(db.run(`INSERT INTO pvp_matches (op_id, a, b, lo, hi, mode, stake, fee_bps, fee_a, fee_b, track, weather, seed, status, created_at, deadline)
-    VALUES ('fake2', 3, 4, 3, 4, 'free', 0, 0, 1000, NULL, 'city', 'rain', 1, 'picking', ${NOW}, ${NOW} + 60)`), /PVP_BAD_FEE/);
+  await assert.rejects(db.run(`INSERT INTO pvp_matches (op_id, a, b, lo, hi, mode, stake, sim, fee_bps, fee_a, fee_b, track, weather, seed, status, created_at, deadline)
+    VALUES ('fake', 3, 4, 3, 4, 'stake', 5000, 2, 500, 500, 500, 'city', 'rain', 1, 'picking', ${NOW}, ${NOW} + 60)`), /PVP_BAD_FEE/);
+  await assert.rejects(db.run(`INSERT INTO pvp_matches (op_id, a, b, lo, hi, mode, stake, sim, fee_bps, fee_a, fee_b, track, weather, seed, status, created_at, deadline)
+    VALUES ('fake2', 3, 4, 3, 4, 'free', 0, 2, 0, 1000, NULL, 'city', 'rain', 1, 'picking', ${NOW}, ${NOW} + 60)`), /PVP_BAD_FEE/);
   const p = await mk(3, 4, { mode: 'stake', stake: 5000 });
   await assert.rejects(db.run('UPDATE pvp_matches SET fee_a = 0 WHERE id = :i', { ':i': p }), /PVP_FIXED/);
   // VIP, купленный после создания матча, комиссию этого матча не меняет
   await db.run('UPDATE users SET is_vip = 1 WHERE id = 3');
   const b3x = await bal(3); await go(p); await finish(p, 0);
   assert.equal(await bal(3), b3x + 9000);
+  await ok();
+});
+
+test('авария: разбитая машина (эпик и ниже) уходит из гаража по итогу гонки; легендарную и доехавшую разбить нельзя', async () => {
+  // у 2 — эпическая (машина 8), у 3 — легендарная (16)
+  CAR[3] = await give(3, 16);
+  const done = (id, set) => db.run(`UPDATE pvp_matches SET status = 'done', winner = :w, ms_a = :ma, ms_b = :mb, close = 0, d_elo_a = 0, d_elo_b = 0, xp_a = 0, xp_b = 0,
+      wreck_a = :wa, wreck_b = :wb, finished_at = ${NOW} WHERE id = :i AND status = 'started'`, { ':i': id, ':w': 1, ':ma': null, ':mb': 60000, ':wa': 0, ':wb': 0, ...set });
+  // старая модель матча при создании не допускается
+  await assert.rejects(db.run(`INSERT INTO pvp_matches (op_id, a, b, lo, hi, mode, stake, sim, fee_bps, track, weather, seed, status, created_at, deadline)
+    VALUES ('old', 2, 3, 2, 3, 'free', 0, 1, 0, 'city', 'rain', 1, 'picking', ${NOW}, ${NOW} + 60)`), /PVP_BAD/);
+  const id = await mk(2, 3, { mode: 'stake', stake: 5000 }); await go(id, { ranked: 0 });
+  await assert.rejects(db.run('UPDATE pvp_matches SET sim = 1 WHERE id = :i', { ':i': id }), /PVP_FIXED|PVP_STARTED/);
+  await assert.rejects(done(id, { ':wb': 1 }), /PVP_BAD/, 'доехавшую машину не разбить');
+  await assert.rejects(done(id, { ':w': 0, ':ma': 60000, ':mb': null, ':wb': 1 }), /PVP_BAD/, 'легендарную не разбить');
+  await assert.rejects(db.run(`INSERT INTO pvp_wrecks (user_car_id, match_id, user_id, car_id, created_at) VALUES (:c, :m, 2, 8, ${NOW})`, { ':c': CAR[2], ':m': id }), /PVP_BAD/, 'без итога гонки — нельзя');
+  await db.run('UPDATE user_cars SET locked = 1 WHERE id = :c', { ':c': CAR[2] });
+  const b2 = await bal(2), b3 = await bal(3);
+  await done(id, { ':wa': 1 });
+  const uc = await db.get('SELECT status, sold_amount, locked FROM user_cars WHERE id = :c', { ':c': CAR[2] });
+  assert.equal(uc.status, 'sold'); assert.equal(uc.sold_amount, 0); assert.equal(uc.locked, 0, 'замок от продажи от аварии не спасает');
+  assert.deepEqual(await db.get('SELECT match_id, user_id, car_id FROM pvp_wrecks WHERE user_car_id = :c', { ':c': CAR[2] }), { match_id: id, user_id: 2, car_id: 8 });
+  assert.equal(await bal(2), b2, 'проигравший ничего не получает'); assert.ok(await bal(3) > b3, 'выплата победителю как обычно');
+  await assert.rejects(db.run('DELETE FROM pvp_wrecks'), /IMMUTABLE/);
+  await assert.rejects(go(await mk(2, 4)), /PVP_NO_CAR/, 'разбитую машину не выставить');
   await ok();
 });
 
@@ -328,8 +353,8 @@ test('параллельные процессы: лимит пары и выпл
     for (let i = 0; i < 40; i++) {
       try {
         const [a, b] = (i + id) % 2 ? [2, 3] : [3, 2];
-        const r = db.prepare(\`INSERT INTO pvp_matches (op_id, a, b, lo, hi, mode, stake, fee_bps, fee_a, fee_b, track, weather, seed, status, created_at, deadline)
-          VALUES (?, ?, ?, 2, 3, 'stake', 5000, (SELECT v FROM settings WHERE k = 'race_pvp_fee_bps'), (SELECT v FROM settings WHERE k = 'pvp_fee_bps'), (SELECT v FROM settings WHERE k = 'pvp_fee_bps'), 'drag', 'sun', 1, 'picking', \${NOW}, \${NOW} + 60)\`).run('w' + id + ':' + i, a, b);
+        const r = db.prepare(\`INSERT INTO pvp_matches (op_id, a, b, lo, hi, mode, stake, sim, fee_bps, fee_a, fee_b, track, weather, seed, status, created_at, deadline)
+          VALUES (?, ?, ?, 2, 3, 'stake', 5000, 2, (SELECT v FROM settings WHERE k = 'race_pvp_fee_bps'), (SELECT v FROM settings WHERE k = 'pvp_fee_bps'), (SELECT v FROM settings WHERE k = 'pvp_fee_bps'), 'drag', 'sun', 1, 'picking', \${NOW}, \${NOW} + 60)\`).run('w' + id + ':' + i, a, b);
         const m = Number(r.lastInsertRowid);
         try {
           db.prepare(\`UPDATE pvp_matches SET status = 'started', car_a = (SELECT id FROM user_cars WHERE user_id = a), car_b = (SELECT id FROM user_cars WHERE user_id = b),

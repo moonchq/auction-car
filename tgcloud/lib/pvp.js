@@ -164,8 +164,8 @@ async function createMatch(db, { a, b, mode, stake, friend = null, cls = null })
   const bgA = friend ? 1 : a.background ? 1 : 0, bgB = friend ? 0 : b.background ? 1 : 0;
   const confirm = !friend && (bgA || bgB);
   const r = await exec(db,
-    `INSERT INTO pvp_matches (op_id, a, b, lo, hi, mode, stake, fee_bps, fee_a, fee_b, track, weather, seed, status, ok_a, ok_b, bg_a, bg_b, created_at, deadline, friend, cls)
-     VALUES (:op, :a, :b, min(:a, :b), max(:a, :b), :m, :s, CASE WHEN :m = 'stake' THEN (SELECT v FROM settings WHERE k = 'race_pvp_fee_bps') ELSE 0 END,
+    `INSERT INTO pvp_matches (op_id, a, b, lo, hi, mode, stake, sim, fee_bps, fee_a, fee_b, track, weather, seed, status, ok_a, ok_b, bg_a, bg_b, created_at, deadline, friend, cls)
+     VALUES (:op, :a, :b, min(:a, :b), max(:a, :b), :m, :s, ${R.SIM_VER}, CASE WHEN :m = 'stake' THEN (SELECT v FROM settings WHERE k = 'race_pvp_fee_bps') ELSE 0 END,
        CASE WHEN :m = 'stake' THEN (SELECT v FROM settings WHERE k = CASE WHEN (SELECT is_vip FROM users WHERE id = :a) = 1 THEN 'pvp_fee_vip_bps' ELSE 'pvp_fee_bps' END) END, CASE WHEN :m = 'stake' THEN (SELECT v FROM settings WHERE k = CASE WHEN (SELECT is_vip FROM users WHERE id = :b) = 1 THEN 'pvp_fee_vip_bps' ELSE 'pvp_fee_bps' END) END,
        :tr, :w, :seed, :st, :oka, :okb, :bga, :bgb, ${NOW}, ${NOW} + :dl, :fr, :cls)`,
     { ':op': `pvp:${Math.min(a.user_id, b.user_id)}:${Math.max(a.user_id, b.user_id)}:${t}:${friend ? 'f' + friend : 'q'}:${rnd32()}`, ':a': a.user_id, ':b': b.user_id, ':m': mode, ':s': stake,
@@ -293,9 +293,11 @@ async function finishMatch(db, m) {
   };
   const xa = await xpOf(m.a, 0), xb = await xpOf(m.b, 1);
   const r = await exec(db,
-    `UPDATE pvp_matches SET status = 'done', winner = :w, ms_a = :ma, ms_b = :mb, close = :c, d_elo_a = :da, d_elo_b = :db, xp_a = :xa, xp_b = :xb, finished_at = ${NOW}
+    `UPDATE pvp_matches SET status = 'done', winner = :w, ms_a = :ma, ms_b = :mb, close = :c, d_elo_a = :da, d_elo_b = :db, xp_a = :xa, xp_b = :xb,
+       wreck_a = :wa, wreck_b = :wb, finished_at = ${NOW}
      WHERE id = :i AND status = 'started'`,
-    { ':i': m.id, ':w': res.winner, ':ma': res.ms[0], ':mb': res.ms[1], ':c': res.close ? 1 : 0, ':da': dA, ':db': dB, ':xa': xa, ':xb': xb });
+    { ':i': m.id, ':w': res.winner, ':ma': res.ms[0], ':mb': res.ms[1], ':c': res.close ? 1 : 0, ':da': dA, ':db': dB, ':xa': xa, ':xb': xb,
+      ':wa': res.wreck?.[0] ? 1 : 0, ':wb': res.wreck?.[1] ? 1 : 0 });
   if (r.rowsAffected) {
     for (const [u, bg] of [[m.a, m.bg_a], [m.b, m.bg_b]]) {
       if (bg) await db.run(`INSERT INTO outbox (chat_id, kind, ref, created_at) VALUES (:u, 'pvp_done', :m, ${NOW})`, { ':u': u, ':m': m.id });
@@ -307,7 +309,7 @@ async function finishMatch(db, m) {
   }
   return getMatch(db, m.id);
 }
-const raceOf = (m) => R.simulate({ track: m.track, weather: m.weather, seed: m.seed,
+const raceOf = (m) => R.simulate({ track: m.track, weather: m.weather, seed: m.seed, ver: m.sim ?? 1,
   a: { car: JSON.parse(m.snap_a), level: m.level_a }, b: { car: JSON.parse(m.snap_b), level: m.level_b } });
 
 // ---------- ленивое время: сроки подтверждения и выбора, досчёт после сбоя, фоновый подбор, напоминания админам
@@ -545,6 +547,7 @@ export async function matchView(db, uid, id) {
       race: R.viewFor(res, side), ranked: !!m.ranked, winner: m.winner, won: m.winner === side, draw: m.winner === -1,
       cars: [JSON.parse(m.snap_a), JSON.parse(m.snap_b)], levels: [m.level_a, m.level_b], elo: [m.elo_a, m.elo_b], d_elo: [m.d_elo_a, m.d_elo_b],
       xp: m[`xp_${me}`], payout: m.winner === side ? pot : m.winner === -1 ? m.stake : 0,
+      wreck: [!!m.wreck_a, !!m.wreck_b], // авария: машина разбита и ушла из гаража
     });
   }
   return out;
@@ -587,7 +590,7 @@ export async function history(db, uid, { limit = 20 } = {}) {
     const s = sideOf(m, uid), me = s ? 'b' : 'a';
     return { id: m.id, mode: m.mode, friend: isFriend(m), stake: m.stake, track: m.track, weather: m.weather, finished_at: m.finished_at,
       opponent: { id: s ? m.a : m.b, username: m.username, first_name: m.first_name },
-      result: m.winner === -1 ? 'draw' : m.winner === s ? 'win' : 'loss', d_elo: m[`d_elo_${me}`], xp: m[`xp_${me}`],
+      result: m.winner === -1 ? 'draw' : m.winner === s ? 'win' : 'loss', d_elo: m[`d_elo_${me}`], xp: m[`xp_${me}`], wreck: !!m[`wreck_${me}`],
       car: JSON.parse(m[`snap_${me}`] || '{}').name ?? null };
   });
 }

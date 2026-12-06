@@ -106,3 +106,29 @@ test('ELO: формула, плавный K, ничья, рейтинг подб
   assert.equal(U.stakeRating(1000, 1300), 1250); assert.equal(U.stakeRating(1210, 1210), 1210); assert.equal(U.stakeRating(1170, 1200), 1170); assert.equal(U.stakeRating(1000, null), 1000);
   assert.equal(U.windowAt(0), 50); assert.equal(U.windowAt(15), 100); assert.equal(U.windowAt(45), 200); assert.equal(U.windowAt(500), 300);
 });
+
+test('модель v2: средняя скорость участка не выше максималки машины; авария — только у обычных, редких и эпических, редко', () => {
+  let crash = 0, elig = 0, over = 0, n = 0, wrongWreck = 0;
+  for (let i = 0; i < 6000; i++) {
+    const t = pick(R.TRACK_IDS), a = pick(CARS), b = pick(CARS), w = R.pickWeather((rnd() % 1000) / 1000), seed = rnd();
+    const x = R.simulate({ track: t, weather: w, seed, a: { car: a }, b: { car: b }, ver: 2 });
+    assert.equal(x.ver, 2);
+    for (const [k, c] of [a, b].entries()) {
+      if (x.wreck[k] && (!R.WRECKABLE.includes(c.rarity) || !x.dnf[k])) wrongWreck++;
+      if (R.WRECKABLE.includes(c.rarity)) { elig++; if (x.wreck[k]) crash++; }
+      let prev = 0;
+      for (const [j, ms] of x.splits[k].entries()) {
+        if (ms == null) break;
+        const [type, len] = R.TRACKS[t].sec[j]; const v = (len / ((ms - prev) / 1000)) * 3.6; prev = ms;
+        if (x.log.some((e) => e.i === j && e.car === k && e.ev === 'overtake')) continue; // обгон срезает время участка
+        n++; if (v > c.max_speed * R.VCAP[type] * 1.12) over++;
+      }
+    }
+    // старая модель авариями не пользуется и не меняется
+    assert.ok(!R.simulate({ track: t, weather: w, seed, a: { car: a }, b: { car: b } }).wreck.some(Boolean));
+  }
+  assert.equal(wrongWreck, 0);
+  assert.ok(over / n < 0.01, `превышений максималки ${over}/${n}`);
+  const p = crash / elig;
+  assert.ok(p > 0.001 && p < 0.008, `авария ${(p * 100).toFixed(2)}% за гонку`);
+});

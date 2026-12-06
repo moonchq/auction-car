@@ -43,8 +43,8 @@ export const SECTOR_V = { launch: 32, straight: 88, fast: 62, slow: 26, rough: 3
 export const WEATHER_IDS = ['sun', 'rain', 'fog'];
 export const WEATHER = {
   sun:  { spd: { launch: 1, straight: 1, fast: 1, slow: 1, rough: 1 }, ev: { overheat: 1.3 }, skillK: 1, wShift: {} },
-  rain: { spd: { launch: .9, straight: .95, fast: .86, slow: .88, rough: .9 }, ev: { skid: 2.0, spin: 2.2, exit: 1.4, collision: 1.3, overheat: .6 }, skillK: 1.25, wShift: { H: .10, D: .04, S: -.08, P: -.06 } },
-  fog:  { spd: { launch: 1, straight: .9, fast: .9, slow: .95, rough: .95 }, ev: { exit: 1.3, collision: 1.7, speedloss: 1.3 }, skillK: 1.5, wShift: { S: -.06, H: .06 } },
+  rain: { spd: { launch: .9, straight: .95, fast: .86, slow: .88, rough: .9 }, ev: { skid: 2.0, spin: 2.2, exit: 1.4, collision: 1.3, overheat: .6, crash: 1.8 }, skillK: 1.25, wShift: { H: .10, D: .04, S: -.08, P: -.06 } },
+  fog:  { spd: { launch: 1, straight: .9, fast: .9, slow: .95, rough: .95 }, ev: { exit: 1.3, collision: 1.7, speedloss: 1.3, crash: 1.4 }, skillK: 1.5, wShift: { S: -.06, H: .06 } },
 };
 export const W_START = [['sun', 60], ['rain', 25], ['fog', 15]];
 export const W_CHANGE = 0.025; // резкая смена погоды на участке, не больше одной за гонку
@@ -61,20 +61,27 @@ export const EVENTS = {
   spin:       { base: .02,  cap: .08, who: 'me',   bad: true,  driver: true, lose: [1.5, 3.0] },
   suspension: { base: .008, cap: .03, who: 'me',   bad: true,  slow: .05 },
   engine:     { base: .003, cap: .01, who: 'both', bad: true,  dnf: true },
+  // авария (с версии 2): сход и машина разбита — только обычные, редкие и эпические; шанс маленький (~0,35% за гонку, в дождь выше)
+  crash:      { base: .0025, cap: .008, who: 'both', bad: true, driver: true, dnf: true, wreck: true },
 };
+// версия модели гонки: 1 — до миграции 85 (старые гонки досчитываются и показываются по ней);
+// 2 — скорость на участке не выше максималки машины (доля по типу участка) и авария
+export const SIM_VER = 2;
+export const VCAP = { launch: .62, straight: .95, fast: .88, slow: 1, rough: .8 };
+export const WRECKABLE = ['common', 'rare', 'epic'];
 const TRACK_EV = {
-  drag: { skid: .6, exit: 0, overtake: .5, puncture: .4, collision: .3, spin: .5, suspension: .3, overheat: .6 },
+  drag: { skid: .6, exit: 0, overtake: .5, puncture: .4, collision: .3, spin: .5, suspension: .3, overheat: .6, crash: .4 },
   highway: { overheat: 1.4, exit: .6 },
-  city: { exit: 1.4, skid: 1.2, collision: 1.5 },
-  mountain: { exit: 1.3, overheat: 1.3, spin: 1.2 },
-  rally: { puncture: 2.5, suspension: 3, skid: 1.3, speedloss: 1.2 },
+  city: { exit: 1.4, skid: 1.2, collision: 1.5, crash: 1.1 },
+  mountain: { exit: 1.3, overheat: 1.3, spin: 1.2, crash: 1.3 },
+  rally: { puncture: 2.5, suspension: 3, skid: 1.3, speedloss: 1.2, crash: 1.3 },
   // новые трассы откалиброваны так, чтобы утверждённые частоты событий за гонку не изменились
   hairpin: { skid: 1.0, speedloss: 1.05, exit: .88, overheat: 1.05, overtake: .58, puncture: 1.12, collision: .9, spin: .94, suspension: 1.39, engine: 1.14 },
   circuit: { skid: 1.02, speedloss: 1.03, exit: .87, overheat: 1.06, overtake: .63, puncture: 1.23, collision: .97, spin: .9, suspension: 1.22, engine: .96 },
 };
 const OT_TYPE = { launch: .5, straight: 1.3, fast: .9, slow: 1.1, rough: .7 };
 // калибровка: частоты событий совпадают с базовыми (симуляции плана v3)
-export const K = { skid: 0.658, speedloss: 1.05, exit: 1.083, overheat: 1.308, overtake: 1.091, puncture: 0.956, collision: 0.368, spin: 0.693, suspension: 1.156, engine: 1.298 };
+export const K = { skid: 0.658, speedloss: 1.05, exit: 1.083, overheat: 1.308, overtake: 1.091, puncture: 0.956, collision: 0.368, spin: 0.693, suspension: 1.156, engine: 1.298, crash: 1 };
 export const P = { SENS: 0.25, FORM: 0.015, NOISE: 0.022, SKQ: 0.735, SK: { straight: 0.004, corner: 0.012, err: 0.35, loss: 0.30, ot: 0.40 } };
 
 function carMult(id, n, sk, turbo) {
@@ -88,6 +95,7 @@ function carMult(id, n, sk, turbo) {
     case 'spin': return (1.6 - n.H) * (1.2 - 0.4 * n.D) * drv;
     case 'suspension': return 1.4 - n.R;
     case 'engine': return (1.5 - n.R) * (1 + 0.5 * turbo / 5);
+    case 'crash': return (1.5 - 0.6 * n.H - 0.3 * n.R) * drv;
   }
   return 1;
 }
@@ -102,20 +110,28 @@ export function perfT(n, trackId, wShift = {}) {
   return s / tot;
 }
 // сила машины на трассе в пунктах (0…100) — для выбора машины игроком и для отчёта антиабуза
-export const points = (car, trackId, weather = 'sun') => 100 * perfT(norm(car), trackId, WEATHER[weather].wShift);
+// с версии 2 учитывается максималка: сила снижается на столько, на сколько потолок скорости удлиняет круг
+export function points(car, trackId, weather = 'sun', ver = SIM_VER) {
+  const p = perfT(norm(car), trackId, WEATHER[weather].wShift), vmax = (car?.max_speed ?? 0) / 3.6;
+  if (ver < 2 || !(vmax > 0)) return 100 * p;
+  let t0 = 0, t1 = 0;
+  for (const [type, len] of TRACKS[trackId].sec) { const v0 = SECTOR_V[type] * (1 - P.SENS * (1 - p)); t0 += len / v0; t1 += len / Math.min(v0, vmax * VCAP[type]); }
+  return 100 * p * (t0 / t1);
+}
 
 // погода на старте по случайному числу 0…1 (объявляется до выбора машин)
 export function pickWeather(x) { let v = x * 100; for (const [id, p] of W_START) { if (v < p) return id; v -= p; } return 'sun'; }
 
-// Гонка. a, b: { car (с тюнингом), level 0…30 }. Возвращает победителя (0, 1 или −1 при сходе обоих),
+// Гонка. a, b: { car (с тюнингом), level 0…30 }; ver — версия модели (по умолчанию 1, у новых матчей — SIM_VER). Возвращает победителя (0, 1 или −1 при сходе обоих),
 // времена, отметки времени по участкам (для проигрывания) и журнал событий.
-export function simulate({ track, weather, seed, a, b }) {
+export function simulate({ track, weather, seed, a, b, ver = 1 }) {
   const tr = TRACKS[track];
   if (!tr || !WEATHER[weather]) throw new Error('BAD_RACE');
   const r = rng(seed), re = rng((seed ^ 0x9e3779b9) >>> 0);
   let w = weather;
   const cars = [a, b].map((p) => ({ n: norm(p.car), sk: Math.max(0, Math.min(30, p.level ?? 0)) / 30, turbo: p.car?.tune?.turbo ?? 0,
-    t: 0, slow: 0, dnf: false, bad: 0, cnt: {}, splits: [], form: 1 + gauss(r) * P.FORM }));
+    t: 0, slow: 0, dnf: false, wreck: false, bad: 0, cnt: {}, splits: [], form: 1 + gauss(r) * P.FORM,
+    vmax: (p.car?.max_speed ?? 0) / 3.6, canWreck: ver >= 2 && WRECKABLE.includes(p.car?.rarity) }));
   const log = []; const N = tr.sec.length; let changed = false;
   const perSector = (p) => 1 - Math.pow(1 - p, 1 / N);
   for (let i = 0; i < N; i++) {
@@ -125,13 +141,19 @@ export function simulate({ track, weather, seed, a, b }) {
       const p = perfT(c.n, track, W.wShift);
       const sk = c.sk * W.skillK * P.SKQ;
       const skSpd = 1 + (type === 'straight' || type === 'launch' ? P.SK.straight : P.SK.corner) * Math.min(1.5, sk);
-      c.v = SECTOR_V[type] * (1 - P.SENS * (1 - p)) * W.spd[type] * skSpd * (1 - c.slow) * c.form * (1 + gauss(r) * P.NOISE);
+      if (ver < 2) c.v = SECTOR_V[type] * (1 - P.SENS * (1 - p)) * W.spd[type] * skSpd * (1 - c.slow) * c.form * (1 + gauss(r) * P.NOISE);
+      else {
+        // не быстрее максималки: средняя скорость участка — не выше доли максимальной скорости машины
+        const v0 = SECTOR_V[type] * (1 - P.SENS * (1 - p)) * skSpd * c.form;
+        c.v = (c.vmax > 0 ? Math.min(v0, c.vmax * VCAP[type]) : v0) * W.spd[type] * (1 - c.slow) * (1 + gauss(r) * P.NOISE);
+      }
       if (!c.dnf) c.t += len / c.v;
     }
     for (const [ci, c] of cars.entries()) {
       if (c.dnf) continue;
       const o = cars[1 - ci]; const gap = c.t - o.t;
       for (const [id, e] of Object.entries(EVENTS)) {
+        if (id === 'crash' && !c.canWreck) continue;
         if ((c.cnt[id] ?? 0) >= (id === 'skid' ? 2 : 1)) continue;
         if (e.bad && c.bad >= 3) continue;
         let pS;
@@ -148,7 +170,7 @@ export function simulate({ track, weather, seed, a, b }) {
         if (re() >= pS) continue;
         c.cnt[id] = (c.cnt[id] ?? 0) + 1; if (e.bad) c.bad++;
         if (id === 'collision') { for (const [k, cc] of cars.entries()) { const l = between(re, e.lose) * (1.25 - 0.5 * cc.n.M); cc.t += l; log.push({ i, who: 'both', ev: id, car: k, lose: +l.toFixed(3) }); } continue; }
-        if (e.dnf) { c.dnf = true; log.push({ i, who: 'both', ev: id, car: ci }); continue; }
+        if (e.dnf) { c.dnf = true; if (e.wreck) c.wreck = true; log.push({ i, who: 'both', ev: id, car: ci }); continue; }
         if (id === 'overtake') { const g = Math.min(between(re, e.gain), gap + 0.15); c.t -= g; log.push({ i, who: 'both', ev: id, car: ci, gain: +g.toFixed(3) }); continue; }
         if (e.slow) { c.slow += e.slow; log.push({ i, who: 'me', ev: id, car: ci }); continue; }
         const l = between(re, e.lose) * (e.driver ? 1 - P.SK.loss * P.SKQ * c.sk : 1);
@@ -160,7 +182,7 @@ export function simulate({ track, weather, seed, a, b }) {
   const [A, B] = cars;
   const winner = A.dnf && B.dnf ? -1 : A.dnf ? 1 : B.dnf ? 0 : A.t <= B.t ? 0 : 1;
   return {
-    winner, ms: cars.map((c) => (c.dnf ? null : Math.round(c.t * 1000))), dnf: [A.dnf, B.dnf],
+    winner, ms: cars.map((c) => (c.dnf ? null : Math.round(c.t * 1000))), dnf: [A.dnf, B.dnf], wreck: [A.wreck, B.wreck], ver,
     close: !A.dnf && !B.dnf && Math.abs(A.t - B.t) < 0.5, weather, weatherEnd: w, splits: cars.map((c) => c.splits), log,
   };
 }

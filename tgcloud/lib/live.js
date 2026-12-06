@@ -325,7 +325,8 @@ async function sendPvp(db, o, L, send) {
     const pot = potFor(m, side);
     return send(L('n_pvp_done', { nick: who, track, res,
       elo: m.ranked ? L('n_pvp_elo', { d: (d > 0 ? '+' : '') + d }) : '', xp: xp ? L('n_pvp_xp', { n: xp }) : '',
-      money: m.stake && m.winner === side ? L('n_pvp_money', { m: money(pot) }) : '' }), { reply_markup: { inline_keyboard: [[app]] } });
+      money: m.stake && m.winner === side ? L('n_pvp_money', { m: money(pot) }) : '',
+      wreck: m[`wreck_${me}`] ? L('n_pvp_wreck', { car: esc(JSON.parse(m[`snap_${me}`] || '{}').name ?? '') }) : '' }), { reply_markup: { inline_keyboard: [[app]] } });
   }
 }
 

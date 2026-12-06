@@ -565,3 +565,53 @@ export const MIGRATION_84 = [
   'DROP TRIGGER IF EXISTS pvp_m_done',
   doneNew,
 ];
+
+// 85: гонка 1 на 1, модель версии 2 — скорость не выше максималки машины и авария. Авария — сход, машина разбита
+// (только обычные, редкие и эпические): строка pvp_wrecks, машина уходит из гаража (status 'sold', сумма 0).
+// Старые матчи остаются на версии 1 (sim = 1) и досчитываются/показываются по ней.
+const WRECKABLE_SQL = "('common', 'rare', 'epic')";
+const RARITY_OF = (uc) => `(SELECT c.rarity FROM user_cars u JOIN cars c ON c.id = u.car_id WHERE u.id = ${uc})`;
+export const MIGRATION_85 = [
+  'ALTER TABLE pvp_matches ADD COLUMN sim INTEGER NOT NULL DEFAULT 1',
+  'ALTER TABLE pvp_matches ADD COLUMN wreck_a INTEGER NOT NULL DEFAULT 0',
+  'ALTER TABLE pvp_matches ADD COLUMN wreck_b INTEGER NOT NULL DEFAULT 0',
+  // новые матчи — только на текущей модели; разбитой машина бывает только по итогу гонки
+  `CREATE TRIGGER IF NOT EXISTS pvp_m_sim_bi BEFORE INSERT ON pvp_matches BEGIN
+     SELECT RAISE(ABORT, 'PVP_BAD') WHERE NEW.sim IS NOT 2 OR NEW.wreck_a IS NOT 0 OR NEW.wreck_b IS NOT 0;
+   END`,
+  `CREATE TRIGGER IF NOT EXISTS pvp_m_sim_bu BEFORE UPDATE OF sim ON pvp_matches WHEN NEW.sim IS NOT OLD.sim BEGIN
+     SELECT RAISE(ABORT, 'PVP_FIXED');
+   END`,
+  `CREATE TRIGGER IF NOT EXISTS pvp_m_wreck_bu BEFORE UPDATE OF wreck_a, wreck_b ON pvp_matches
+     WHEN NEW.wreck_a IS NOT OLD.wreck_a OR NEW.wreck_b IS NOT OLD.wreck_b BEGIN
+     SELECT RAISE(ABORT, 'PVP_BAD') WHERE NOT (OLD.status = 'started' AND NEW.status = 'done') OR NEW.sim < 2
+       OR NEW.wreck_a NOT IN (0, 1) OR NEW.wreck_b NOT IN (0, 1)
+       OR (NEW.wreck_a = 1 AND (NEW.ms_a IS NOT NULL OR ${RARITY_OF('NEW.car_a')} NOT IN ${WRECKABLE_SQL}))
+       OR (NEW.wreck_b = 1 AND (NEW.ms_b IS NOT NULL OR ${RARITY_OF('NEW.car_b')} NOT IN ${WRECKABLE_SQL}));
+   END`,
+  `CREATE TABLE IF NOT EXISTS pvp_wrecks (
+     user_car_id INTEGER PRIMARY KEY, match_id INTEGER NOT NULL, user_id INTEGER NOT NULL, car_id INTEGER NOT NULL, created_at INTEGER NOT NULL
+   )`,
+  'CREATE INDEX IF NOT EXISTS idx_pvp_wrecks_user ON pvp_wrecks (user_id, created_at)',
+  ...IMMUTABLE('pvp_wrecks'),
+  `CREATE TRIGGER IF NOT EXISTS pvp_wrecks_bi BEFORE INSERT ON pvp_wrecks BEGIN
+     SELECT RAISE(ABORT, 'PVP_BAD') WHERE NEW.created_at <> ${NOW}
+       OR NOT EXISTS (SELECT 1 FROM pvp_matches WHERE id = NEW.match_id AND status = 'done'
+         AND ((a = NEW.user_id AND car_a = NEW.user_car_id AND wreck_a = 1) OR (b = NEW.user_id AND car_b = NEW.user_car_id AND wreck_b = 1)))
+       OR NOT EXISTS (SELECT 1 FROM user_cars WHERE id = NEW.user_car_id AND user_id = NEW.user_id AND car_id = NEW.car_id AND status = 'owned')
+       OR ${RARITY_OF('NEW.user_car_id')} NOT IN ${WRECKABLE_SQL};
+   END`,
+  // машина уходит из гаража: замок снимается (он защищает от продажи, не от аварии), лоты и предложения отменяются
+  `CREATE TRIGGER IF NOT EXISTS pvp_wrecks_ai AFTER INSERT ON pvp_wrecks BEGIN
+     UPDATE user_cars SET locked = 0 WHERE id = NEW.user_car_id AND locked = 1;
+     UPDATE user_cars SET status = 'sold', sold_amount = 0, sold_at = ${NOW} WHERE id = NEW.user_car_id;
+     UPDATE market_listings SET status = 'cancelled', resolved_at = ${NOW} WHERE user_car_id = NEW.user_car_id AND status = 'open';
+     UPDATE sale_offers SET status = 'cancelled', resolved_at = ${NOW} WHERE user_car_id = NEW.user_car_id AND status = 'pending';
+   END`,
+  `CREATE TRIGGER IF NOT EXISTS pvp_m_wreck AFTER UPDATE OF status ON pvp_matches
+     WHEN OLD.status = 'started' AND NEW.status = 'done' AND (NEW.wreck_a = 1 OR NEW.wreck_b = 1) BEGIN
+     INSERT INTO pvp_wrecks (user_car_id, match_id, user_id, car_id, created_at)
+       SELECT id, NEW.id, user_id, car_id, ${NOW} FROM user_cars WHERE NEW.wreck_a = 1 AND id = NEW.car_a AND user_id = NEW.a AND status = 'owned'
+       UNION ALL SELECT id, NEW.id, user_id, car_id, ${NOW} FROM user_cars WHERE NEW.wreck_b = 1 AND id = NEW.car_b AND user_id = NEW.b AND status = 'owned';
+   END`,
+];

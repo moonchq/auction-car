@@ -31,10 +31,16 @@ async function meet(a, b) {
   for (let k = 0; k < 12 && !(await busyMatch(a)); k++) { await tick(10); await P.state(db, a); await P.state(db, b); await P.pvpTick(db); }
   return busyMatch(a);
 }
+// авария (редко) разбивает обычную/редкую/эпическую машину — для следующих гонок теста выдаём такую же заново
+async function alive(u, kind) {
+  const r = await db.get('SELECT status FROM user_cars WHERE id = :c', { ':c': UC[u][kind] });
+  if (r?.status !== 'owned') UC[u][kind] = await give(u, kind === 'weak' ? WEAK : STRONG);
+  return UC[u][kind];
+}
 async function race(a, b, { carA, carB } = {}) {
   const id = await meet(a, b);
-  await P.pick(db, a, id, carA ?? UC[a].weak);
-  await P.pick(db, b, id, carB ?? UC[b].weak);
+  await P.pick(db, a, id, carA ?? await alive(a, 'weak'));
+  await P.pick(db, b, id, carB ?? await alive(b, 'weak'));
   return match(id);
 }
 const setElo = async (u, elo) => {
@@ -247,6 +253,31 @@ test('сбой после старта: матч досчитывается из
   await ok();
 });
 
+test('авария на сервере: обычная машина разбита — ушла из гаража, в итоге и истории отмечено; повторный досчёт ничего не меняет', async () => {
+  const cars = async (u) => (await P.carsFor(db, u, 'rally', 'rain')).find((c) => c.user_car_id === UC[u].weak);
+  const ca = await cars(2), cb = await cars(3);
+  let seed = 1;
+  for (; seed < 200000; seed++) { const x = R.simulate({ track: 'rally', weather: 'rain', seed, ver: 2, a: { car: ca, level: 0 }, b: { car: cb, level: 0 } }); if (x.wreck[0] && !x.wreck[1]) break; }
+  const r = await db.run(`INSERT INTO pvp_matches (op_id, a, b, lo, hi, mode, stake, sim, fee_bps, track, weather, seed, status, created_at, deadline)
+    VALUES ('crash1', 2, 3, 2, 3, 'free', 0, 2, 0, 'rally', 'rain', :s, 'picking', ${NOW}, ${NOW} + 60)`, { ':s': seed });
+  const id = r.lastInsertRowid;
+  await db.run(`UPDATE pvp_matches SET status = 'started', car_a = :ca, car_b = :cb, snap_a = :sa, snap_b = :sb, pts_a = 1, pts_b = 1, best_a = 1, best_b = 1,
+      level_a = 0, level_b = 0, ranked = 0, elo_a = 1000, elo_b = 1000, started_at = ${NOW} WHERE id = :i`,
+    { ':i': id, ':ca': ca.user_car_id, ':cb': cb.user_car_id, ':sa': JSON.stringify(ca), ':sb': JSON.stringify(cb) });
+  await tick(5); await P.pvpTick(db);
+  const m = await match(id);
+  assert.equal(m.status, 'done'); assert.equal(m.wreck_a, 1); assert.equal(m.wreck_b, 0); assert.equal(m.winner, 1); assert.equal(m.ms_a, null);
+  assert.equal((await db.get('SELECT status FROM user_cars WHERE id = :c', { ':c': ca.user_car_id })).status, 'sold');
+  assert.ok(!(await P.carsFor(db, 2, 'rally', 'rain')).some((c) => c.user_car_id === ca.user_car_id), 'в выборе машин её нет');
+  const v = await P.matchView(db, 2, id);
+  assert.deepEqual(v.wreck, [true, false]); assert.ok(v.race.log.some((e) => e.ev === 'crash' && e.car === 0), 'авария видна обоим');
+  assert.ok((await P.matchView(db, 3, id)).race.log.some((e) => e.ev === 'crash'));
+  assert.equal((await P.history(db, 2))[0].wreck, true); assert.equal((await P.history(db, 3))[0].wreck, false);
+  await P.pvpTick(db);
+  assert.equal((await db.get('SELECT count(*) AS n FROM pvp_wrecks')).n, 1);
+  await ok();
+});
+
 test('вызов друга по ссылке: друг принимает — сразу выбор машин без подтверждения, гонка без ELO, ставок и опыта', async () => {
   const c = await P.challengeCreate(db, 2);
   await assert.rejects(P.challengeAccept(db, 2, c.code), { code: 'SELF_RACE' });
@@ -324,7 +355,7 @@ test('вызов друга на ставку: только ступени, де
   for (let i = 1; i < U.STAKE_PAIR_DAY; i++) {
     const c2 = await P.challengeFriend(db, 2, 3, 5000);
     const v2 = await P.challengeAccept(db, 3, c2.code);
-    await P.pick(db, 2, v2.id, UC[2].weak); await P.pick(db, 3, v2.id, UC[3].weak);
+    await P.pick(db, 2, v2.id, await alive(2, 'weak')); await P.pick(db, 3, v2.id, await alive(3, 'weak'));
   }
   await assert.rejects(P.challengeFriend(db, 2, 3, 5000), { code: 'PAIR_STAKE_LIMIT' });
   const c3 = await P.challengeFriend(db, 2, 3);

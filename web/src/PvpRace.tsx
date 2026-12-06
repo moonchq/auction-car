@@ -21,8 +21,10 @@ export const TRACK: Record<string, { name: string; stats: string }> = {
 export const WEATHER: Record<string, { name: string; icon: string }> = { sun: { name: 'Солнце', icon: '☀️' }, rain: { name: 'Дождь', icon: '🌧️' }, fog: { name: 'Туман', icon: '🌫️' } };
 export const EVENT: Record<string, string> = {
   skid: 'Занос', speedloss: 'Потеря скорости', exit: 'Вылет с траектории', overheat: 'Перегрев', overtake: 'Обгон', puncture: 'Прокол',
-  collision: 'Столкновение', spin: 'Разворот', suspension: 'Подвеска', engine: 'Отказ двигателя — сход',
+  collision: 'Столкновение', spin: 'Разворот', suspension: 'Подвеска', engine: 'Отказ двигателя — сход', crash: 'Авария',
 };
+// зерно для показа финтов и дрифта: одинаково при пересмотре, на итог не влияет
+const mulberry = (a: number) => () => { a = (a + 0x6d2b79f5) | 0; let x = Math.imul(a ^ (a >>> 15), 1 | a); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
 const COL = ['#ff6b2c', '#2f8cff'];                       // метки игроков: свой — оранжевый, соперник — синий
 const okColor = (c: any) => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c);
 const secs = (ms: number | null | undefined) => (ms == null ? t('сход') : (ms / 1000).toFixed(2).replace('.', ',') + t(' с'));
@@ -101,6 +103,7 @@ export function PvpRace({ v, onClose }: { v: any; onClose: () => void }) {
   const names = [t('Вы'), String(v.opponent?.first_name || v.opponent?.username || t('Соперник')).slice(0, 14)];
   const nameOf = (car: number) => (car === me ? names[0] : names[1]);
   const gaugeMax = Math.max(200, Math.ceil(((v.cars?.[me]?.max_speed ?? 260) * 1.08) / 50) * 50); // шкала спидометра по своей машине
+  const wreck: boolean[] = v.wreck ?? [false, false];
 
   useEffect(() => {
     const canvas = cv.current!, ctx = canvas.getContext('2d')!;
@@ -122,7 +125,7 @@ export function PvpRace({ v, onClose }: { v: any; onClose: () => void }) {
     const secT = (c: number, i: number) => { const sp = r.splits[c]; const a = i === 0 ? 0 : sp[i - 1]; const b = sp[i]; return { a: a ?? mo[c].end, b: b ?? (a ?? mo[c].end) + 1200 }; };
     const evs = r.log.map((e: any, i: number) => {
       const c = e.ev === 'weather' ? me : e.car ?? me; const s = secT(c, e.i);
-      const at = e.ev === 'engine' ? mo[c].dnfAt ?? s.a : s.a + (s.b - s.a) * 0.45;
+      const at = e.ev === 'engine' || e.ev === 'crash' ? mo[c].dnfAt ?? s.a : s.a + (s.b - s.a) * 0.45;
       return { ...e, c, at, k: 'e' + i, shown: false };
     });
     let wx = r.weather as string, wPrev = wx, wMix = 1;
@@ -153,7 +156,26 @@ export function PvpRace({ v, onClose }: { v: any; onClose: () => void }) {
     const puff = (x: number, y: number, n: number, c: string, sp: number, life: number, r0: number, grow: number) => {
       for (let i = 0; i < n && parts.length < 320; i++) { const a = Math.random() * 6.28, s = Math.random() * sp; parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life, max: life, r: r0 * (0.6 + Math.random() * 0.8), c, grow }); }
     };
-    const labels: { car: number; text: string; t0: number; bad: boolean }[] = [];
+    const labels: { car: number; text: string; t0: number; bad: boolean; trick?: boolean }[] = [];
+    const trick = (car: number, text: string) => labels.push({ car, text: t(text), t0: performance.now(), bad: false, trick: true });
+    // ---- финты и трюки (только показ): дрифт и на прямых, финт/блок вплотную, слипстрим, нитро, прыжки на грунте, впритирку
+    const vmaxK = [0, 1].map((c) => Number(v.cars?.[c]?.max_speed) || 0);
+    const rr = mulberry(((Number(v.id) || 7) * 2654435761) >>> 0);
+    const lensCum = [0]; for (const l of lens) lensCum.push(lensCum[lensCum.length - 1] + l);
+    type Ep = { at: number; dur: number; dir: number; amp: number; on: boolean };
+    const styl: Ep[][] = [0, 1].map((c) => {
+      const out: Ep[] = []; const stop = mo[c].dnfAt ?? mo[c].end;
+      let at = (1.6 + rr() * 2) * 1000 * k;
+      while (at < stop - 900 * k) {
+        out.push({ at, dur: (0.75 + rr() * 0.65) * 1000 * k, dir: 0, amp: 0.26 + rr() * 0.26, on: false });
+        at += (2.4 + rr() * 3.4) * 1000 * k * (r.weather === 'rain' ? 0.7 : 1);
+      }
+      return out;
+    });
+    const jumps = sectors.flatMap(([ty], i) => (ty === 'rough' ? [0.28, 0.66].filter(() => rr() < 0.8).map((f) => lensCum[i] + lens[i] * f) : []));
+    const jumped = [new Set<number>(), new Set<number>()], jumpT = [-1e9, -1e9];
+    const nitroTo = [1300 * k, 1300 * k];
+    const fe = { side: 1, next: 0, lbl: -1e9, slip: [-1e9, -1e9], near: -1e9 };
 
     let T = -PRE * k, last = performance.now(), camH = sample(tr, 0).h, zoom = 1, ended = false, focusSwitch = 0, endAt = 0;
     const spdS = [0, 0];
@@ -172,11 +194,13 @@ export function PvpRace({ v, onClose }: { v: any; onClose: () => void }) {
         if (e.shown || T < e.at) continue;
         e.shown = true;
         if (e.ev === 'weather') { wPrev = wx; wx = e.to; wMix = 0; setFeed((f) => [{ k: e.k, text: `${WEATHER[e.to]?.icon ?? ''} ${t('Погода меняется: {w}', { w: t(WEATHER[e.to]?.name ?? e.to).toLowerCase() })}`, mine: false }, ...f].slice(0, 3)); continue; }
-        fxs.push({ car: e.c, ev: e.ev, t0: T, side: Math.random() < 0.5 ? -1 : 1 });
+        fxs.push({ car: e.c, ev: e.ev, t0: T, side: e.ev === 'crash' ? -(Math.sign(curv(mo[e.c].dist(T))) || 1) : Math.random() < 0.5 ? -1 : 1 });
+        if (e.ev === 'overtake') nitroTo[e.c] = T + 1200 * k;
         const bad = e.ev !== 'overtake';
-        labels.push({ car: e.c, text: t(EVENT[e.ev] ?? e.ev) + (e.lose ? ` −${e.lose.toFixed(1).replace('.', ',')}${t(' с')}` : e.gain ? ` +${e.gain.toFixed(1).replace('.', ',')}${t(' с')}` : ''), t0: now, bad });
-        setFeed((f) => [{ k: e.k, text: `${nameOf(e.c)}: ${t(EVENT[e.ev] ?? e.ev)}${e.lose ? ` −${e.lose.toFixed(1).replace('.', ',')}${t(' с')}` : e.gain ? ` +${e.gain.toFixed(1).replace('.', ',')}${t(' с')}` : ''}`, mine: e.c === me }, ...f].slice(0, 3));
-        if (e.c === me && bad) navigator.vibrate?.(e.ev === 'collision' || e.ev === 'engine' ? 120 : 40);
+        const evText = e.ev === 'crash' && wreck[e.c] ? t('Авария — машина разбита') : t(EVENT[e.ev] ?? e.ev);
+        labels.push({ car: e.c, text: evText + (e.lose ? ` −${e.lose.toFixed(1).replace('.', ',')}${t(' с')}` : e.gain ? ` +${e.gain.toFixed(1).replace('.', ',')}${t(' с')}` : ''), t0: now, bad });
+        setFeed((f) => [{ k: e.k, text: `${nameOf(e.c)}: ${evText}${e.lose ? ` −${e.lose.toFixed(1).replace('.', ',')}${t(' с')}` : e.gain ? ` +${e.gain.toFixed(1).replace('.', ',')}${t(' с')}` : ''}`, mine: e.c === me }, ...f].slice(0, 3));
+        if (e.c === me && bad) navigator.vibrate?.(e.ev === 'crash' ? [180, 60, 260] : e.ev === 'collision' || e.ev === 'engine' ? 120 : 40);
       }
       wMix = Math.min(1, wMix + dtS / 1.5);
       // траектория: в поворот — к внутренней стороне; машины рядом — каждая на своей стороне, догоняющая уходит на свободную
@@ -186,10 +210,28 @@ export function PvpRace({ v, onClose }: { v: any; onClose: () => void }) {
         const tgt = [0, 1].map((c) => (T < 700 ? lane[c]
           : clampL(curv(dist[c] + Math.min(40, Math.max(8, spd[c] * 0.9))) * 9 * tr.width + Math.sin(T / 1000 * 0.6 + c * 2.1) * 0.05 * tr.width)));
         const g = dist[0] - dist[1], L = g >= 0 ? 0 : 1, F = 1 - L, ag = Math.abs(g);
-        if (ag < 14) {
-          const sd = ag >= 5.5 ? (lat[L] > 0 ? -1 : 1) : Math.sign(lat[F] - lat[L]) || (lat[L] > 0 ? -1 : 1);
+        const live = !dead[0] && !dead[1] && T > 700;
+        if (ag < 5.5) {
+          // рядом бок о бок — каждая на своей стороне
+          const sd = Math.sign(lat[F] - lat[L]) || (lat[L] > 0 ? -1 : 1);
           tgt[F] = clampL(lat[L] + sd * GAP);
           if ((tgt[F] - lat[L]) * sd < GAP) tgt[L] = clampL(tgt[F] - sd * GAP);
+          // впритирку: искры между машинами
+          if (live && ag < 3.5 && Math.abs(lat[F] - lat[L]) < GAP * 0.8 && now - fe.near > 5000) { fe.near = now; trick(F, 'Впритирку!'); const a = pos(0, dist[0]), b = pos(1, dist[1]); puff((a.x + b.x) / 2, (a.y + b.y) / 2, 8, '#ffd27a', 10, 0.35, 0.12, 0); }
+        } else if (ag < 18 && live) {
+          // финт: догоняющий качает влево-вправо, лидер закрывает траекторию (блок)
+          if (T >= fe.next) {
+            const was = fe.side; fe.side = rr() < 0.65 ? -fe.side : fe.side; fe.next = T + (0.8 + rr() * 0.9) * 1000 * k;
+            if (fe.side !== was && now - fe.lbl > 3200) { fe.lbl = now; trick(F, 'Финт'); if (rr() < 0.5) setTimeout(() => trick(L, 'Блок'), 350); }
+          }
+          tgt[F] = clampL(fe.side * GAP * 0.62);
+          tgt[L] = clampL(lat[L] + (lat[F] - lat[L]) * 0.55);
+        }
+        // слипстрим: прямо за соперником на скорости
+        if (live && ag > 5 && ag < 30 && Math.abs(lat[F] - lat[L]) < 1.1 && spd[F] > 25) {
+          const p = pos(F, dist[F]);
+          for (const sx of [-1, 1]) if (Math.random() < 0.6) puff(p.x + Math.cos(p.h) * 2.6 - Math.sin(p.h) * sx * 1.2, p.y + Math.sin(p.h) * 2.6 + Math.cos(p.h) * sx * 1.2, 1, 'rgba(235,245,255,.55)', 0.6, 0.45, 0.12, 0.05);
+          if (now - fe.slip[F] > 6000) { fe.slip[F] = now; trick(F, 'Слипстрим'); }
         }
         const wetK = wx === 'rain' ? 1.5 : 1;
         for (const c of [0, 1]) {
@@ -220,7 +262,32 @@ export function PvpRace({ v, onClose }: { v: any; onClose: () => void }) {
         if (f.ev === 'collision' && age < 1.0) { shake[c] += 0.3 * (1 - age); if (age < 0.25) puff((P[0].x + P[1].x) / 2, (P[0].y + P[1].y) / 2, 3, '#ffd27a', 12, 0.4, 0.15, 0); }
         if (f.ev === 'suspension' && age < 1.6) bounce[c] = 1 + Math.sin(age * 22) * 0.05 * (1 - age / 1.6);
         if (f.ev === 'engine' && age < 6 && Math.random() < 0.55) puff(p.x + Math.cos(p.h) * 1.6, p.y + Math.sin(p.h) * 1.6, 1, age < 0.6 ? '#ff8a3c' : '#5b6070', 1.8, 1.8, 0.7, 2.6);
+        if (f.ev === 'crash') {                                 // авария: вылет с дороги, кувырки, искры, обломки, огонь
+          const u = Math.min(1, age / 1.6), e = 1 - (1 - u) ** 3;
+          side[c] += f.side * tr.width * 0.95 * e; yaw[c] += f.side * Math.PI * 3.3 * e;
+          bounce[c] = 1 + 0.24 * Math.abs(Math.sin(age * 9)) * (1 - u);
+          if (age < 1.6) shake[c] += 0.35 * (1 - u);
+          if (age < 0.9 && Math.random() < 0.9) puff(p.x, p.y, 3, Math.random() < 0.5 ? '#ffd27a' : '#ff8a3c', 14, 0.4, 0.12, 0);
+          if (age < 0.12) puff(p.x, p.y, 10, '#2b2f3a', 8, 1.6, 0.22, 0);
+          if (age > 0.8 && age < 14 && Math.random() < 0.6) puff(p.x + (Math.random() - 0.5), p.y + (Math.random() - 0.5), 1, Math.random() < 0.45 ? '#ff6a2c' : Math.random() < 0.5 ? '#ffb347' : '#4a4f5c', 1.4, 1.2, 0.5, 2.4);
+          if (age < 1.6 && Math.random() < 0.8) marks.push([p.x, p.y, p.h + yaw[c]]);
+        }
         if (f.ev === 'overtake' && age < 1.2 && Math.random() < 0.8) puff(p.x - Math.cos(p.h) * 2.5, p.y - Math.sin(p.h) * 2.5, 1, Math.random() < 0.5 ? '#ffb347' : '#7fd3ff', 2, 0.3, 0.35, -0.5);
+      }
+      for (const c of [0, 1]) {
+        if (dead[c]) continue;
+        // дрифт: и в поворотах, и на прямых — зад уходит, контрруль, дым
+        for (const e of styl[c]) {
+          if (T < e.at || T > e.at + e.dur) continue;
+          if (!e.on) { e.on = true; e.dir = Math.sign(curv(dist[c])) || (rr() < 0.5 ? -1 : 1); if (e.amp > 0.44) trick(c, 'Дрифт'); }
+          const u = (T - e.at) / e.dur, env = Math.sin(Math.PI * u) ** 0.8;
+          yaw[c] += e.dir * e.amp * env + Math.sin(u * Math.PI * 6) * 0.06 * env; side[c] -= e.dir * 0.3 * env;
+        }
+        // прыжок на грунте
+        for (const j of jumps) if (!jumped[c].has(j) && dist[c] >= j) { jumped[c].add(j); jumpT[c] = now; }
+        const ja = (now - jumpT[c]) / 1000;
+        if (ja >= 0 && ja < 0.6) bounce[c] *= 1 + 0.26 * Math.sin((Math.PI * ja) / 0.6);
+        else if (ja >= 0.6 && ja < 0.68) puff(P[c].x, P[c].y, 4, '#b59a72', 4, 0.8, 0.6, 1.8);
       }
       const car = [0, 1].map((c) => {
         const p = pos(c, dist[c], side[c]);
@@ -238,7 +305,7 @@ export function PvpRace({ v, onClose }: { v: any; onClose: () => void }) {
       if (marks.length > 1400) marks.splice(0, marks.length - 1400);
       // камера: за своей машиной; после схода — за соперником
       let focus = me;
-      if (mo[me].dnfAt != null && T > mo[me].dnfAt + 1500 * k && mo[op].dnfAt == null) { focus = op; if (!focusSwitch) focusSwitch = now; }
+      if (mo[me].dnfAt != null && T > mo[me].dnfAt + (wreck[me] ? 3200 : 1500) * k && mo[op].dnfAt == null) { focus = op; if (!focusSwitch) focusSwitch = now; }
       const fp = pos(focus, dist[focus]);
       let dh = fp.h - camH; while (dh > Math.PI) dh -= 2 * Math.PI; while (dh < -Math.PI) dh += 2 * Math.PI;
       camH += dh * Math.min(1, dtS * 3.2);
@@ -297,6 +364,15 @@ export function PvpRace({ v, onClose }: { v: any; onClose: () => void }) {
       const lightK = (wx !== 'sun' ? wMix : 0) + (wPrev !== 'sun' ? 1 - wMix : 0);
       for (const c of [op, me]) {
         const dead = mo[c].dnfAt != null && T > mo[c].dnfAt;
+        if (!dead && T > 0 && T < nitroTo[c]) {                // нитро: пламя из выхлопа на старте и при обгоне
+          ctx.save(); ctx.translate(car[c].x, car[c].y); ctx.rotate(car[c].h + Math.PI / 2);
+          const len = 2.2 + Math.random() * 1.6;
+          for (const sx of [-0.45, 0.45]) {
+            const gr = ctx.createLinearGradient(0, 2.4, 0, 2.4 + len); gr.addColorStop(0, 'rgba(160,220,255,.95)'); gr.addColorStop(0.35, 'rgba(255,170,60,.85)'); gr.addColorStop(1, 'rgba(255,80,40,0)');
+            ctx.fillStyle = gr; ctx.beginPath(); ctx.moveTo(sx - 0.22, 2.4); ctx.lineTo(sx, 2.4 + len); ctx.lineTo(sx + 0.22, 2.4); ctx.closePath(); ctx.fill();
+          }
+          ctx.restore();
+        }
         drawCar(ctx, { x: car[c].x, y: car[c].y, h: car[c].h, color: carCol[c], ring: COL[c === me ? 0 : 1], spd: spd[c], dead, scale: bounce[c], lights: lightK, t: now / 1000 });
         const m = ctx.getTransform().transformPoint(new DOMPoint(car[c].x, car[c].y)); scr[c] = { x: m.x / dpr, y: m.y / dpr };
       }
@@ -329,12 +405,13 @@ export function PvpRace({ v, onClose }: { v: any; onClose: () => void }) {
         ctx.fillStyle = '#fff'; ctx.fillText(txt, p.x, y + 0.5);
       }
       // надписи событий над машинами
+      const stack = [0, 0];                                     // несколько надписей над одной машиной — друг над другом
       for (let i = labels.length - 1; i >= 0; i--) {
         const L = labels[i], age = (now - L.t0) / 1000; if (age > 1.8) { labels.splice(i, 1); continue; }
         const p = scr[L.car]; if (!p) continue;
-        const y = p.y - 56 - age * 18; ctx.globalAlpha = Math.min(1, 2.2 - age * 1.2);
+        const y = p.y - 56 - age * 18 - stack[L.car]++ * 27; ctx.globalAlpha = Math.min(1, 2.2 - age * 1.2);
         ctx.font = '700 13px system-ui, sans-serif'; const w = ctx.measureText(L.text).width + 16;
-        ctx.fillStyle = L.bad ? 'rgba(255,77,94,.92)' : 'rgba(46,212,122,.92)'; ctx.beginPath(); ctx.roundRect(p.x - w / 2, y - 12, w, 24, 12); ctx.fill();
+        ctx.fillStyle = L.trick ? 'rgba(140,92,255,.92)' : L.bad ? 'rgba(255,77,94,.92)' : 'rgba(46,212,122,.92)'; ctx.beginPath(); ctx.roundRect(p.x - w / 2, y - 12, w, 24, 12); ctx.fill();
         ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(L.text, p.x, y + 0.5);
       }
       ctx.globalAlpha = 1;
@@ -342,7 +419,7 @@ export function PvpRace({ v, onClose }: { v: any; onClose: () => void }) {
       // ---- приборы
       const raceMs = Math.max(0, Math.min(T, mo[me].dnfAt ?? mo[me].end));
       hud.timer.current!.textContent = clock(T < 0 ? 0 : raceMs);
-      const kmh = Math.round(spdS[me] * 3.6);
+      const kmh = Math.round(Math.min(spdS[me] * 3.6, vmaxK[me] || Infinity)); // не выше максималки машины
       hud.spd.current!.textContent = String(kmh);
       const fr = Math.min(1, kmh / gaugeMax);
       hud.arc.current!.style.strokeDashoffset = String(100 - fr * 100); hud.arc.current!.style.opacity = kmh > 1 ? '1' : '0';
@@ -423,6 +500,7 @@ export function PvpRace({ v, onClose }: { v: any; onClose: () => void }) {
             {v.xp > 0 && <span>{t('опыт')} <b className="num c-green">+{v.xp}</b></span>}
             {v.stake > 0 && <span>{v.payout > 0 ? <b className="num c-green">+{money(v.payout)}</b> : <b className="num c-red">−{money(v.stake)}</b>}</span>}
           </div>
+          {wreck[me] && <div className="c-red" style={{ fontWeight: 700, marginTop: 6 }}>💥 {t('Авария — машина разбита и ушла из гаража')}</div>}
           <div className="grid2">
             <button className="btn ghost" onClick={again}><RotateCcw size={16} /> {t('Пересмотреть')}</button>
             <button className="btn go" onClick={onClose}>{t('Готово')}</button>

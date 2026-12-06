@@ -157,7 +157,7 @@ export function Pvp() {
       )}
 
       <div className="xs faint pvp-rules">
-        {t('Соперник онлайн подбирается по ELO. Трасса и погода объявляются после подбора, на выбор машины 20 секунд — иначе поедет лучшая под эти условия. Гонку считает сервер: решают характеристики, тюнинг и навык, по ходу бывают события. Рейтинг меняют только гонки ELO. С одним соперником — до 10 гонок в сутки. На ставку ELO не меняется; с другом — только на ставку, без опыта. История — во вкладке «История».')}
+        {t('Соперник онлайн подбирается по ELO. Трасса и погода объявляются после подбора, на выбор машины 20 секунд — иначе поедет лучшая под эти условия. Гонку считает сервер: решают характеристики, тюнинг и навык, по ходу бывают события. Рейтинг меняют только гонки ELO. С одним соперником — до 10 гонок в сутки. На ставку ELO не меняется; с другом — только на ставку, без опыта. Редко бывает авария: обычная, редкая или эпическая машина разбивается и уходит из гаража (легендарные и мистические — нет). История — во вкладке «История».')}
       </div>
 
       <Sheet open={skill} onClose={() => setSkill(false)} title={t('Навык гонщика')}>{skill && <SkillSheet p={p} reload={load} />}</Sheet>
@@ -304,7 +304,7 @@ export function PvpHistory() {
     <div className="card list">
       {list.map((h) => (
         <Li key={h.id} icon={h.result === 'win' ? Trophy : Flag} tone={h.result === 'win' ? 'green' : h.result === 'draw' ? 'gray' : 'red'}
-          title={<span>{t(TRACK[h.track]?.name ?? h.track)} {WEATHER[h.weather]?.icon} · {h.result === 'win' ? t('победа') : h.result === 'draw' ? t('ничья') : t('поражение')}</span>}
+          title={<span>{t(TRACK[h.track]?.name ?? h.track)} {WEATHER[h.weather]?.icon} · {h.result === 'win' ? t('победа') : h.result === 'draw' ? t('ничья') : t('поражение')}{h.wreck ? ' · 💥 ' + t('авария') : ''}</span>}
           sub={<span className="row g6"><Nick u={h.opponent} size={16} noAva /> · {h.car ?? ''}</span>}
           right={<span className="col" style={{ alignItems: 'flex-end', gap: 0 }}><b className={`num ${h.d_elo > 0 ? 'c-green' : h.d_elo < 0 ? 'c-red' : 'muted'}`}>{h.friend ? t('друг') : sign(h.d_elo ?? 0)}</b>{h.stake ? <span className="xs muted">{money(h.stake)}</span> : null}</span>} />
       ))}
